@@ -12,6 +12,7 @@ Newest first. Only entries marked **Approved** are binding.
 | 2026-12-16 | Kiosk page heartbeat + watchdog restarts Chromium | Implemented (M1 fix) | Power-cut test 2 left Chromium running but never loading the page (white screen). A heartbeat catches any cause, not just this one. |
 | 2026-12-16 | Admin SSH uses OpenSSH keys over Tailscale; Tailscale SSH disabled | Approved (setup) | Tailscale SSH closed sessions under default policy; plain key auth already worked and is simpler. |
 | 2026-12-15 | 64-bit Raspberry Pi OS (Trixie) desktop | Approved | Long-term support and library availability (voice/ML) outweigh small RAM cost. 32-bit considered. |
+| 2026-12-16 | Accounts: `Mom`, `Dad`, `Zach` (family), `Anton` (admin) | Approved | Anton's list; Zach added as a family user. |
 | 2026-12-15 | Users: two parents on iPhones (family role); Anton admin only | Approved | |
 | 2026-12-15 | Parents use the home LAN; admin uses Tailscale | Approved | Least friction for parents; no Tailscale app on their phones. Tailscale-for-all and public tunnels rejected. |
 | 2026-12-15 | Calendar: editable local calendar in the app + read-only display of 1-2 Google calendars via secret iCal URLs | Approved | Google Calendar API OAuth in Testing mode expires refresh tokens after 7 days; two-way sync not needed. |
