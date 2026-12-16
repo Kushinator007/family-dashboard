@@ -32,6 +32,6 @@ Recurring reminders, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP
 
 ## Baseline measurements (2026-12-16, idle desktop)
 RAM 904 Mi total, 620 Mi available; swap 903 Mi; disk 108 G free; 38.6 °C.
-Power-cut test (2026-12-16): cut 1 recovered in 82 s; cut 2 left a white screen (Chromium never requested /display). Fixed with lock cleanup + heartbeat watchdog (v0.1.1); re-test pending. Crash recovery, LAN exposure and throttling checks passed.
+Power-cut test (2026-12-16): cut 1 recovered in 82 s; cut 2 left a white screen (Chromium never requested /display). Fixed with lock cleanup + heartbeat watchdog (v0.1.1); Re-test with v0.1.1: cut 1 = 83 s; cut 2 hung again and the watchdog recovered it at 230 s. v0.1.2 cuts the watchdog threshold to 75 s and logs Chromium output (`journalctl -t chromium`) to find the root cause. Crash recovery, LAN exposure and throttling checks passed.
 
 Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 378 Mi available, 103 Mi swap used. 24 h check pending.

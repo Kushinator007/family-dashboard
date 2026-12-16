@@ -47,7 +47,7 @@ builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), writes the
 ## Troubleshooting
 | Symptom | Check (Pi) |
 |---|---|
-| White screen | Kiosk watchdog restarts Chromium within ~2 min. Check `journalctl -t kiosk -n 20` and `curl -s 127.0.0.1:8000/healthz` (`seconds_since_display_ping`) |
+| White screen | Kiosk watchdog restarts Chromium within ~2 min. Check `journalctl -t kiosk -n 20`, `journalctl -t chromium -b -n 50` and `curl -s 127.0.0.1:8000/healthz` (`seconds_since_display_ping`) |
 | Blank/desktop instead of clock | `systemctl status family-dashboard` and `curl -s 127.0.0.1:8000/healthz` |
 | App errors | `journalctl -u family-dashboard -n 50` |
 | Power problems | `vcgencmd get_throttled` (want `throttled=0x0`) |

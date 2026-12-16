@@ -6,7 +6,7 @@ APP="http://127.0.0.1:8000"
 URL="$APP/display"
 BROWSER="${KIOSK_BROWSER:-$(command -v chromium || command -v chromium-browser)}"
 PROFILE="$HOME/.config/chromium"
-STALE_AFTER="${KIOSK_STALE_AFTER:-120}"   # seconds without a page check-in before restarting Chromium
+STALE_AFTER="${KIOSK_STALE_AFTER:-75}"   # seconds without a page check-in before restarting Chromium
 
 log() { logger -t kiosk "$*"; }
 
@@ -30,7 +30,8 @@ while true; do
   "$BROWSER" --kiosk --noerrdialogs --disable-infobars --no-first-run \
     --disable-session-crashed-bubble --disable-features=Translate \
     --password-store=basic --ozone-platform=wayland \
-    --check-for-update-interval=31536000 "$URL" &
+    --check-for-update-interval=31536000 "$URL" \
+    > >(logger -t chromium) 2>&1 &
   PID=$!
   STARTED=$(date +%s)
 
