@@ -7,6 +7,8 @@
 - [x] Display runs native 1024x600 @ 60 Hz; power `throttled=0x0`
 - [ ] Touch verified on the ROADOM monitor (temporary monitor had no working touch)
 - [x] App service + Chromium kiosk autostart (`scripts/pi-setup-m1.sh`); boots to clock (2026-12-16)
+- [x] Power-cut recovery: with `--disable-gpu`, all cuts recovered under 90 s (2026-12-16)
+- [x] Crash recovery (Chromium and app), no LAN exposure, `throttled=0x0`
 - [ ] Acceptance checks:
   1. Power-on to full-screen clock within 90 s, no desktop or dialogs
   2. Native 1024x600, no borders

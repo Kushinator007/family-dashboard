@@ -32,6 +32,10 @@ systemctl daemon-reload
 systemctl enable --now family-dashboard.service
 systemctl restart family-dashboard.service
 
+echo "==> Kiosk Chromium flags (software rendering avoids GPU start-up hangs on the Pi 3)"
+install -d /etc/family-dashboard
+[ -f /etc/family-dashboard/kiosk.env ] || echo 'KIOSK_EXTRA_FLAGS="--disable-gpu"' > /etc/family-dashboard/kiosk.env
+
 echo "==> Kiosk autostart for $DESKTOP_USER"
 AUTOSTART_DIR="/home/$DESKTOP_USER/.config/labwc"
 install -d -o "$DESKTOP_USER" -g "$DESKTOP_USER" "$AUTOSTART_DIR"

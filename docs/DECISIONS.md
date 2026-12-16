@@ -4,6 +4,7 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
+| 2026-12-16 | Kiosk Chromium runs with `--disable-gpu` (set in `/etc/family-dashboard/kiosk.env`) | Approved after test | Pi 3 VC4 is GLES 2.0 only; Chromium's GPU process failed ES 3.0 contexts and the kiosk hung on some cold boots. With software rendering, 4-5 power cuts in a row all recovered under 90 s. Watchdog stays as a safety net. |
 | 2026-12-16 | Persistent journald logs capped at 100 MB | Implemented | Debian default kept logs in RAM only, so a failed boot left no evidence. 100 MB cap limits SD wear. |
 | 2026-12-16 | Kiosk page heartbeat + watchdog restarts Chromium | Implemented (M1 fix) | Power-cut test 2 left Chromium running but never loading the page (white screen). A heartbeat catches any cause, not just this one. |
 | 2026-12-16 | Admin SSH uses OpenSSH keys over Tailscale; Tailscale SSH disabled | Approved (setup) | Tailscale SSH closed sessions under default policy; plain key auth already worked and is simpler. |
