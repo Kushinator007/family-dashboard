@@ -1,0 +1,41 @@
+// Rotating photo wallpaper. Photos come from the phones' Photos tab (/display/photos.json).
+// Preloads each photo before fading it in, so a slow decode never shows a half-drawn image.
+(function () {
+  const EVERY_MS = 5 * 60 * 1000;
+  const layers = [document.getElementById("bg-a"), document.getElementById("bg-b")];
+  let front = 0, index = -1, list = [];
+
+  async function refreshList() {
+    try {
+      const r = await fetch("/display/photos.json", { cache: "no-store" });
+      if (r.ok) list = (await r.json()).photos || [];
+    } catch (e) { /* keep the old list if the app is restarting */ }
+  }
+
+  function show(url) {
+    const img = new Image();
+    img.onload = () => {
+      const back = layers[1 - front];
+      back.style.backgroundImage = 'url("' + url + '")';
+      back.classList.add("on");
+      layers[front].classList.remove("on");
+      front = 1 - front;
+      document.body.classList.add("has-photo");
+    };
+    img.src = url;
+  }
+
+  async function next() {
+    await refreshList();
+    if (!list.length) {
+      layers.forEach((l) => l.classList.remove("on"));
+      document.body.classList.remove("has-photo");
+      return;
+    }
+    index = (index + 1) % list.length;
+    show(list[index]);
+  }
+
+  next();
+  setInterval(next, EVERY_MS);
+})();

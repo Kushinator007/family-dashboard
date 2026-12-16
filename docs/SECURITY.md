@@ -17,8 +17,8 @@ internet, someone on the LAN changing data or settings, leaked calendar URLs or 
   Cleanup to verify: `/etc/ssh/ssh_config.d/99-temp.conf` (stray client-side file from setup, harmless) — remove with `sudo rm`.
 - **Secrets** live in `/etc/family-dashboard/secrets.env` (root, mode 600), loaded by systemd. Never in Git. Template: `secrets.env.example`.
 - **Google calendars** are read through secret iCal URLs (read-only), stored only in `/etc/family-dashboard/secrets.env` (root, 600) and passed to the sync job by systemd. The sync never logs or stores the URL. Treat each URL as a password; reset it in Google Calendar settings if leaked.
-- **Uploads (M2+):** size cap, decode and re-encode images with Pillow, strip EXIF/GPS, random filenames.
+- **Photo uploads (M6):** logged-in users only, CSRF-checked, 25 MB and 30 files per upload, 300 photos max, decompression-bomb limit. Pillow decodes and re-encodes every photo to a 1280x800 JPEG, which drops EXIF/GPS location and anything hidden in the file. Stored under random 24-hex names; the server only serves names of exactly that shape (no path tricks). Photos are viewable only by the kiosk or a logged-in phone.
 - **Service sandboxing:** the app runs as the unprivileged `dashboard` user with systemd hardening (`ProtectSystem=strict`, `ProtectHome`, `NoNewPrivileges`).
-- **Backups** contain the database, `secrets.env` (Google calendar URLs) and Caddy's CA private key. On the Pi they're root:adm, mode 750; on the Mac `~/FamilyDashboardBackups` is mode 700. Treat the Mac folder like a password store (FileVault on).
+- **Backups** contain the database, wallpaper photos, `secrets.env` (Google calendar URLs) and Caddy's CA private key. On the Pi they're root:adm, mode 750; on the Mac `~/FamilyDashboardBackups` is mode 700. Treat the Mac folder like a password store (FileVault on).
 - **Data in Git:** never databases, photos, family names, calendar URLs, tokens or health data.
 - **Health data (Phase 4):** per-user tables, explicit opt-in per metric, shown on the shared screen only with that person's consent.

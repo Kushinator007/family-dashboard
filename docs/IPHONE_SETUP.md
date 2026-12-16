@@ -12,5 +12,7 @@ security certificate, so the connection is encrypted and Safari shows no warning
 4. In Safari, open `https://famdash.local`, choose your name and log in.
 5. Add it to the Home Screen. In Safari, tap the **⋯** button at the bottom (older iOS: the **Share** square with an arrow), then **Add to Home Screen** (you may need to tap **Share** or scroll down first), then **Add**. From now on, open the "Family" icon.
 
+**Photos:** in the app, tap **Photos** → **Choose photos** → pick a few → **Upload**. They take turns as the screen's background, changing every 5 minutes. Tap **Delete** under a photo to remove it.
+
 The login lasts a year on that phone. If the Pi's SD card is ever re-flashed, repeat steps 1–3
 (a new certificate is created) and delete the old profile in Settings → General → VPN & Device Management.

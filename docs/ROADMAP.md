@@ -55,8 +55,16 @@
 - [x] 29 automated tests
 - [x] Installed on the Pi and tested from an iPhone
 
+## Milestone 6: photo wallpaper (built, installing)
+- [x] Photos tab on phones: upload up to 30 at once, thumbnails, delete
+- [x] Resize to the screen, fix rotation, strip location data, random file names
+- [x] Screen cross-fades to the next photo every 5 minutes, with a shade so the clock stays readable
+- [x] Photos included in the nightly backup (and the Mac pull)
+- [x] 37 automated tests
+- [ ] Installed on the Pi and tested from an iPhone
+
 ## Later (Phases 3-4)
-Photo wallpaper upload, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
+Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
 
 ## Baseline measurements (2026-12-16, idle desktop)
 RAM 904 Mi total, 620 Mi available; swap 903 Mi; disk 108 G free; 38.6 °C.

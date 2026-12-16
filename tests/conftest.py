@@ -17,6 +17,9 @@ def fresh_db():
         if os.path.exists(path + suffix):
             os.remove(path + suffix)
     auth._failures.clear()
+    import shutil
+    for sub in ("photos", "thumbs"):
+        shutil.rmtree(os.path.join(_tmp, sub), ignore_errors=True)
     db.migrate()
     yield
 

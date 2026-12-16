@@ -57,7 +57,7 @@ Never paste these URLs into chat, issues or Git.
 - Health report any time: `/opt/family-dashboard/scripts/health.sh`
 
 ## 7. Backups
-- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority.
+- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`), a mirror of the wallpaper photos (`photos/`, `thumbs/`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority.
 - Backup now: `sudo /opt/family-dashboard/scripts/backup.sh`
 - **Mac, one-time setup** (pulls daily at 10:00 into `~/FamilyDashboardBackups`, needs no repo clone):
   1. Save `deploy/mac/com.familydashboard.pullbackups.plist` from GitHub to `~/Library/LaunchAgents/`.
@@ -71,7 +71,8 @@ Never paste these URLs into chat, issues or Git.
 3. `sudo cp /var/backups/family-dashboard/dashboard-CHOSEN.db /var/lib/family-dashboard/dashboard.db`
 4. `sudo chown dashboard:dashboard /var/lib/family-dashboard/dashboard.db`
 5. `sudo rm -f /var/lib/family-dashboard/dashboard.db-wal /var/lib/family-dashboard/dashboard.db-shm`
-6. `sudo systemctl start family-dashboard`
+6. Photos (optional): `sudo cp -a --no-clobber /var/backups/family-dashboard/photos /var/backups/family-dashboard/thumbs /var/lib/family-dashboard/` then `sudo chown -R dashboard:dashboard /var/lib/family-dashboard`
+7. `sudo systemctl start family-dashboard`
 On a freshly flashed card: install as in sections 3-4, copy the backup files over from the Mac with `scp`, restore the database as above, and unpack the config tar with `sudo tar -xzf config-CHOSEN.tar.gz -C /`. Restoring Caddy's CA means phones don't need to re-trust the certificate.
 
 ## Troubleshooting

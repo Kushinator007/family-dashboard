@@ -27,6 +27,14 @@ tar -czf "$DEST/config-$STAMP.tar.gz" -C / \
   etc/family-dashboard \
   $( [ -d /var/lib/caddy/.local/share/caddy/pki ] && echo var/lib/caddy/.local/share/caddy/pki )
 
+# 3. Wallpaper photos: mirrored (not dated); new ones are added, nothing is removed.
+for sub in photos thumbs; do
+  [ -d "/var/lib/family-dashboard/$sub" ] || continue
+  install -d -m 750 -o root -g adm "$DEST/$sub"
+  cp -a --no-clobber "/var/lib/family-dashboard/$sub/." "$DEST/$sub/"
+  chgrp -R adm "$DEST/$sub"; chmod -R g+rX "$DEST/$sub"
+done
+
 chgrp adm "$DEST"/*-"$STAMP".*
-find "$DEST" -type f -mtime +14 -delete
+find "$DEST" -maxdepth 1 -type f -mtime +14 -delete
 echo "backup ok: $DEST/dashboard-$STAMP.db"

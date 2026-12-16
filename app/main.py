@@ -9,15 +9,15 @@ from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import auth, calendar, db, tasks
+from app import auth, calendar, db, photos, tasks
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -163,6 +163,80 @@ def display_ping(request: Request) -> Response:
     global _last_display_ping
     _last_display_ping = time.monotonic()
     return Response(status_code=204)
+
+
+@app.get("/display/photos.json")
+def display_photos(request: Request) -> JSONResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        names = [p["filename"] for p in photos.all_photos(conn)]
+    return JSONResponse({"photos": [f"/media/photos/{n}" for n in names]})
+
+
+# ---------- photos (phones upload; kiosk and logged-in phones view) ----------
+
+def _media(request: Request, folder, name: str) -> Response:
+    if not is_local(request):
+        with db.get_conn() as conn:
+            current_session(request, conn)
+    path = photos.safe_path(folder, name)
+    if path is None:
+        return Response(status_code=404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/media/photos/{name}")
+def media_photo(request: Request, name: str) -> Response:
+    return _media(request, photos.photo_dir(), name)
+
+
+@app.get("/media/thumbs/{name}")
+def media_thumb(request: Request, name: str) -> Response:
+    return _media(request, photos.thumb_dir(), name)
+
+
+@app.get("/photos", response_class=HTMLResponse)
+def photos_page(request: Request, added: int = 0, failed: str = "") -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        items = photos.all_photos(conn)
+    return templates.TemplateResponse(request, "photos.html", {
+        "session": session, "photos": items, "added": added, "failed": failed[:300],
+        "max_photos": photos.MAX_PHOTOS})
+
+
+@app.post("/photos")
+async def upload_photos(request: Request, files: list[UploadFile] = File(default=[]),
+                        csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+    added, failed = 0, []
+    for f in files[:30]:
+        raw = await f.read(photos.MAX_UPLOAD_BYTES + 1)
+        await f.close()
+        if not raw:
+            continue
+        try:
+            with db.get_conn() as conn:
+                pid = photos.save(conn, raw, session["user_id"])
+                tasks.audit(conn, session["user_id"], "phone", "photo-upload", pid)
+            added += 1
+        except photos.PhotoError as exc:
+            failed.append(f"{(f.filename or 'photo')[:40]}: {exc}")
+    from urllib.parse import urlencode
+    return RedirectResponse("/photos?" + urlencode({"added": added, "failed": "; ".join(failed)}),
+                            status_code=303)
+
+
+@app.post("/photos/{photo_id}/delete")
+def delete_photo(request: Request, photo_id: int, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        photos.delete(conn, photo_id)
+        tasks.audit(conn, session["user_id"], "phone", "photo-delete", photo_id)
+    return RedirectResponse("/photos", status_code=303)
 
 
 @app.get("/healthz")
