@@ -4,8 +4,9 @@ html, body {
   cursor: none; user-select: none; -webkit-tap-highlight-color: transparent;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #fff;
-  background: linear-gradient(135deg, #1d2b3a, #3a4f63);
 }
+/* Fallback background on <html> only, so the photo layers (z-index < 0) show above it. */
+html { background: linear-gradient(135deg, #1d2b3a, #3a4f63); }
 .display { height: 100%; display: flex; align-items: center; gap: 24px; padding: 0 32px; box-sizing: border-box; }
 .time { flex: 1.2; text-align: center; text-shadow: 0 2px 12px rgba(0, 0, 0, .5); }
 .clock { font-size: 130px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -42,5 +43,5 @@ html, body {
 .bg.on { opacity: 1; }
 .shade { position: fixed; inset: 0; z-index: -1; background: rgba(0, 0, 0, 0); transition: background 2s ease; }
 body.has-photo .shade { background: linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,.25) 55%, rgba(0,0,0,.15)); }
-body.has-photo .tasks { background: rgba(0, 0, 0, .45); }
+body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 .display { position: relative; }
