@@ -10,6 +10,9 @@ STALE_AFTER="${KIOSK_STALE_AFTER:-75}"   # seconds without a page check-in befor
 
 log() { logger -t kiosk "$*"; }
 
+# Optional per-device overrides, e.g. KIOSK_EXTRA_FLAGS="--disable-gpu" (not in Git).
+[ -r /etc/family-dashboard/kiosk.env ] && . /etc/family-dashboard/kiosk.env
+
 # Prints "uptime since_ping" from /healthz, or nothing if the app is down.
 health() {
   curl -fs -m 5 "$APP/healthz" | python3 -c 'import json,sys
@@ -26,11 +29,11 @@ while true; do
   PREFS="$PROFILE/Default/Preferences"
   [ -f "$PREFS" ] && sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"Crashed"/"exit_type":"Normal"/' "$PREFS"
 
-  log "starting chromium"
+  log "starting chromium ${KIOSK_EXTRA_FLAGS}"
   "$BROWSER" --kiosk --noerrdialogs --disable-infobars --no-first-run \
     --disable-session-crashed-bubble --disable-features=Translate \
     --password-store=basic --ozone-platform=wayland \
-    --check-for-update-interval=31536000 "$URL" \
+    --check-for-update-interval=31536000 $KIOSK_EXTRA_FLAGS "$URL" \
     > >(logger -t chromium) 2>&1 &
   PID=$!
   STARTED=$(date +%s)
