@@ -6,7 +6,7 @@
 - [x] Tailscale installed; remote SSH verified from a phone hotspot
 - [x] Display runs native 1024x600 @ 60 Hz; power `throttled=0x0`
 - [ ] Touch verified on the ROADOM monitor (temporary monitor had no working touch)
-- [ ] App service + Chromium kiosk autostart (`scripts/pi-setup-m1.sh`)
+- [x] App service + Chromium kiosk autostart (`scripts/pi-setup-m1.sh`); boots to clock (2026-12-16)
 - [ ] Acceptance checks:
   1. Power-on to full-screen clock within 90 s, no desktop or dialogs
   2. Native 1024x600, no borders
@@ -32,3 +32,4 @@ Recurring reminders, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP
 
 ## Baseline measurements (2026-12-16, idle desktop)
 RAM 904 Mi total, 620 Mi available; swap 903 Mi; disk 108 G free; 38.6 °C.
+Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 378 Mi available, 103 Mi swap used. 24 h check pending.
