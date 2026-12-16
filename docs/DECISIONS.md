@@ -4,6 +4,9 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
+| 2026-12-16 | Phones use HTTPS on the LAN via Caddy with its own local CA; each iPhone trusts the CA once | Approved (Anton chose over plain HTTP) | Encrypts LAN traffic and allows Secure cookies. Cost: one-time profile install per phone, and re-trust after an SD re-flash. Plain HTTP rejected. |
+| 2026-12-16 | Accounts and passwords managed by CLI (`app.manage`); scrypt from the standard library | Implemented (M2) | No admin UI needed yet; avoids an extra crypto dependency. |
+| 2026-12-16 | Phone pages use plain HTML forms; htmx only on the kiosk | Implemented (M2) | Works without JavaScript on any phone; simplest to maintain. |
 | 2026-12-16 | Kiosk Chromium runs with `--disable-gpu` (set in `/etc/family-dashboard/kiosk.env`) | Approved after test | Pi 3 VC4 is GLES 2.0 only; Chromium's GPU process failed ES 3.0 contexts and the kiosk hung on some cold boots. With software rendering, 4-5 power cuts in a row all recovered under 90 s. Watchdog stays as a safety net. |
 | 2026-12-16 | Persistent journald logs capped at 100 MB | Implemented | Debian default kept logs in RAM only, so a failed boot left no evidence. 100 MB cap limits SD wear. |
 | 2026-12-16 | Kiosk page heartbeat + watchdog restarts Chromium | Implemented (M1 fix) | Power-cut test 2 left Chromium running but never loading the page (white screen). A heartbeat catches any cause, not just this one. |

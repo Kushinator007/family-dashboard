@@ -4,14 +4,14 @@ A Raspberry Pi 3B+ touchscreen dashboard for a family home: clock, date, photo
 background, calendar and reminders, editable from family members' iPhones on the
 home Wi-Fi and administered remotely over Tailscale.
 
-**Status:** Milestone 1 (hardware bring-up and kiosk). See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** Milestone 2 (reminders from the phone). See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## How it fits together
 
 - One small Python app (FastAPI + Jinja templates) runs on the Pi as a systemd service, bound to `127.0.0.1:8000`.
 - Chromium runs full-screen (kiosk) on the touchscreen, showing `/display`.
 - Data lives in SQLite under `/var/lib/family-dashboard` (from Milestone 2). Never in Git.
-- The admin reaches the Pi over Tailscale; family phones will use the home LAN.
+- Family phones use `https://famdash.local` on the home Wi-Fi through Caddy (see [docs/IPHONE_SETUP.md](docs/IPHONE_SETUP.md)); the admin reaches the Pi over Tailscale.
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -21,7 +21,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest                      # run tests
-.venv/bin/uvicorn app.main:app --reload         # then open http://127.0.0.1:8000/display
+DASHBOARD_DB=/tmp/dev.db .venv/bin/uvicorn app.main:app --reload   # http://127.0.0.1:8000/display
 ```
 
 ## Install / update on the Pi

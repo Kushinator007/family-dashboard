@@ -20,8 +20,14 @@
   8. SSH over Tailscale from another network
   9. No app port reachable from the LAN
 
-## Milestone 2: reminders from the phone
-Tasks with SQLite persistence, mobile pages, parent login on LAN, CSRF.
+## Milestone 2: reminders from the phone (built, installing)
+- [x] SQLite + migrations, accounts (CLI), sessions, CSRF, login throttling, audit log
+- [x] Kiosk: reminders panel, tap to tick off, refreshes every 30 s
+- [x] Phone pages: add (title, due date, for whom), edit, tick off, delete, done-this-week
+- [x] HTTPS on the LAN via Caddy local CA (verified locally with Caddy 2.6.2)
+- [x] 16 automated tests
+- [ ] Installed on the Pi; accounts created; tested from an iPhone
+- [ ] Touch tick-off tested on the ROADOM
 
 ## Milestone 3: calendar
 Local editable calendar + read-only Google iCal sync.
