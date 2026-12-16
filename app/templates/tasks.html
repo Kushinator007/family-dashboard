@@ -37,14 +37,28 @@
         </span>
       </a>
     </li>
-    {% else %}
-    <li class="empty">Nothing to do.</li>
     {% endfor %}
+    {% for t in checked %}
+    <li class="done">
+      <form method="post" action="/tasks/{{ t.id }}/toggle">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button class="check checked" type="submit" aria-label="Mark not done">✓</button>
+      </form>
+      <a class="item" href="/tasks/{{ t.id }}/edit">
+        <span class="title">{{ t.title }}</span>
+        <span class="meta">
+          {% if t.repeat %}<span class="repeat">↻ {% if t.next_due %}next {{ "tomorrow" if t.next_due == tomorrow else t.next_due[5:] }}{% else %}{{ REPEATS[t.repeat] | lower }}{% endif %}</span>{% endif %}
+          {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+    {% if not open and not checked %}<li class="empty">Nothing to do.</li>{% endif %}
   </ul>
 
   {% if done %}
   <details>
-    <summary>Done this week ({{ done|length }})</summary>
+    <summary>Done earlier this week ({{ done|length }})</summary>
     <ul class="list">
       {% for t in done %}
       <li class="done">

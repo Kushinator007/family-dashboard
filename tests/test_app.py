@@ -111,7 +111,7 @@ def test_add_toggle_edit_delete(users):
             assert "Take vitamins" in k.get("/display/tasks").text
 
         c.post("/tasks/1/toggle", data={"csrf_token": token})
-        assert "Done this week (1)" in c.get("/tasks").text
+        assert 'class="check checked"' in c.get("/tasks").text  # ticked in the main list today
 
         c.post("/tasks/1", data={"title": "Take vitamins D", "csrf_token": token, "due_date": "2030-01-02"})
         assert "Take vitamins D" in c.get("/tasks").text

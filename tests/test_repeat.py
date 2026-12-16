@@ -43,7 +43,10 @@ def test_tick_off_creates_next_and_undo_removes_it(users):
     with phone_client() as c:
         login(c)
         token = csrf(c)
-        assert "Take pills" in c.get("/tasks").text
+        page = c.get("/tasks").text
+        # Phone shows it once, ticked, with the next date; tomorrow's copy is hidden until then.
+        assert page.count("Take pills") == 1 and "next tomorrow" in page
+        assert 'aria-label="Mark done"' not in page
         c.post("/tasks/1/toggle", data={"csrf_token": token})  # undo
     with db.connect() as conn:
         rows = conn.execute("SELECT id, completed_at, next_id, deleted_at FROM tasks ORDER BY id").fetchall()
@@ -72,3 +75,35 @@ def test_edit_sets_repeat(users):
         c.post("/tasks/1", data={"title": "Water plants", "repeat": "weekly", "csrf_token": token})
         assert "every week" in c.get("/tasks").text
         assert 'value="weekly" selected' in c.get("/tasks/1/edit").text
+
+
+def test_weekly_stays_ticked_until_next_week(users):
+    from app import tasks as t
+    with db.connect() as conn:
+        tid = t.create(conn, "Trash night", "", "2026-12-09", None, None, "weekly")
+        t.toggle(conn, tid, None)
+        conn.commit()
+        # Pretend it was ticked off two days ago: still shown ticked because next is in the future.
+        conn.execute("UPDATE tasks SET completed_at = '2000-01-01T00:00:00Z' WHERE id = ?", (tid,))
+        conn.commit()
+        today = date.today().isoformat()
+        checked = t.checked_list(conn, t.local_midnight_utc(), today)
+        assert [r["id"] for r in checked] == [tid]
+        assert all(r["title"] != "Trash night" for r in t.open_tasks(conn, today))
+        # Once the next one is due, the old one drops off and the new one is open.
+        conn.execute("UPDATE tasks SET due_date = ? WHERE id = (SELECT next_id FROM tasks WHERE id = ?)",
+                     (today, tid))
+        conn.commit()
+        assert t.checked_list(conn, t.local_midnight_utc(), today) == []
+        assert [r["title"] for r in t.open_tasks(conn, today)] == ["Trash night"]
+
+
+def test_delete_stops_the_series(users):
+    from app import tasks as t
+    with db.connect() as conn:
+        tid = t.create(conn, "Pills", "", None, None, None, "daily")
+        t.toggle(conn, tid, None)
+        t.soft_delete(conn, tid)
+        conn.commit()
+        left = conn.execute("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL").fetchone()[0]
+    assert left == 0

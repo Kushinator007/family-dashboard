@@ -6,7 +6,7 @@ Audiences (docs/ARCHITECTURE.md):
 """
 import time
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app import auth, calendar, db, tasks
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -118,7 +118,7 @@ def _display_context(conn) -> dict:
     return {
         "events": calendar.agenda(conn, date.today(), 3)[:5],
         "open": tasks.open_tasks(conn, date.today().isoformat())[:8],
-        "done_today": tasks.completed_since(conn, tasks.local_midnight_utc())[:4],
+        "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), date.today().isoformat())[:6],
         "today": date.today().isoformat(),
     }
 
@@ -227,12 +227,18 @@ def logout(request: Request, csrf_token: str = Form("")) -> RedirectResponse:
 def tasks_page(request: Request) -> HTMLResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
+        today = date.today().isoformat()
+        checked = tasks.checked_list(conn, tasks.local_midnight_utc(), today)
+        shown = {t["id"] for t in checked}
         ctx = {
             "session": session,
-            "open": tasks.open_tasks(conn),
-            "done": tasks.completed_since(conn, tasks.local_midnight_utc(days_ago=7)),
+            "open": tasks.open_tasks(conn, today),
+            "checked": checked,
+            "done": [t for t in tasks.completed_since(conn, tasks.local_midnight_utc(days_ago=7))
+                     if t["id"] not in shown],
             "members": family_members(conn),
-            "today": date.today().isoformat(),
+            "today": today,
+            "tomorrow": (date.today() + timedelta(days=1)).isoformat(),
         }
     return templates.TemplateResponse(request, "tasks.html", ctx)
 

@@ -38,6 +38,18 @@ def completed_since(conn: sqlite3.Connection, since_utc: str) -> list[sqlite3.Ro
     ).fetchall()
 
 
+def checked_list(conn: sqlite3.Connection, since_utc: str, today: str) -> list[sqlite3.Row]:
+    """Reminders shown ticked in the main list: done since `since_utc` (local midnight), plus
+    repeating ones whose next occurrence hasn't come yet (they stay ticked until then)."""
+    return conn.execute(
+        """SELECT t.*, u.name AS assignee_name, u.color AS assignee_color, n.due_date AS next_due
+           FROM tasks t LEFT JOIN users u ON u.id = t.assignee_user_id
+           LEFT JOIN tasks n ON n.id = t.next_id AND n.deleted_at IS NULL AND n.completed_at IS NULL
+           WHERE t.deleted_at IS NULL AND t.completed_at IS NOT NULL
+             AND (t.completed_at >= ? OR (t.repeat != '' AND n.due_date > ?))
+           ORDER BY t.completed_at DESC""", (since_utc, today)).fetchall()
+
+
 def get_task(conn: sqlite3.Connection, task_id: int) -> sqlite3.Row | None:
     return conn.execute(_SELECT + " AND t.id = ?", (task_id,)).fetchone()
 
@@ -144,7 +156,18 @@ def toggle(conn, task_id, user_id) -> None:
 
 
 def soft_delete(conn, task_id) -> None:
+    """Delete a reminder. For a repeating one this also deletes its upcoming copies, so it stops."""
+    ids, seen, cur = [task_id], {task_id}, task_id
+    while True:
+        row = conn.execute("SELECT next_id FROM tasks WHERE id = ?", (cur,)).fetchone()
+        if row is None or row["next_id"] is None or row["next_id"] in seen:
+            break
+        cur = row["next_id"]
+        seen.add(cur)
+        ids.append(cur)
     conn.execute("UPDATE tasks SET deleted_at = ? WHERE id = ?", (now_utc(), task_id))
+    for i in ids[1:]:
+        conn.execute("UPDATE tasks SET deleted_at = ? WHERE id = ? AND completed_at IS NULL", (now_utc(), i))
 
 
 def audit(conn, user_id, source, action, target="") -> None:
