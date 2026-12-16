@@ -16,6 +16,9 @@
       </select>
       <button class="primary" type="submit">Add</button>
     </div>
+    <select name="repeat" aria-label="Repeats">
+      {% for k, label in REPEATS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+    </select>
   </form>
 
   <ul class="list">
@@ -28,6 +31,7 @@
       <a class="item" href="/tasks/{{ t.id }}/edit">
         <span class="title">{{ t.title }}</span>
         <span class="meta">
+          {% if t.repeat %}<span class="repeat" title="{{ REPEATS[t.repeat] }}">↻ {{ REPEATS[t.repeat] | lower }}</span>{% endif %}
           {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
           {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{{ "Today" if t.due_date == today else t.due_date }}</span>{% endif %}
         </span>

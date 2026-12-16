@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app import auth, calendar, db, tasks
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -34,6 +34,7 @@ app = FastAPI(title="Family Dashboard", version=VERSION, docs_url=None, redoc_ur
               openapi_url=None, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+templates.env.globals["REPEATS"] = tasks.REPEATS
 
 STARTED_AT = time.monotonic()
 # Last time the kiosk page checked in. The kiosk watchdog (deploy/kiosk/kiosk.sh)
@@ -116,7 +117,7 @@ def root(request: Request) -> RedirectResponse:
 def _display_context(conn) -> dict:
     return {
         "events": calendar.agenda(conn, date.today(), 3)[:5],
-        "open": tasks.open_tasks(conn)[:8],
+        "open": tasks.open_tasks(conn, date.today().isoformat())[:8],
         "done_today": tasks.completed_since(conn, tasks.local_midnight_utc())[:4],
         "today": date.today().isoformat(),
     }
@@ -238,14 +239,16 @@ def tasks_page(request: Request) -> HTMLResponse:
 
 @app.post("/tasks")
 def add_task(request: Request, title: str = Form(...), due_date: str = Form(""),
-             assignee: str = Form(""), notes: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+             assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
+             csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         title, notes = tasks.clean(title, notes)
         if title:
             task_id = tasks.create(conn, title, notes, tasks.valid_due(due_date),
-                                   assignee_or_none(conn, assignee), session["user_id"])
+                                   assignee_or_none(conn, assignee), session["user_id"],
+                                   tasks.valid_repeat(repeat))
             tasks.audit(conn, session["user_id"], "phone", "create", task_id)
     return RedirectResponse("/tasks", status_code=303)
 
@@ -274,14 +277,15 @@ def edit_form(request: Request, task_id: int) -> Response:
 
 @app.post("/tasks/{task_id}")
 def save_task(request: Request, task_id: int, title: str = Form(...), due_date: str = Form(""),
-              assignee: str = Form(""), notes: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+              assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
+              csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         title, notes = tasks.clean(title, notes)
         if title:
             tasks.update(conn, task_id, title, notes, tasks.valid_due(due_date),
-                         assignee_or_none(conn, assignee))
+                         assignee_or_none(conn, assignee), tasks.valid_repeat(repeat))
             tasks.audit(conn, session["user_id"], "phone", "update", task_id)
     return RedirectResponse("/tasks", status_code=303)
 

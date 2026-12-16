@@ -47,8 +47,15 @@
 - [x] Mac pull job set up and tested (2026-12-16)
 - [ ] Moved to parents' home
 
+## Milestone 5: recurring reminders (built, installing)
+- [x] Repeats: every day, every weekday, every week, every month (keeps the day of month; clamps to short months)
+- [x] Ticking off creates the next one; undo removes it. Missed ones skip ahead instead of piling up
+- [x] Kiosk hides a repeating reminder until its day and marks it with ↻
+- [x] 29 automated tests
+- [ ] Installed on the Pi and tested from an iPhone
+
 ## Later (Phases 3-4)
-Recurring reminders, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
+Photo wallpaper upload, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
 
 ## Baseline measurements (2026-12-16, idle desktop)
 RAM 904 Mi total, 620 Mi available; swap 903 Mi; disk 108 G free; 38.6 °C.

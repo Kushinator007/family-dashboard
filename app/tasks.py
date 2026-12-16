@@ -4,6 +4,8 @@ from datetime import date, datetime, timedelta, timezone
 
 MAX_TITLE = 200
 MAX_NOTES = 2000
+REPEATS = {"": "Doesn't repeat", "daily": "Every day", "weekdays": "Every weekday (Mon-Fri)",
+           "weekly": "Every week", "monthly": "Every month"}
 
 
 def now_utc() -> str:
@@ -22,8 +24,12 @@ _SELECT = """SELECT t.*, u.name AS assignee_name, u.color AS assignee_color
 _ORDER = " ORDER BY t.due_date IS NULL, t.due_date, t.created_at"
 
 
-def open_tasks(conn: sqlite3.Connection) -> list[sqlite3.Row]:
-    return conn.execute(_SELECT + " AND t.completed_at IS NULL" + _ORDER).fetchall()
+def open_tasks(conn: sqlite3.Connection, today: str | None = None) -> list[sqlite3.Row]:
+    """Open reminders. With `today`, repeating ones due later are hidden until their day."""
+    if today is None:
+        return conn.execute(_SELECT + " AND t.completed_at IS NULL" + _ORDER).fetchall()
+    return conn.execute(_SELECT + " AND t.completed_at IS NULL AND (t.repeat = '' OR t.due_date IS NULL"
+                        " OR t.due_date <= ?)" + _ORDER, (today,)).fetchall()
 
 
 def completed_since(conn: sqlite3.Connection, since_utc: str) -> list[sqlite3.Row]:
@@ -49,32 +55,92 @@ def valid_due(due: str | None) -> str | None:
         return None
 
 
-def create(conn, title, notes, due, assignee_id, user_id) -> int:
+def valid_repeat(repeat: str | None) -> str:
+    return repeat if repeat in REPEATS else ""
+
+
+def step(d: date, repeat: str) -> date:
+    if repeat == "daily":
+        return d + timedelta(days=1)
+    if repeat == "weekdays":
+        d += timedelta(days=1)
+        while d.weekday() >= 5:
+            d += timedelta(days=1)
+        return d
+    if repeat == "weekly":
+        return d + timedelta(days=7)
+    raise ValueError(repeat)
+
+
+def next_due(due: str | None, repeat: str, today: date | None = None) -> str:
+    """Next occurrence strictly after today (and after the current due date).
+    Monthly keeps the original day of month, clamped to short months (Jan 31 -> Feb 28 -> Mar 31)."""
+    today = today or date.today()
+    start = date.fromisoformat(due) if due else today
+    if repeat == "monthly":
+        n, d = 1, start
+        while d <= today or d <= start:
+            y, m = divmod(start.month - 1 + n, 12)
+            d = _month_day(start.year + y, m + 1, start.day)
+            n += 1
+        return d.isoformat()
+    d = step(start, repeat)
+    while d <= today:
+        d = step(d, repeat)
+    return d.isoformat()
+
+
+def _month_day(y: int, m: int, day: int) -> date:
+    for dd in (day, 30, 29, 28):
+        try:
+            return date(y, m, dd)
+        except ValueError:
+            continue
+    raise ValueError((y, m, day))
+
+
+def create(conn, title, notes, due, assignee_id, user_id, repeat: str = "") -> int:
+    if repeat and not due:
+        due = date.today().isoformat()
     cur = conn.execute(
-        "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by) VALUES (?, ?, ?, ?, ?)",
-        (title, notes, due, assignee_id, user_id),
+        "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat) VALUES (?, ?, ?, ?, ?, ?)",
+        (title, notes, due, assignee_id, user_id, repeat),
     )
     return cur.lastrowid
 
 
-def update(conn, task_id, title, notes, due, assignee_id) -> None:
+def update(conn, task_id, title, notes, due, assignee_id, repeat: str = "") -> None:
+    if repeat and not due:
+        due = date.today().isoformat()
     conn.execute(
-        "UPDATE tasks SET title = ?, notes = ?, due_date = ?, assignee_user_id = ?, updated_at = ? "
+        "UPDATE tasks SET title = ?, notes = ?, due_date = ?, assignee_user_id = ?, repeat = ?, updated_at = ? "
         "WHERE id = ? AND deleted_at IS NULL",
-        (title, notes, due, assignee_id, now_utc(), task_id),
+        (title, notes, due, assignee_id, repeat, now_utc(), task_id),
     )
 
 
 def toggle(conn, task_id, user_id) -> None:
-    row = conn.execute("SELECT completed_at FROM tasks WHERE id = ? AND deleted_at IS NULL", (task_id,)).fetchone()
+    row = conn.execute("SELECT * FROM tasks WHERE id = ? AND deleted_at IS NULL", (task_id,)).fetchone()
     if row is None:
         return
     if row["completed_at"]:
-        conn.execute("UPDATE tasks SET completed_at = NULL, completed_by = NULL, updated_at = ? WHERE id = ?",
-                     (now_utc(), task_id))
-    else:
-        conn.execute("UPDATE tasks SET completed_at = ?, completed_by = ?, updated_at = ? WHERE id = ?",
-                     (now_utc(), user_id, now_utc(), task_id))
+        # Undo: also remove the next occurrence it created, if nobody has ticked that off yet.
+        if row["next_id"]:
+            conn.execute("UPDATE tasks SET deleted_at = ? WHERE id = ? AND completed_at IS NULL",
+                         (now_utc(), row["next_id"]))
+        conn.execute("UPDATE tasks SET completed_at = NULL, completed_by = NULL, next_id = NULL, updated_at = ? "
+                     "WHERE id = ?", (now_utc(), task_id))
+        return
+    next_id = None
+    if row["repeat"]:
+        cur = conn.execute(
+            "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (row["title"], row["notes"], next_due(row["due_date"], row["repeat"]), row["assignee_user_id"],
+             row["created_by"], row["repeat"]))
+        next_id = cur.lastrowid
+    conn.execute("UPDATE tasks SET completed_at = ?, completed_by = ?, next_id = ?, updated_at = ? WHERE id = ?",
+                 (now_utc(), user_id, next_id, now_utc(), task_id))
 
 
 def soft_delete(conn, task_id) -> None:

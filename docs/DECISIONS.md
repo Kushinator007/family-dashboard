@@ -4,6 +4,7 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
+| 2026-12-16 | Recurring reminders: ticking one off creates the next as a new row (linked by `next_id`); kiosk shows it from its due day | Implemented (M5) | Keeps a simple history of each completion and makes undo easy. A repeat with no due date starts today. Missed occurrences skip to the next date after today. |
 | 2026-12-16 | Updates via `scripts/deploy.sh`: backup, checkout a git commit, re-run setup, health check, automatic rollback to the previous commit | Approved (Anton, 2026-12-16) | Phase 0 proposed versioned release directories + a symlink. A git checkout in one directory gives the same rollback with less code and disk; the database lives outside the repo so it isn't affected. |
 | 2026-12-16 | Nightly backups at 03:30 on the Pi (14 days), pulled daily by a Mac launchd job over Tailscale | Implemented (M4) | Implements approved D4. Pi copies readable by group adm so the pull needs no root. |
 | 2026-12-16 | Kiosk restarts Chromium nightly at 3 AM | Implemented (M4) | Limits slow memory growth on a 1 GB Pi; invisible at that hour. |
