@@ -30,7 +30,7 @@ def test_tick_off_creates_next_and_undo_removes_it(users):
         page = c.get("/tasks").text
         assert "every day" in page
         c.post("/tasks/1/toggle", data={"csrf_token": token})
-    with db.connect() as conn:
+    with db.get_conn() as conn:
         rows = conn.execute("SELECT id, due_date, completed_at, next_id, deleted_at FROM tasks ORDER BY id").fetchall()
     assert len(rows) == 2
     assert rows[0]["completed_at"] and rows[0]["next_id"] == 2
@@ -48,7 +48,7 @@ def test_tick_off_creates_next_and_undo_removes_it(users):
         assert page.count("Take pills") == 1 and "next tomorrow" in page
         assert 'aria-label="Mark done"' not in page
         c.post("/tasks/1/toggle", data={"csrf_token": token})  # undo
-    with db.connect() as conn:
+    with db.get_conn() as conn:
         rows = conn.execute("SELECT id, completed_at, next_id, deleted_at FROM tasks ORDER BY id").fetchall()
     assert rows[0]["completed_at"] is None and rows[0]["next_id"] is None
     assert rows[1]["deleted_at"] is not None
@@ -61,7 +61,7 @@ def test_kiosk_tick_off_repeats(users):
     with kiosk_client() as k:
         r = k.post("/display/tasks/1/toggle")
     assert r.status_code == 200
-    with db.connect() as conn:
+    with db.get_conn() as conn:
         nxt = conn.execute("SELECT due_date, repeat FROM tasks WHERE id = 2").fetchone()
     assert nxt["repeat"] == "weekly"
     assert nxt["due_date"] == date.fromordinal(date.today().toordinal() + 7).isoformat()
@@ -79,7 +79,7 @@ def test_edit_sets_repeat(users):
 
 def test_weekly_stays_ticked_until_next_week(users):
     from app import tasks as t
-    with db.connect() as conn:
+    with db.get_conn() as conn:
         tid = t.create(conn, "Trash night", "", "2026-12-09", None, None, "weekly")
         t.toggle(conn, tid, None)
         conn.commit()
@@ -100,7 +100,7 @@ def test_weekly_stays_ticked_until_next_week(users):
 
 def test_delete_stops_the_series(users):
     from app import tasks as t
-    with db.connect() as conn:
+    with db.get_conn() as conn:
         tid = t.create(conn, "Pills", "", None, None, None, "daily")
         t.toggle(conn, tid, None)
         t.soft_delete(conn, tid)
