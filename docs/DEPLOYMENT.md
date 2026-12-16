@@ -72,7 +72,7 @@ Never paste these URLs into chat, issues or Git.
 4. `sudo chown dashboard:dashboard /var/lib/family-dashboard/dashboard.db`
 5. `sudo rm -f /var/lib/family-dashboard/dashboard.db-wal /var/lib/family-dashboard/dashboard.db-shm`
 6. `sudo systemctl start family-dashboard`
-On a freshly flashed card: install as in sections 3-4, copy the backup files over from the Mac with `scp`, restore the database as above, and unpack the config tar with `sudo tar -xzf etc-CHOSEN.tar.gz -C /`. Restoring Caddy's CA means phones don't need to re-trust the certificate.
+On a freshly flashed card: install as in sections 3-4, copy the backup files over from the Mac with `scp`, restore the database as above, and unpack the config tar with `sudo tar -xzf config-CHOSEN.tar.gz -C /`. Restoring Caddy's CA means phones don't need to re-trust the certificate.
 
 ## Troubleshooting
 | Symptom | Check (Pi) |

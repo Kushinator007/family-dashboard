@@ -44,7 +44,7 @@
 - [x] Nightly Chromium refresh; events without an end show for 1 hour
 - [x] Moving checklist (`docs/MOVING.md`)
 - [x] Installed on the Pi; backup and health report verified (2026-12-16)
-- [ ] Mac pull job set up and tested
+- [x] Mac pull job set up and tested (2026-12-16)
 - [ ] Moved to parents' home
 
 ## Later (Phases 3-4)
