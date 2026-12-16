@@ -57,7 +57,7 @@ Never paste these URLs into chat, issues or Git.
 - Health report any time: `/opt/family-dashboard/scripts/health.sh`
 
 ## 6b. Admin status page
-- On any device signed in to your Tailscale: open `http://famdash:8090/admin` and log in as **Anton**.
+- On any device signed in to your Tailscale: open `http://famdash.<your-tailnet>.ts.net:8090/admin` (full Tailscale name; the short `famdash` often doesn't resolve in browsers) and log in as **Anton**.
 - Shows services, screen check-in, power, temperature, memory, disk, last backup, calendar/weather sync, Wi-Fi, logs and recent activity. Buttons restart the screen's browser or the app.
 
 ## 7. Backups

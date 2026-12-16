@@ -27,7 +27,7 @@ https://famdash.local {
 	}
 }
 
-# Admin status page for Anton, over Tailscale only: http://famdash:8090/admin
+# Admin status page for Anton, over Tailscale only: http://famdash.<tailnet>.ts.net:8090/admin
 # Tailscale already encrypts the traffic (WireGuard), so plain HTTP is fine here.
 # Anyone not on a Tailscale address (100.64.0.0/10) gets 403, and the app also requires the admin login.
 http://:8090 {

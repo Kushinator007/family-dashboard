@@ -72,7 +72,7 @@
 - [x] Installed on the Pi; town set; night mode checked
 
 ## Milestone 8: admin status page (built, installing)
-- [x] `http://famdash:8090/admin` over Tailscale only (Caddy answers 403 to anything else), admin login required
+- [x] `http://famdash.<your-tailnet>.ts.net:8090/admin` (full Tailscale name; the short `famdash` often doesn't resolve in browsers) over Tailscale only (Caddy answers 403 to anything else), admin login required
 - [x] Health at a glance, logs (app, kiosk, Chromium, calendar, weather, backup), recent activity
 - [x] Restart screen browser / restart app buttons (no root needed)
 - [x] 51 automated tests
