@@ -145,3 +145,35 @@ def test_review_scene_names_fit_the_originals_limit():
     names = [reference.REVIEW + n for n, _, _ in reference.REVIEW_SCENES]
     assert all(len(n) <= 60 for n in names)      # the original truncates nothing: SceneIn max_length=60
     assert len(set(names)) == len(names)
+
+
+def test_reference_instances_keep_their_cookies_apart():
+    """8000, 8100 and 8101 share the host 127.0.0.1, and browsers ignore ports for cookies."""
+    import importlib.util
+    from pathlib import Path
+    from starlette.applications import Starlette
+    from starlette.requests import Request
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    spec = importlib.util.spec_from_file_location(
+        "reference_serve", Path(__file__).resolve().parents[1] / "scripts" / "reference_serve.py")
+    rs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rs)
+
+    async def login(request: Request):
+        r = JSONResponse({"ok": True})
+        r.set_cookie("ff_session", "tok-8101", httponly=True)
+        return r
+
+    async def whoami(request: Request):
+        return JSONResponse(dict(request.cookies))
+
+    inner = Starlette(routes=[Route("/login", login), Route("/whoami", whoami)])
+    c = TestClient(rs.wrap(inner, 8101))
+    assert c.get("/login").headers["set-cookie"].startswith("ff_session__8101=tok-8101")
+    # What a browser sends to 127.0.0.1:8101: its own cookie plus the other instances'.
+    seen = c.get("/whoami", headers={"cookie": "fd_session=prod; ff_session__8100=tok-8100; "
+                                               "ff_session__8101=tok-8101; ff_display__8100=disp"}).json()
+    assert seen == {"ff_session": "tok-8101"}
+    assert c.get("/whoami", headers={"cookie": "fd_session=prod; ff_session=unsuffixed"}).json() == {}

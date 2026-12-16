@@ -19,3 +19,6 @@ secrets.env
 # Dev-only generated screenshots (scripts/reference_shots.py)
 .devoutput/
 .devdata/
+
+# Dev-only tools downloaded on the workstation (e.g. Caddy for scripts/proxy_check.py)
+.devtools/

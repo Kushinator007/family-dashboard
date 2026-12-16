@@ -261,9 +261,10 @@ def mock(action: str, target: str = "ref") -> dict:
 def phone_login(page: str = "", target: str = "ref") -> RedirectResponse:
     """Open the original's phone app signed in as the demo admin.
 
-    Signs in server-side with a fresh session and hands the browser that session's cookie
-    (cookies are per host, not per port, so 127.0.0.1:8100 receives it). Its name, ff_session,
-    differs from production's fd_session, so the two never mix. Local demo data only."""
+    Signs in server-side with a fresh session and hands the browser that session's cookie.
+    Cookies are per host, not per port, so the instance's wrapper (scripts/reference_serve.py)
+    names its cookies `ff_session__<port>`: the original (8100), the fixes copy (8101) and
+    production (`fd_session`, 8000) never read or overwrite each other's. Local demo data only."""
     r = pick(target)
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
@@ -275,10 +276,10 @@ def phone_login(page: str = "", target: str = "ref") -> RedirectResponse:
         opener.open(req, timeout=5).read()
     except (urllib.error.URLError, OSError) as e:
         raise HTTPException(503, f"Reference not reachable: {e}") from e
-    token = next((ck.value for ck in jar if ck.name == "ff_session"), None)
-    if not token:
+    cookie = next((ck for ck in jar if ck.name.startswith("ff_session__")), None)
+    if not cookie:
         raise HTTPException(502, "Reference sign-in returned no session")
     page = page if all(ch.isalnum() or ch in "/-_" for ch in page) else ""
     response = RedirectResponse(f"{r.base()}/app/#/{page}", status_code=303)
-    response.set_cookie("ff_session", token, httponly=True, samesite="lax", path="/")
+    response.set_cookie(cookie.name, cookie.value, httponly=True, samesite="lax", path="/")
     return response

@@ -88,6 +88,8 @@ def prepare(source: str, commit: str = PINNED) -> None:
         run([sys.executable, "-m", "venv", str(SRC / ".venv")])
     say("Installing its backend requirements into its own venv")
     run([str(VPY), "-m", "pip", "install", "-q", "-r", str(SRC / "backend" / "requirements.txt")])
+    # dev-only: lets its own test suite and tests/integration/test_trust.py run against this pinned clone
+    run([str(VPY), "-m", "pip", "install", "-q", "pytest", "httpx2"])
     if not shutil.which("npm"):
         fail("Node.js 20+ (npm) is needed to build the reference frontend on this workstation.")
     say("Building its frontend (npm ci + vite build)")
