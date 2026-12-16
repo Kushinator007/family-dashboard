@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app.dev import reference
 from app.hardware import SimulatedHardware
 
 DEV_DIR = Path(__file__).resolve().parent
@@ -85,6 +86,22 @@ def gallery(request: Request) -> HTMLResponse:
     return _page(request, "gallery.html", groups=groups)
 
 
+@router.get("/studio", response_class=HTMLResponse)
+def studio(request: Request) -> HTMLResponse:
+    return _page(request, "studio.html")
+
+
+@router.get("/directions", response_class=HTMLResponse)
+def directions(request: Request) -> HTMLResponse:
+    return _page(request, "directions.html", sets=_screenshot_sets())
+
+
+@router.get("/proposals/clock", response_class=HTMLResponse)
+def proposal_clock(request: Request) -> HTMLResponse:
+    from app.main import VERSION
+    return templates.TemplateResponse(request, "proposals/clock.html", {"version": VERSION})
+
+
 @router.get("/api/hardware")
 def hardware_status() -> dict:
     return sim.status()
@@ -117,6 +134,27 @@ def hardware_power(action: str) -> dict:
         raise HTTPException(404, str(exc)) from exc
 
 
+SHOTS_DIR = DEV_DIR.parents[1] / "docs" / "screenshots"
+OUTPUT_DIR = DEV_DIR.parents[1] / ".devoutput"
+
+
+def _screenshot_sets() -> dict:
+    """Design-direction screenshots (scripts/reference_shots.py): the full local set in .devoutput/
+    if present, else the curated set committed under docs/screenshots/directions/."""
+    for root, url in ((OUTPUT_DIR / "directions", "/dev/output/directions"),
+                      (SHOTS_DIR / "directions", "/dev/shots/directions")):
+        if root.exists() and any(root.iterdir()):
+            return {"url": url, "local": root == OUTPUT_DIR / "directions",
+                    "dirs": {d.name: sorted(f.name for f in d.iterdir() if f.suffix in (".jpg", ".png"))
+                             for d in sorted(root.iterdir()) if d.is_dir()}}
+    return {"url": "", "local": False, "dirs": {}}
+
+
 def mount_dev(app: FastAPI) -> None:
     app.mount("/dev/static", StaticFiles(directory=DEV_DIR / "static"), name="dev-static")
+    SHOTS_DIR.mkdir(parents=True, exist_ok=True)
+    app.mount("/dev/shots", StaticFiles(directory=SHOTS_DIR), name="dev-shots")
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    app.mount("/dev/output", StaticFiles(directory=OUTPUT_DIR), name="dev-output")
     app.include_router(router)
+    app.include_router(reference.router)

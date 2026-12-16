@@ -85,3 +85,34 @@ body.clean .exitclean:hover, body.clean .exitclean:focus { opacity: 1; }
   display: flex; align-items: center; justify-content: center; color: #8a929c; }
 .tile.missing { border-style: dashed; }
 .tile figcaption { margin-top: 8px; }
+
+/* ---- provenance labels ---- */
+.kind { font: 700 11px/1 system-ui, sans-serif; letter-spacing: .05em; padding: 4px 7px; border-radius: 4px; white-space: nowrap; }
+.kind.prod { background: #d9f2dc; color: #1d5b26; }
+.kind.proposal { background: #dbe9ff; color: #18437e; }
+.kind.ref { background: #eadcff; color: #4b2380; }
+
+/* ---- studio ---- */
+body.studio { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+body.studio .devmain { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #d5dbe3; }
+.tgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tgroup.disabled { opacity: .4; pointer-events: none; }
+.tlabel { font-weight: 600; }
+.refnote { margin: 0; padding: 6px 14px; background: #f3ecff; border-bottom: 1px solid #d9c8f5; }
+.studio-body { flex: 1; display: flex; gap: 14px; padding: 12px 14px; min-height: 0; background: #2a2f36; }
+.spane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.spane-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.ppane { flex: none; display: flex; flex-direction: column; max-height: 100%; overflow: auto; }
+.panehead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; color: #c5ccd6; }
+.panehead a { color: #cfe3ff; margin-left: auto; }
+.panehead .muted { color: #aab3bf; }
+.ppane .phone { resize: none; flex: none; }
+.legend { margin: 0; padding: 6px 14px; font-size: 12.5px; background: #fff; border-top: 1px solid #d5dbe3; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* ---- design directions ---- */
+.matrix { border-collapse: collapse; width: 100%; }
+.matrix th, .matrix td { border: 1px solid #d5dbe3; padding: 6px; vertical-align: top; background: #fff; }
+.matrix thead th { position: sticky; top: 0; background: #f6f8fa; }
+.matrix tbody th { width: 120px; text-align: left; text-transform: capitalize; }
+.matrix img { width: 100%; display: block; border-radius: 4px; }

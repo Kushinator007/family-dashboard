@@ -3,6 +3,7 @@
     python scripts/dev.py            # start, Ctrl+C to stop
     python scripts/dev.py --open     # also open the dev landing page
     python scripts/dev.py --stop     # stop one started in another terminal
+    python scripts/dev.py --reference  # also run the original FamilyFrame for comparison
 
 What it does: checks Python, creates ./.venv and installs requirements-dev.txt
 if needed (nothing global), starts the real app with FAMILY_DASHBOARD_DEV=1 on
@@ -87,10 +88,11 @@ def stop() -> None:
     if not PIDFILE.exists():
         print("[dev] No running dev server recorded.")
         return
-    pid = int(PIDFILE.read_text())
-    kill_tree(pid)
+    pids = [int(p) for p in PIDFILE.read_text().split()]
+    for pid in pids:
+        kill_tree(pid)
     PIDFILE.unlink(missing_ok=True)
-    print(f"[dev] Stopped dev server (pid {pid}).")
+    print(f"[dev] Stopped dev server (pids {', '.join(map(str, pids))}).")
 
 
 def main() -> None:
@@ -99,6 +101,8 @@ def main() -> None:
     ap.add_argument("--open", action="store_true", help="open the dev landing page in a browser")
     ap.add_argument("--no-reload", action="store_true", help="don't restart on code changes")
     ap.add_argument("--stop", action="store_true", help="stop a dev server started by this script")
+    ap.add_argument("--reference", action="store_true",
+                    help="also run the original FamilyFrame (scripts/reference.py) on 127.0.0.1:8100")
     ap.add_argument("--lan", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
@@ -129,15 +133,27 @@ def main() -> None:
         log.close()
         fail("The app did not start. Last log lines:\n" + "\n".join(LOGFILE.read_text().splitlines()[-20:]))
 
+    ref_proc = None
+    if args.reference:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import reference  # noqa: PLC0415 - dev-only helper next to this script
+
+        ref_proc = reference.start(quiet=True)
+        PIDFILE.write_text(f"{proc.pid} {ref_proc.pid}")
+    ref_lines = (f"      Reference app       http://{HOST}:{reference.PORT}/display  and  /app/"
+                 f"  (sign in: {reference.DEMO_ADMIN['username']} / {reference.DEMO_ADMIN['password']})\n"
+                 if ref_proc else "")
     print(f"""
 [dev] Family Dashboard is running (development mode, simulated hardware)
       Dev home            {url}/dev
+      Studio              {url}/dev/studio
+      Design directions   {url}/dev/directions
       Frame display       {url}/display
       Touchscreen sim     {url}/dev/simulator
       Phone + display     {url}/dev/phone
       Interface gallery   {url}/dev/gallery
       Phone app           {url}/   (not built yet: redirects to /display)
-      Log file            {LOGFILE}
+{ref_lines}      Log file            {LOGFILE}
 [dev] Bound to {HOST} only. Press Ctrl+C to stop.
 """, flush=True)
     if args.open:
@@ -154,6 +170,8 @@ def main() -> None:
     finally:
         if proc.poll() is None:
             kill_tree(proc.pid)
+        if ref_proc and ref_proc.poll() is None:
+            kill_tree(ref_proc.pid)
         PIDFILE.unlink(missing_ok=True)
         log.close()
 

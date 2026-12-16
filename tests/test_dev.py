@@ -3,7 +3,8 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 
-DEV_PAGES = ["/dev", "/dev/simulator", "/dev/phone", "/dev/gallery", "/dev/api/hardware", "/dev/static/dev.js"]
+DEV_PAGES = ["/dev", "/dev/simulator", "/dev/phone", "/dev/gallery", "/dev/api/hardware", "/dev/static/dev.js",
+             "/dev/studio", "/dev/directions", "/dev/proposals/clock", "/dev/api/reference"]
 
 
 def test_dev_routes_absent_in_production(monkeypatch):
@@ -37,3 +38,19 @@ def test_hardware_api_round_trip():
     r = client.post("/dev/api/hardware/wifi/connect", json={"ssid": "SimulatedHome", "password": "x"})
     assert r.json() == {"ok": True, "source": "simulated"}
     client.post("/dev/api/hardware/reset")
+
+
+def test_reference_bridge_reports_not_running(monkeypatch, tmp_path):
+    from app.dev import reference
+    monkeypatch.setattr(reference, "CREDS", tmp_path / "missing.json")
+    client = TestClient(create_app(dev=True))
+    assert client.get("/dev/api/reference").json() == {"running": False}
+    assert client.post("/dev/api/reference/show/1").status_code == 503
+    assert client.post("/dev/api/reference/direction/zzz").status_code == 404
+    assert client.post("/dev/api/reference/mock/rm-rf").status_code == 404
+
+
+def test_clock_proposal_reuses_production_clock_script():
+    html = TestClient(create_app(dev=True)).get("/dev/proposals/clock").text
+    assert '<script src="/static/clock.js">' in html
+    assert 'id="clock"' in html and "proposal" in html
