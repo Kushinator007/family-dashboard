@@ -47,13 +47,13 @@
 - [x] Mac pull job set up and tested (2026-12-16)
 - [ ] Moved to parents' home
 
-## Milestone 5: recurring reminders (built, installing)
+## Milestone 5: recurring reminders (done 2026-12-16)
 - [x] Repeats: every day, every weekday, every week, every month (keeps the day of month; clamps to short months)
 - [x] Ticking off creates the next one; undo removes it. Missed ones skip ahead instead of piling up
 - [x] One item per repeating reminder: once ticked it stays ticked (phone and screen) until its next day, then comes back unticked; marked ↻
 - [x] Deleting a repeating reminder stops the series
 - [x] 29 automated tests
-- [ ] Installed on the Pi and tested from an iPhone
+- [x] Installed on the Pi and tested from an iPhone
 
 ## Later (Phases 3-4)
 Photo wallpaper upload, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
