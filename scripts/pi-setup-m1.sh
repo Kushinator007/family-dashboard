@@ -42,6 +42,11 @@ echo "==> Desktop auto-login and no screen blanking"
 raspi-config nonint do_boot_behaviour B4 || true
 raspi-config nonint do_blanking 1 || true
 
+echo "==> Persistent, size-capped system logs (for remote troubleshooting)"
+install -d /etc/systemd/journald.conf.d
+printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' > /etc/systemd/journald.conf.d/50-family-dashboard.conf
+systemctl restart systemd-journald
+
 echo "==> Health check"
 sleep 3
 curl -fs http://127.0.0.1:8000/healthz && echo
