@@ -1,0 +1,5 @@
+# Optional, workstation only: browser tests, screenshots, accessibility checks.
+# Never installed on the Pi. Proposed in docs/DECISIONS.md (pending approval).
+-r requirements-dev.txt
+playwright>=1.45
+axe-playwright-python>=0.1.4
