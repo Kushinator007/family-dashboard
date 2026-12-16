@@ -1,3 +1,200 @@
+diff --git a/frontend/src/display/Overlays.svelte b/frontend/src/display/Overlays.svelte
+index 20df33b..71540b6 100644
+--- a/frontend/src/display/Overlays.svelte
++++ b/frontend/src/display/Overlays.svelte
+@@ -6,7 +6,7 @@
+   import { eventTime, relativeDay } from '$lib/time.svelte';
+   import { data } from './data.svelte';
+   import { onDestroy, onMount } from 'svelte';
+-  import { Bell, Heart, WifiOff, CloudOff, Clock3, X } from '@lucide/svelte';
++  import { Bell, Heart, WifiOff, CloudOff, Clock3, Smartphone, X } from '@lucide/svelte';
+ 
+   let { settings, today, sleeping }: { settings: Settings; today: string; sleeping: boolean } = $props();
+ 
+@@ -22,7 +22,8 @@
+   });
+ 
+   // status
+-  let status = $state<{ network?: { mode: string }; time_synced?: boolean | null } | null>(null);
++  let status = $state<{ network?: { mode: string; internet?: boolean | null };
++                         tailscale?: { installed?: boolean; running?: boolean }; time_synced?: boolean | null } | null>(null);
+   let offlineSince = $state<number | null>(null);
+   let now = $state(Date.now());
+   async function loadStatus() {
+@@ -44,6 +45,10 @@
+ 
+   const serverDown = $derived(offlineSince !== null && now - offlineSince > 20_000);
+   const wifiDown = $derived(status?.network && ['disconnected', 'hotspot'].includes(status.network.mode));
++  // Connected to Wi-Fi but the internet is out: the frame works, phones away from home can't reach it.
++  const noInternet = $derived(!wifiDown && status?.network?.internet === false);
++  // Tailscale not running: phones (at home or away) can't open the website.
++  const remoteOff = $derived(!wifiDown && !noInternet && status?.tailscale?.installed === true && status.tailscale.running === false);
+   const timeUnsynced = $derived(status?.time_synced === false);
+ 
+   function dismiss(id: number) {
+@@ -78,10 +83,12 @@
+     </div>
+   {/each}
+ 
+-  {#if serverDown || wifiDown || timeUnsynced}
++  {#if serverDown || wifiDown || noInternet || remoteOff || timeUnsynced}
+     <div class="status">
+       {#if serverDown}<span title="Reconnecting"><CloudOff size="1em" /> Reconnecting…</span>
+-      {:else if wifiDown}<span><WifiOff size="1em" /> Offline</span>{/if}
++      {:else if wifiDown}<span><WifiOff size="1em" /> Offline</span>
++      {:else if noInternet}<span><CloudOff size="1em" /> No internet</span>
++      {:else if remoteOff}<span><Smartphone size="1em" /> Phones can't connect</span>{/if}
+       {#if timeUnsynced}<span><Clock3 size="1em" /> Time not yet confirmed</span>{/if}
+     </div>
+   {/if}
+diff --git a/frontend/src/display/panels/AboutPanel.svelte b/frontend/src/display/panels/AboutPanel.svelte
+index ceea874..24b391d 100644
+--- a/frontend/src/display/panels/AboutPanel.svelte
++++ b/frontend/src/display/panels/AboutPanel.svelte
+@@ -9,7 +9,8 @@
+   let qr = $state('');
+   onMount(async () => {
+     status = await api.get('/api/status');
+-    const u = status?.network?.urls?.[0];
++    // Prefer the Tailscale address: it works at home and away (proposal A1).
++    const u = status?.tailscale?.running && status.tailscale.url ? status.tailscale.url : status?.network?.urls?.[0];
+     if (u) qr = (await api.get(`/api/qr?data=${encodeURIComponent(u + '/app/')}`)).svg;
+   });
+ </script>
+@@ -20,7 +21,8 @@
+       <div class="qr">{@html qr}</div>
+       <dl>
+         <dt>Open the app</dt>
+-        <dd>{#each status.network.urls as u}<span>{u}/app</span>{:else}<span class="muted">Not connected to a network</span>{/each}</dd>
++        <dd>{#if status.tailscale?.running && status.tailscale.url}<span>{status.tailscale.url}/app</span>
++            {:else}{#each status.network.urls as u}<span>{u}/app</span>{:else}<span class="muted">Not connected to a network</span>{/each}{/if}</dd>
+         <dt>Network</dt>
+         <dd>{status.network.mode === 'client' ? `Wi-Fi “${status.network.ssid}”` : status.network.mode}</dd>
+         <dt>Clock</dt>
+diff --git a/frontend/src/display/panels/Sheet.svelte b/frontend/src/display/panels/Sheet.svelte
+index 273116a..1fe6387 100644
+--- a/frontend/src/display/panels/Sheet.svelte
++++ b/frontend/src/display/panels/Sheet.svelte
+@@ -24,7 +24,8 @@
+   h2 { font-size: 1.7em; }
+   .close { all: unset; width: var(--tap-display); height: var(--tap-display); display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--ink-2); }
+   .close:active { background: var(--surface); }
+-  .body { padding: 0.6em 1.6em 1.6em; overflow: auto; }
++  /* min-height: 0 lets the body scroll inside the sheet instead of being cut off on short screens */
++  .body { padding: 0.6em 1.6em 1.6em; overflow: auto; min-height: 0; }
+   @keyframes fade { from { opacity: 0; } }
+   @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+ </style>
+diff --git a/frontend/src/display/panels/WifiPanel.svelte b/frontend/src/display/panels/WifiPanel.svelte
+index 69c95a1..2396f83 100644
+--- a/frontend/src/display/panels/WifiPanel.svelte
++++ b/frontend/src/display/panels/WifiPanel.svelte
+@@ -17,9 +17,11 @@
+   let error = $state('');
+   let hotspotQr = $state('');
+   let urlQr = $state('');
++  let tailscale = $state<{ installed?: boolean; running?: boolean; url?: string | null } | null>(null);
+ 
+   async function loadStatus() {
+     try { status = await api.get('/api/network'); } catch (e: any) { error = e.message; }
++    try { tailscale = (await api.get('/api/status')).tailscale ?? null; } catch { /* status is optional here */ }
+   }
+   async function scan() {
+     scanning = true;
+@@ -48,6 +50,7 @@
+ 
+   const off = live.on('network', (s) => {
+     status = { ...(status ?? {}), ...s };
++    api.get('/api/status').then((x) => (tailscale = x.tailscale ?? null)).catch(() => {});
+     if (s.job?.state === 'connected') { chosen = null; password = ''; }
+     if (s.job?.state === 'failed') error = s.job.error;
+   });
+@@ -70,28 +73,29 @@
+     </div>
+   {:else if chosen}
+     <div class="pw">
+-      <p class="lead"><Lock size="1em" /> Password for <strong>{chosen.ssid}</strong></p>
++      <!-- Back and Connect sit beside the heading and the field, so the keyboard fits a 600 px screen -->
++      <div class="lead">
++        <span class="grow"><Lock size="1em" /> Password for <strong>{chosen.ssid}</strong></span>
++        <button class="btn ghost" disabled={job?.state === 'connecting'} onclick={() => { chosen = null; password = ''; error = ''; }}>Back</button>
++      </div>
+       <div class="pwfield">
+         <input class="input" readonly value={reveal ? password : '•'.repeat(password.length)} aria-label="Wi-Fi password" />
+         <button class="btn icon ghost" aria-label={reveal ? 'Hide password' : 'Show password'} onclick={() => (reveal = !reveal)}>
+           {#if reveal}<EyeOff />{:else}<Eye />{/if}
+         </button>
++        <button class="btn primary connect" disabled={password.length < 8 || job?.state === 'connecting'} onclick={connect}>Connect</button>
+       </div>
+       {#if error}<p class="err">{error}</p>{/if}
+       {#if job?.state === 'connecting'}
+         <p class="busy"><LoaderCircle class="spin" /> Connecting to {job.ssid}… this can take up to a minute.</p>
+       {:else}
+         <Keyboard bind:value={password} maxlength={63} onenter={connect} />
+-        <div class="actions">
+-          <button class="btn ghost" onclick={() => { chosen = null; password = ''; error = ''; }}>Back</button>
+-          <button class="btn primary" disabled={password.length < 8} onclick={connect}>Connect</button>
+-        </div>
+       {/if}
+     </div>
+   {:else}
+     <div class="current">
+       {#if status?.mode === 'client'}
+-        <Wifi /><div class="grow"><strong>Connected to {status.ssid}</strong><br /><span class="muted">{status.urls?.[0] ?? ''}</span></div>
++        <Wifi /><div class="grow"><strong>Connected to {status.ssid}</strong><br /><span class="muted">{tailscale?.running && tailscale.url ? tailscale.url : (status.urls?.[0] ?? '')}</span></div>
+       {:else if status?.mode === 'ethernet'}
+         <Wifi /><div class="grow"><strong>Connected by cable</strong></div>
+       {:else}
+@@ -99,6 +103,14 @@
+       {/if}
+       <button class="btn icon ghost" aria-label="Scan again" onclick={scan} disabled={scanning}><RefreshCw class={scanning ? 'spin' : ''} /></button>
+     </div>
++    {#if status?.mode === 'client' || status?.mode === 'ethernet'}
++      <dl class="links">
++        <div><dt>Internet</dt><dd class={status.internet === false ? 'bad' : 'good'}>{status.internet === false ? 'Not reachable' : status.internet ? 'Working' : 'Checking…'}</dd></div>
++        {#if tailscale?.installed}
++          <div><dt>Phone access</dt><dd class={tailscale.running ? 'good' : 'bad'}>{tailscale.running ? 'On (Tailscale)' : 'Off: Tailscale is not connected'}</dd></div>
++        {/if}
++      </dl>
++    {/if}
+     {#if job?.state === 'connecting'}<p class="busy"><LoaderCircle class="spin" /> Connecting to {job.ssid}…</p>{/if}
+     {#if job?.state === 'connected'}<p class="ok"><Check size="1em" /> Connected to {job.ssid}.</p>{/if}
+     {#if error}<p class="err">{error}</p>{/if}
+@@ -122,9 +134,18 @@
+ </Sheet>
+ 
+ <style>
+-  .lead { font-size: 1.2em; margin-bottom: 0.8em; display: flex; align-items: center; gap: 0.4em; }
++  .lead { font-size: 1.2em; margin-bottom: 0.6em; display: flex; align-items: center; gap: 0.4em; }
++  .lead .grow { display: flex; align-items: center; gap: 0.4em; }
++  .lead .btn { font-size: 0.9em; min-height: var(--tap-display); min-width: 6em; }
++  .pwfield .btn { flex: none; }
++  .pwfield .connect { min-height: var(--tap-display); min-width: 8em; font-size: 1.1em; }
+   .current { display: flex; align-items: center; gap: 1em; padding: 1em 1.2em; background: var(--surface); border-radius: var(--r-lg); margin-bottom: 1em; }
+-  .nets { list-style: none; margin: 0 0 1em; padding: 0; max-height: 46vh; overflow: auto; }
++  .links { display: flex; gap: 2em; margin: -0.4em 0 1em 0.4em; }
++  .links div { display: flex; gap: 0.5em; }
++  .links dt { color: var(--muted); }
++  .links dd { margin: 0; font-weight: 700; }
++  .links .good { color: var(--success); } .links .bad { color: var(--danger); }
++  .nets { list-style: none; margin: 0 0 0.8em; padding: 0; max-height: 36vh; overflow: auto; }
+   .nets li + li { border-top: 1px solid var(--line); }
+   .nets button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 1em; width: 100%; min-height: var(--tap-display); padding: 0 0.4em; cursor: pointer; font-size: 1.15em; }
+   .nets button:disabled { cursor: default; }
+@@ -134,11 +155,9 @@
+   .sig i { width: 5px; background: var(--line-strong); border-radius: 2px; }
+   .sig i:nth-child(1) { height: 40%; } .sig i:nth-child(2) { height: 70%; } .sig i:nth-child(3) { height: 100%; }
+   .s1 i:nth-child(1), .s2 i:nth-child(-n+2), .s3 i { background: var(--ink); }
+-  .pwfield { display: flex; gap: 0.6em; margin-bottom: 1em; }
++  .pwfield { display: flex; gap: 0.6em; margin-bottom: 0.6em; }
+   .pwfield .input { font-size: 1.4em; letter-spacing: 0.08em; min-height: var(--tap-display); }
+-  .actions { display: flex; justify-content: space-between; margin-top: 1.2em; }
+-  .actions .btn { min-height: var(--tap-display); min-width: 8em; font-size: 1.1em; }
+-  .err { color: var(--danger); margin: 0.6em 0; font-weight: 600; }
++  .err { color: var(--danger); margin: 0.3em 0 0.6em; font-weight: 600; }
+   .ok { color: var(--success); margin: 0.6em 0; font-weight: 600; display: flex; gap: 0.4em; align-items: center; }
+   .busy { display: flex; align-items: center; gap: 0.6em; margin: 0.8em 0; color: var(--ink-2); }
+   .busy :global(.spin), :global(.spin) { animation: spin 1.1s linear infinite; }
 diff --git a/frontend/src/display/scenes/CalendarScene.svelte b/frontend/src/display/scenes/CalendarScene.svelte
 index 9ffedfa..43b6dd8 100644
 --- a/frontend/src/display/scenes/CalendarScene.svelte

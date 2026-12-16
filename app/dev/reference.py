@@ -32,7 +32,8 @@ DIRECTIONS: dict[str, dict[str, Any]] = {
                                                           "photo_fit": "crop", "photo_clock_overlay": True,
                                                           "show_captions": True}},
 }
-MOCK_ACTIONS = {"wifi-down", "wifi-up", "time-unsynced", "time-synced", "reminder", "message", "hotspot-watchdog"}
+MOCK_ACTIONS = {"wifi-down", "wifi-up", "time-unsynced", "time-synced", "reminder", "message", "hotspot-watchdog",
+                "internet-down", "internet-up", "tailscale-down", "tailscale-up"}  # last four: scripts/reference_serve.py
 
 # Appearance settings the studio can change, with the values the original accepts (services/settings.py).
 APPEARANCE: dict[str, list] = {

@@ -1,0 +1,32 @@
+// STAGED (proposal A1). Example tailnet policy for Anton's Tailscale admin console
+// (Access controls). Placeholders in <angle brackets>; real logins and addresses stay out of Git.
+//
+// People:
+//   * Anton (admin) and Zach: members of the tailnet.
+//   * Parents: the famdash machine is SHARED with their own Tailscale accounts (Machines ->
+//     famdash -> Share). A shared user only ever sees that one machine, nothing else on the tailnet.
+// What each may reach on famdash:
+//   * everyone: tcp 443 only (the household website, via Caddy)
+//   * Anton: also tcp 22 (SSH with his key) and 8090 (admin status page)
+// Even if this policy were too open, parents still have no SSH key and no admin password.
+//
+// Check after saving (admin console -> Access controls -> Preview rules), from a parent's phone:
+//   https://famdash.<tailnet>.ts.net opens; ssh and :8090 time out.
+{
+	"groups": {
+		"group:admins": ["<anton-login>"],
+		"group:family": ["<anton-login>", "<zach-login>"],
+	},
+	"hosts": {
+		"famdash": "<famdash-tailscale-ip>/32",
+	},
+	"grants": [
+		// Household website: members and anyone the machine is shared with.
+		{"src": ["group:family", "autogroup:shared"], "dst": ["famdash"], "ip": ["tcp:443"]},
+		// Administration: SSH and the admin page.
+		{"src": ["group:admins"], "dst": ["famdash"], "ip": ["tcp:22", "tcp:8090"]},
+		// Anton's and Zach's own devices keep reaching each other as before.
+		{"src": ["group:family"], "dst": ["group:family"], "ip": ["*"]},
+	],
+	// Turn on "Device approval" in Settings so a new device of a member needs Anton's approval.
+}

@@ -179,6 +179,63 @@ def test_reference_instances_keep_their_cookies_apart():
     assert c.get("/whoami", headers={"cookie": "fd_session=prod; ff_session=unsuffixed"}).json() == {}
 
 
+def test_reference_network_simulation_changes_only_the_mock(monkeypatch):
+    """Studio buttons Internet out/back, Tailscale off/on: in-memory mock only, loopback only."""
+    import importlib.util
+    import threading
+    from pathlib import Path
+    from types import SimpleNamespace
+    from starlette.applications import Starlette
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+
+    spec = importlib.util.spec_from_file_location(
+        "reference_serve", Path(__file__).resolve().parents[1] / "scripts" / "reference_serve.py")
+    rs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rs)
+
+    class Mock:
+        kind = "mock"
+        caps = SimpleNamespace(tailscale=True)
+
+        def __init__(self):
+            self._lock = threading.Lock()
+            self.status = SimpleNamespace(mode="client", internet=True)
+
+        def tailscale_status(self):
+            return {"installed": True, "running": True, "url": "https://frame.example.ts.net", "ips": ["100.1.2.3"]}
+
+    published = []
+    st = SimpleNamespace(hw=Mock(), bus=SimpleNamespace(publish=lambda *a: published.append(a)),
+                         network=SimpleNamespace(refresh=lambda: None, public_status=lambda: {"mode": "client"}))
+
+    async def status(request):
+        return JSONResponse({"network": {"internet": st.hw.status.internet}})
+
+    inner = Starlette(routes=[Route("/api/status", status)])
+    inner.state.ff = st
+    local = TestClient(rs.wrap(inner, 8101), client=("127.0.0.1", 5000))
+
+    assert local.post("/dev/mock/internet-down").json()["ok"]
+    body = local.get("/api/status").json()
+    assert body["network"]["internet"] is False
+    assert body["tailscale"] == {"installed": True, "running": True, "url": "https://frame.example.ts.net"}
+    local.post("/dev/mock/tailscale-down")
+    assert local.get("/api/status").json()["tailscale"]["running"] is False
+    local.post("/dev/mock/tailscale-up")
+    local.post("/dev/mock/internet-up")
+    assert local.get("/api/status").json() == {"network": {"internet": True}, "tailscale": {
+        "installed": True, "running": True, "url": "https://frame.example.ts.net"}}
+    assert len(published) == 4 and all(p[0] == "network" for p in published)
+
+    # never from another machine, never on real hardware
+    remote = TestClient(rs.wrap(inner, 8101), client=("192.168.1.20", 5000))
+    assert remote.post("/dev/mock/internet-down").status_code == 403
+    st.hw.kind = "pi"
+    assert local.post("/dev/mock/internet-down").status_code == 403
+    assert st.hw.status.internet is True
+
+
 def test_screenshot_endpoint_only_captures_local_pages(dev):
     for url in ("http://example.com/", "https://192.168.1.10/display", "//evil.example/x"):
         assert dev.post("/dev/api/screenshot", json={"url": url}).status_code == 400
