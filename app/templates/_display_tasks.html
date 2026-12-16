@@ -1,0 +1,20 @@
+<h2>Reminders</h2>
+{% if not open and not done_today %}
+  <p class="empty">Nothing to do. Enjoy the day!</p>
+{% endif %}
+<ul>
+  {% for t in open %}
+  <li>
+    <button class="check" hx-post="/display/tasks/{{ t.id }}/toggle" hx-target="#tasks" aria-label="Mark done"></button>
+    <span class="title">{{ t.title }}</span>
+    {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
+    {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{% if t.due_date == today %}today{% else %}{{ t.due_date[5:] }}{% endif %}</span>{% endif %}
+  </li>
+  {% endfor %}
+  {% for t in done_today %}
+  <li class="done">
+    <button class="check checked" hx-post="/display/tasks/{{ t.id }}/toggle" hx-target="#tasks" aria-label="Mark not done">✓</button>
+    <span class="title">{{ t.title }}</span>
+  </li>
+  {% endfor %}
+</ul>

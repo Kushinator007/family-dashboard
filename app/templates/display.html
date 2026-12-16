@@ -5,11 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Family Dashboard</title>
   <link rel="stylesheet" href="/static/display.css">
+  <script src="/static/htmx.min.js" defer></script>
 </head>
 <body>
   <main class="display">
-    <div class="clock" id="clock">--:--</div>
-    <div class="date" id="date"></div>
+    <section class="time">
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+    </section>
+    <section class="tasks" id="tasks"
+             hx-get="/display/tasks" hx-trigger="every 30s" hx-swap="innerHTML">
+      {% include "_display_tasks.html" %}
+    </section>
   </main>
   <footer class="version">v{{ version }}</footer>
   <script src="/static/clock.js"></script>

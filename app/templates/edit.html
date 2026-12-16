@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Edit reminder{% endblock %}
+{% block body %}
+<main class="narrow">
+  <header class="bar"><a href="/tasks">‹ Back</a></header>
+  <form method="post" action="/tasks/{{ task.id }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label>Reminder <input name="title" value="{{ task.title }}" required maxlength="200"></label>
+    <label>Due date <input type="date" name="due_date" value="{{ task.due_date or '' }}"></label>
+    <label>For
+      <select name="assignee">
+        <option value="">Everyone</option>
+        {% for m in members %}<option value="{{ m.id }}" {% if m.id == task.assignee_user_id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Notes <textarea name="notes" rows="3" maxlength="2000">{{ task.notes }}</textarea></label>
+    <button class="primary" type="submit">Save</button>
+  </form>
+  <form method="post" action="/tasks/{{ task.id }}/delete" class="danger">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button type="submit">Delete reminder</button>
+  </form>
+</main>
+{% endblock %}

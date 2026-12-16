@@ -1,0 +1,16 @@
+# iPhone setup (one time per phone)
+
+The phone must be on the **home Wi-Fi**. This makes the phone trust the dashboard's own
+security certificate, so the connection is encrypted and Safari shows no warnings.
+
+1. In **Safari**, open `http://famdash.local/ca.crt`
+   Tap **Allow** when it says the website is trying to download a configuration profile, then **Close**.
+2. Open **Settings**. Tap **Profile Downloaded** near the top (or Settings → General → VPN & Device Management),
+   then **Install**, enter the phone passcode, and **Install** again.
+3. Settings → General → About → **Certificate Trust Settings** (at the bottom).
+   Turn on **Caddy Local Authority** and tap **Continue**.
+4. In Safari, open `https://famdash.local`, choose your name and log in.
+5. Tap the **Share** button → **Add to Home Screen** → **Add**. From now on, open the "Family" icon.
+
+The login lasts a year on that phone. If the Pi's SD card is ever re-flashed, repeat steps 1–3
+(a new certificate is created) and delete the old profile in Settings → General → VPN & Device Management.

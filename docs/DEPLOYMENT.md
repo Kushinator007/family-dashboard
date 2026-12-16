@@ -32,15 +32,20 @@ Every command is labelled **Mac** or **Pi**. Pi commands are single lines and ru
 ## 4. Install the app and kiosk (Milestone 1)
 1. **Pi:** `sudo install -d -o anton -g anton /opt/family-dashboard`
 2. **Pi:** `git clone git@github.com:Kushinator007/family-dashboard.git /opt/family-dashboard` (answer `yes` to github.com's fingerprint)
-3. **Pi:** `cd /opt/family-dashboard && sudo scripts/pi-setup-m1.sh`
+3. **Pi:** `cd /opt/family-dashboard && sudo scripts/pi-setup.sh`
 4. **Pi:** `sudo reboot`
 
 The setup script installs packages, creates the `dashboard` service user and `/var/lib/family-dashboard`,
-builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), writes the labwc autostart that runs
+builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), installs Caddy with `deploy/caddy/Caddyfile`, writes the labwc autostart that runs
 `deploy/kiosk/kiosk.sh`, enables desktop auto-login and disables screen blanking.
 
-## 5. Update (Milestone 1, manual)
-- **Pi:** `cd /opt/family-dashboard && git pull && sudo scripts/pi-setup-m1.sh`
+## 5. Accounts (M2)
+- **Pi:** `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage add-user Mom` (prompts for a password)
+- Also: `list-users`, `set-password NAME` (logs that person's phones out), `remove-user NAME`.
+- Phones: follow `docs/IPHONE_SETUP.md`.
+
+## 6. Update (manual)
+- **Pi:** `cd /opt/family-dashboard && git pull && sudo scripts/pi-setup.sh`
 - Kiosk page reloads itself hourly; to see changes now: `sudo systemctl restart family-dashboard` then `pkill chromium` (the kiosk relaunches it).
 - Release directories with automatic rollback come in Milestone 4.
 

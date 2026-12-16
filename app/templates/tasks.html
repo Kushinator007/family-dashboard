@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Reminders{% endblock %}
+{% block body %}
+<main>
+  <header class="bar">
+    <h1>Reminders</h1>
+    <form method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <button class="link" type="submit">{{ session.name }} · Log out</button>
+    </form>
+  </header>
+
+  <form class="add" method="post" action="/tasks">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input name="title" placeholder="Add a reminder…" required maxlength="200" autocomplete="off">
+    <div class="row">
+      <input type="date" name="due_date" aria-label="Due date">
+      <select name="assignee" aria-label="For">
+        <option value="">Everyone</option>
+        {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+      </select>
+      <button class="primary" type="submit">Add</button>
+    </div>
+  </form>
+
+  <ul class="list">
+    {% for t in open %}
+    <li>
+      <form method="post" action="/tasks/{{ t.id }}/toggle">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button class="check" type="submit" aria-label="Mark done"></button>
+      </form>
+      <a class="item" href="/tasks/{{ t.id }}/edit">
+        <span class="title">{{ t.title }}</span>
+        <span class="meta">
+          {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
+          {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{{ "Today" if t.due_date == today else t.due_date }}</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% else %}
+    <li class="empty">Nothing to do.</li>
+    {% endfor %}
+  </ul>
+
+  {% if done %}
+  <details>
+    <summary>Done this week ({{ done|length }})</summary>
+    <ul class="list">
+      {% for t in done %}
+      <li class="done">
+        <form method="post" action="/tasks/{{ t.id }}/toggle">
+          <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <button class="check checked" type="submit" aria-label="Mark not done">✓</button>
+        </form>
+        <span class="title">{{ t.title }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</main>
+{% endblock %}

@@ -6,7 +6,12 @@ internet, someone on the LAN changing data or settings, leaked calendar URLs or 
 
 ## Rules
 - **No public exposure.** No router port-forwards, no Tailscale Funnel. Admin access only via Tailscale.
-- **App binds to 127.0.0.1.** LAN access for parents (M2) will be added deliberately with login, CSRF protection and secure cookies.
+- **App binds to 127.0.0.1.** Phones reach it only through Caddy on the LAN (HTTPS, local CA trusted per phone, see `docs/IPHONE_SETUP.md`). Port 80 serves only the CA certificate and redirects.
+- **Logins:** one account per person (`python -m app.manage`), scrypt-hashed passwords, 1-year sessions (random token, only its SHA-256 stored), cookie `HttpOnly; SameSite=Lax; Secure`. 5 failed logins per client per 15 min, then blocked.
+- **CSRF:** every phone POST carries the session's CSRF token. Kiosk routes accept only localhost requests without the Caddy header and reject foreign `Origin`s.
+- **Headers:** CSP `default-src 'self'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`. Templates auto-escape.
+- **Audit log:** creates, edits, toggles, deletes and logins are recorded in `audit_log`.
+- **Accepted risk:** anyone on the home Wi-Fi can reach the login page. The kiosk screen itself needs no login (it's in the house).
 - **Roles:** `family` (parents: reminders, events, wallpaper) and `admin` (Anton: everything). Admin routes only over Tailscale.
 - **SSH:** key-only (`id_ed25519_new` from the admin Mac). Password login stays off.
   Cleanup to verify: `/etc/ssh/ssh_config.d/99-temp.conf` (stray client-side file from setup, harmless) — remove with `sudo rm`.
