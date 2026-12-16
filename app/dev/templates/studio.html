@@ -13,6 +13,7 @@
       <label><input type="radio" name="screensrc" value="proposal"> Proposal</label>
       <label><input type="radio" name="screensrc" value="ref"> Original</label>
       <label><input type="radio" name="screensrc" value="fixes"> Original + fixes</label>
+      <label><input type="radio" name="screensrc" value="compare"> Compare original / fixes</label>
     </div>
     <p class="hint" id="screenhint"></p>
     <label class="field">Size
@@ -25,6 +26,10 @@
       <button type="button" data-orient="portrait" aria-pressed="false">Portrait</button>
       <button type="button" id="reloadscreen" title="Reload the touchscreen frame">Reload</button>
     </span>
+    <div class="row">
+      <button type="button" id="cleanwin" title="Open the screen alone in a window of exactly this size (F11 for fullscreen)">Clean window</button>
+      <button type="button" id="shotscreen" title="Save a PNG at the real size to .devoutput/screenshots/">Screenshot</button>
+    </div>
   </section>
 
   <section class="sb" id="prodsection" aria-labelledby="sb-prod">
@@ -82,6 +87,7 @@
       </select>
     </label>
     <p class="hint" id="phonehint"></p>
+    <div class="row"><button type="button" id="shotphone" title="Save a PNG of the phone page to .devoutput/screenshots/">Screenshot</button></div>
   </section>
 
   <section class="sb">
@@ -104,6 +110,7 @@
       <a id="screenopen" target="_blank" rel="noopener">open ↗</a></div>
     <div class="spane-stage" id="screenstage">
       <div class="bezel" id="sbezel"><div class="screen" id="sscreen"><iframe id="sframe" title="Touchscreen"></iframe></div></div>
+      <div class="bezel" id="sbezel2" hidden><div class="screen" id="sscreen2"><iframe id="sframe2" title="Touchscreen, original with fixes"></iframe></div></div>
     </div>
   </section>
   <section class="ppane" aria-label="Phone">
@@ -113,6 +120,6 @@
   </section>
 </div>
 </div>
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span></span> <a target="_blank" rel="noopener" hidden>open</a></div>
 {% endblock %}
 {% block scripts %}<script src="/dev/static/studio.js"></script>{% endblock %}

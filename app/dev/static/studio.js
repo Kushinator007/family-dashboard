@@ -11,23 +11,30 @@
   let ref = { running: false }, fix = { running: false }, prod = { states: {}, phone_pages: [] };
   const target = () => ui.screensrc === "fixes" ? "fixes" : "ref";
   const active = () => ui.screensrc === "fixes" ? fix : ref;
+  const comparing = () => ui.screensrc === "compare";
+  // In compare mode every control acts on both copies (scenes are matched by name: ids differ).
+  const targets = () => comparing() ? ["ref", "fixes"] : [target()];
   const KIND = {
     prod: ["prod", "PRODUCTION · this repo, runs on the Pi"],
     proposal: ["proposal", "PROPOSAL · production page + responsive CSS, dev only"],
     ref: ["ref", "ORIGINAL · pi-display-ui reference instance"],
     fixes: ["proposal", "PROPOSAL · original + visual-fixes patch, dev only"],
+    compare: ["ref", "ORIGINAL (left) vs PROPOSAL: original + fixes (right), same screen and settings"],
   };
   const HINT = {
     prod: "Anton's kiosk page (/display) with demo data.",
     proposal: "Same page, data and scripts, plus one proposed stylesheet. Identical at 1024 × 600; scales elsewhere.",
     ref: "Your original FamilyFrame display, unchanged, from the pinned commit.",
     fixes: "The same commit with docs/proposals/patches/familyframe-visual-fixes.patch applied. Own demo data.",
+    compare: "Both at the chosen size. Screen, direction, appearance and events are applied to both copies.",
   };
 
-  function toast(msg) {
-    const t = $("toast");
-    t.textContent = msg; t.classList.add("on");
-    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), 3500);
+  function toast(msg, href) {
+    const t = $("toast"), a = t.querySelector("a");
+    t.querySelector("span").textContent = msg;
+    a.hidden = !href; if (href) a.href = href;
+    t.classList.add("on");
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("on"), href ? 9000 : 3500);
   }
 
   async function call(method, path, body) {
@@ -39,13 +46,15 @@
   }
   const refApi = (m, p, b, t) => call(m, "/dev/api/reference" + p + (p.includes("?") ? "&" : "?") + "target=" + (t || target()), b);
   const fail = e => toast("Failed: " + e.message);
+  const refAll = (m, p, b) => Promise.all(targets().map(t => refApi(m, p, b, t)));
 
   // ---------- frames ----------
   function urls() {
     const base = ref.running ? ref.base : null;
     return {
       screen: { prod: "/display", proposal: "/dev/proposals/display", ref: base && base + "/display",
-                fixes: fix.running ? fix.base + "/display" : null }[ui.screensrc],
+                fixes: fix.running ? fix.base + "/display" : null, compare: base && base + "/display" }[ui.screensrc],
+      screen2: comparing() && fix.running ? fix.base + "/display" : null,
       phone: ui.phonesrc === "prod"
         ? (ui.prodpage === "/login" ? "/login" : `/dev/login/${ui.prodpage === "/admin" ? "Admin" : "Alex"}?next=${ui.prodpage}`)
         : base && `/dev/api/reference/phone-login?target=ref&page=${encodeURIComponent(ui.refpage)}`,
@@ -61,16 +70,21 @@
   function load(force) {
     const u = urls();
     setFrame($("sframe"), $("screenopen"), u.screen, force === "screen");
+    $("sbezel2").hidden = !comparing();
+    if (comparing()) setFrame($("sframe2"), document.createElement("a"), u.screen2, force === "screen");
+    if (comparing()) { $("sbezel").dataset.label = "ORIGINAL"; $("sbezel2").dataset.label = "ORIGINAL + FIXES"; }
+    else delete $("sbezel").dataset.label;
     setFrame($("pframe"), $("phoneopen"), u.phone, force === "phone");
     for (const [el, key] of [[$("screenkind"), ui.screensrc], [$("phonekind"), ui.phonesrc]]) {
       el.className = "kind " + KIND[key][0]; el.textContent = KIND[key][1];
     }
     $("screenhint").textContent = HINT[ui.screensrc];
-    const onRef = ui.screensrc === "ref" || ui.screensrc === "fixes";
+    const onRef = ui.screensrc === "ref" || ui.screensrc === "fixes" || comparing();
+    const fixNeeded = (ui.screensrc === "fixes" || comparing()) && !fix.running;
     $("prodsection").hidden = onRef;
-    $("refsection").hidden = !(onRef && active().running);
-    $("refmissing").hidden = !((onRef && !active().running) || (ui.phonesrc === "ref" && !ref.running));
-    $("refmissing").querySelector("p").innerHTML = ui.screensrc === "fixes" && !fix.running
+    $("refsection").hidden = !(onRef && active().running && !fixNeeded);
+    $("refmissing").hidden = !((onRef && (!active().running || fixNeeded)) || (ui.phonesrc === "ref" && !ref.running));
+    $("refmissing").querySelector("p").innerHTML = fixNeeded
       ? "The copy with the proposed fixes isn't running. Prepare it once with <code>python scripts/reference.py prepare-fixes</code>, then restart <code>python scripts/dev.py --reference</code>."
       : "Not running. Start the environment with <code>python scripts/dev.py --reference</code> (first time: <code>python scripts/reference.py prepare --source &lt;path-or-git-url&gt;</code>).";
     $("phonehint").innerHTML = ui.phonesrc === "prod"
@@ -84,11 +98,12 @@
   function layout() {
     let [w, h] = ui.preset.split("x").map(Number);
     if (ui.orient === "portrait") [w, h] = [Math.min(w, h), Math.max(w, h)];
-    const stage = $("screenstage");
-    const s = Math.min((stage.clientWidth - 28) / w, (stage.clientHeight - 28) / h, 1);
-    const scr = $("sscreen");
-    scr.style.width = w + "px"; scr.style.height = h + "px"; scr.style.transform = `scale(${s})`;
-    $("sbezel").style.width = w * s + "px"; $("sbezel").style.height = h * s + "px";
+    const stage = $("screenstage"), n = comparing() ? 2 : 1;
+    const s = Math.min((stage.clientWidth - 28 * n - 14 * (n - 1)) / (w * n), (stage.clientHeight - 28) / h, 1);
+    for (const [scr, bez] of [[$("sscreen"), $("sbezel")], [$("sscreen2"), $("sbezel2")]]) {
+      scr.style.width = w + "px"; scr.style.height = h + "px"; scr.style.transform = `scale(${s})`;
+      bez.style.width = w * s + "px"; bez.style.height = h * s + "px";
+    }
     $("screeninfo").textContent = `${w} × ${h} · shown at ${Math.round(s * 100)}%`;
     const [pw, ph] = ui.phonepreset.split("x").map(Number);
     $("phone").style.width = pw + 24 + "px"; $("phone").style.height = ph + 24 + "px";
@@ -127,7 +142,7 @@
     dirs.innerHTML = Object.entries(ref.directions).map(([k, label]) =>
       `<button type="button" data-dir="${esc(k)}">${esc(label)}</button>`).join("");
     dirs.querySelectorAll("[data-dir]").forEach(b => b.addEventListener("click", () =>
-      refApi("POST", "/direction/" + b.dataset.dir).then(() => { toast(b.textContent); refresh(); }).catch(fail)));
+      refAll("POST", "/direction/" + b.dataset.dir).then(() => { toast(b.textContent); refresh(); }).catch(fail)));
 
     const groups = {};
     for (const s of ref.scenes) (groups[s.group] = groups[s.group] || []).push(s);
@@ -149,18 +164,26 @@
       "</select></label>").join("");
     $("appearance").querySelectorAll("[data-app]").forEach(sel => {
       sel.value = JSON.stringify(ref.appearance[sel.dataset.app]);
-      sel.addEventListener("change", () => refApi("POST", "/appearance", { [sel.dataset.app]: JSON.parse(sel.value) })
+      sel.addEventListener("change", () => refAll("POST", "/appearance", { [sel.dataset.app]: JSON.parse(sel.value) })
         .then(() => toast(`${sel.dataset.app} = ${sel.value}`)).catch(fail));
     });
   }
 
   function showScene(id) {
-    return refApi("POST", "/show/" + id).then(refresh).catch(fail);
+    if (!comparing()) return refApi("POST", "/show/" + id).then(refresh).catch(fail);
+    const name = (ref.scenes.find(s => String(s.id) === String(id)) || {}).name;
+    const twin = (fix.scenes || []).find(s => s.name === name);
+    if (!twin) {
+      toast(`"${name}" doesn't exist in the fixes copy`);
+      return refApi("POST", "/show/" + id, undefined, "ref").then(refresh).catch(fail);
+    }
+    return Promise.all([refApi("POST", "/show/" + id, undefined, "ref"),
+                        refApi("POST", "/show/" + twin.id, undefined, "fixes")]).then(refresh).catch(fail);
   }
 
   async function refresh() {
     try { ref = await refApi("GET", "", undefined, "ref"); } catch (e) { ref = { running: false }; }
-    if (ui.screensrc === "fixes") {
+    if (ui.screensrc === "fixes" || comparing()) {
       try { fix = await refApi("GET", "", undefined, "fixes"); } catch (e) { fix = { running: false }; }
     }
     renderRef(); load();
@@ -191,15 +214,46 @@
       showScene(o[(i + step + o.length) % o.length].value);
     });
   }
-  $("back").addEventListener("click", () => refApi("POST", "/back").then(refresh).catch(fail));
-  $("refreset").addEventListener("click", () => refApi("POST", "/restore-defaults").then(() => { toast("Defaults restored"); refresh(); }).catch(fail));
+  $("back").addEventListener("click", () => refAll("POST", "/back").then(refresh).catch(fail));
+  $("refreset").addEventListener("click", () => refAll("POST", "/restore-defaults").then(() => { toast("Defaults restored"); refresh(); }).catch(fail));
   document.querySelectorAll("[data-mock]").forEach(b => b.addEventListener("click", () =>
-    refApi("POST", "/mock/" + b.dataset.mock).then(() => toast(b.textContent)).catch(fail)));
+    refAll("POST", "/mock/" + b.dataset.mock).then(() => toast(b.textContent)).catch(fail)));
   document.querySelectorAll("[data-msg]").forEach(b => b.addEventListener("click", () =>
-    refApi("POST", "/message/" + b.dataset.msg).then(() => toast(b.textContent + " sent")).catch(fail)));
+    refAll("POST", "/message/" + b.dataset.msg).then(() => toast(b.textContent + " sent")).catch(fail)));
+
+  // ---------- clean window and screenshots ----------
+  function screenSize() {
+    let [w, h] = ui.preset.split("x").map(Number);
+    if (ui.orient === "portrait") [w, h] = [Math.min(w, h), Math.max(w, h)];
+    return [w, h];
+  }
+  function screenUrls() {
+    const u = urls();
+    return [[u.screen, comparing() ? "original" : ui.screensrc], [u.screen2, "original-fixes"]].filter(([url]) => url);
+  }
+  $("cleanwin").addEventListener("click", () => {
+    const [w, h] = screenSize();
+    screenUrls().forEach(([url], i) =>
+      window.open(url, "ff-clean-" + i, `popup,width=${w},height=${h},left=${40 + i * (w + 20)},top=40`));
+    toast(`Opened at ${w} × ${h}. Press F11 in that window for fullscreen.`);
+  });
+  async function shoot(list, w, h) {
+    toast("Capturing…");
+    try {
+      let last;
+      for (const [url, label] of list) last = await call("POST", "/dev/api/screenshot", { url, width: w, height: h, label });
+      toast(`Saved ${list.length > 1 ? list.length + " screenshots " : ""}in .devoutput/screenshots/`, last.url);
+    } catch (e) { fail(e); }
+  }
+  $("shotscreen").addEventListener("click", () => { const [w, h] = screenSize(); shoot(screenUrls(), w, h); });
+  $("shotphone").addEventListener("click", () => {
+    const [w, h] = ui.phonepreset.split("x").map(Number);
+    const page = ui.phonesrc === "prod" ? ui.prodpage : (ui.refpage || "home");
+    shoot([[urls().phone, `phone-${ui.phonesrc}-${page}`]], w, h);
+  });
   new ResizeObserver(layout).observe($("screenstage"));
 
   call("GET", "/dev/api/production").then(p => { prod = p; renderProd(); load(); }).catch(fail);
   refresh();
-  setInterval(() => { if (active().running && (ui.screensrc === "ref" || ui.screensrc === "fixes")) refresh(); }, 15000);
+  setInterval(() => { if (active().running && (ui.screensrc === "ref" || ui.screensrc === "fixes" || comparing())) refresh(); }, 15000);
 })();

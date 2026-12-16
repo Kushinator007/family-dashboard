@@ -114,3 +114,35 @@ def test_studio_drives_the_reference(page, base_url):
     screen.locator("[data-theme=dark]").first.wait_for(state="attached", timeout=10000)
     page.click("#refreset")
     page.wait_for_timeout(800)
+
+
+def _fixes_running() -> bool:
+    try:
+        urllib.request.urlopen("http://127.0.0.1:8101/api/health", timeout=1)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@pytest.mark.skipif(not (_reference_running() and _fixes_running()),
+                    reason="original and fixes copy not running (python scripts/dev.py --reference)")
+def test_studio_compares_original_and_fixes_on_the_same_screen(page, base_url):
+    page.add_init_script("localStorage.clear()")
+    page.goto(base_url + "/dev/studio")
+    page.check("input[name=screensrc][value=compare]")
+    page.wait_for_function("document.getElementById('sframe2').src.includes(':8101')")
+    assert page.is_visible("#sbezel2")
+    page.wait_for_selector("#scene option", state="attached")
+    target = page.eval_on_selector_all("#scene option", "o => o.find(x => x.textContent.includes('Noticeboard')).value")
+    page.select_option("#scene", target)
+    page.wait_for_function("""async () => {
+        const get = t => fetch('/dev/api/reference?target=' + t).then(r => r.json());
+        const [a, b] = await Promise.all([get('ref'), get('fixes')]);
+        return a.now.source === 'override' && b.now.source === 'override';
+    }""", timeout=15000)
+    page.click("#back")
+    page.wait_for_function("""async () => {
+        const get = t => fetch('/dev/api/reference?target=' + t).then(r => r.json());
+        const [a, b] = await Promise.all([get('ref'), get('fixes')]);
+        return a.now.source !== 'override' && b.now.source !== 'override';
+    }""", timeout=15000)

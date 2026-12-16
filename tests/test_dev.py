@@ -177,3 +177,9 @@ def test_reference_instances_keep_their_cookies_apart():
                                                "ff_session__8101=tok-8101; ff_display__8100=disp"}).json()
     assert seen == {"ff_session": "tok-8101"}
     assert c.get("/whoami", headers={"cookie": "fd_session=prod; ff_session=unsuffixed"}).json() == {}
+
+
+def test_screenshot_endpoint_only_captures_local_pages(dev):
+    for url in ("http://example.com/", "https://192.168.1.10/display", "//evil.example/x"):
+        assert dev.post("/dev/api/screenshot", json={"url": url}).status_code == 400
+    assert dev.post("/dev/api/screenshot", json={"url": "/display", "width": 50000}).status_code == 400

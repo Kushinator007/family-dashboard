@@ -208,6 +208,48 @@ def _screenshot_sets() -> dict:
     return {"url": "", "local": False, "dirs": {}}
 
 
+@router.post("/api/screenshot")
+def screenshot(request: Request, body: dict = Body(...)) -> dict:
+    """Capture what a studio pane shows, at its real size, into .devoutput/screenshots/ (dev only).
+
+    Renders the pane's URL in a fresh headless browser (Playwright, requirements-e2e.txt). Only
+    this dev server and the loopback reference instances can be captured."""
+    import re
+    import time
+    from urllib.parse import urljoin, urlsplit
+    url = urljoin(str(request.base_url), str(body.get("url", "")))
+    if urlsplit(url).hostname not in ("127.0.0.1", "localhost"):
+        raise HTTPException(400, "only local pages can be captured")
+    w, h = int(body.get("width", 1024)), int(body.get("height", 600))
+    if not (200 <= w <= 3840 and 200 <= h <= 3840):
+        raise HTTPException(400, "size out of range")
+    label = re.sub(r"[^a-z0-9-]+", "-", str(body.get("label", "screen")).lower()).strip("-")[:60] or "screen"
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise HTTPException(501, "Install requirements-e2e.txt for screenshots") from exc
+    out = OUTPUT_DIR / "screenshots"
+    out.mkdir(parents=True, exist_ok=True)
+    name = f"{time.strftime('%Y%m%d-%H%M%S')}-{label}-{w}x{h}.png"
+    with sync_playwright() as p:
+        browser = None
+        for channel in (None, "chrome", "msedge"):
+            try:
+                browser = p.chromium.launch(channel=channel) if channel else p.chromium.launch()
+                break
+            except Exception:  # noqa: BLE001 - try the next installed browser
+                continue
+        if browser is None:
+            raise HTTPException(501, "No Chromium, Chrome or Edge found for screenshots")
+        page = browser.new_page(viewport={"width": w, "height": h}, locale="en-US",
+                                device_scale_factor=1 if w > 600 else 2)
+        page.goto(url, wait_until="networkidle")
+        page.wait_for_timeout(1500)                       # fonts, photo fade-in, first refresh
+        page.screenshot(path=str(out / name))
+        browser.close()
+    return {"file": str(out / name), "url": f"/dev/output/screenshots/{name}"}
+
+
 def mount_dev(app: FastAPI) -> None:
     app.mount("/dev/static", StaticFiles(directory=DEV_DIR / "static"), name="dev-static")
     SHOTS_DIR.mkdir(parents=True, exist_ok=True)
