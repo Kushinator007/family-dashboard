@@ -29,16 +29,16 @@ switch.** The original's design system supports exactly that (themes are colour 
 Strengths worth keeping: the night clock (dim, warm, legible), the analog clock, the 1080p month view, the phone's
 Frame page (64 px targets, plain words: "Back to usual", "Show now"), and photo screens with captions.
 
-## Proposed fixes (V1-V5)
+## Proposed fixes (V1-V6)
 
 These are targeted fixes, not a redesign:
 
 - **Patch:** [patches/familyframe-visual-fixes.patch](patches/familyframe-visual-fixes.patch), against `0700ccc`. It
-  changes 6 Svelte files, CSS only plus one class toggle.
+  changes 8 Svelte files, CSS only plus one class toggle.
 - **Where it is applied:** only in the git-ignored copy `.reference/familyframe-fixes`. The original repository is
   untouched.
-- **How to review:** `python scripts/reference.py prepare-fixes`, then studio source "Original + fixes" (port 8101).
-  Toggle the source between "Original" and "Original + fixes" on the same scene.
+- **How to review:** `python scripts/reference.py prepare-fixes`, then in the studio choose **Compare original /
+  fixes**. Both copies show the same scene, layout and appearance side by side; **Screenshot** saves both.
 - **Checks:** `svelte-check` reports 0 errors.
 
 Before/after screenshots are in `docs/screenshots/visual-fixes/`. They were taken at 1024×600 unless noted, with
@@ -51,6 +51,7 @@ demo data and workstation fonts.
 | V3 | Small month text (3) | Event chips at least 14 px; fewer per day on short screens, with "+N" | 10 → 14 px |
 | V4 | Small photo-overlay clock (4) | Overlay clock `max(3.5rem, 17vmin)` | 66 → 102 px (1024×600) |
 | V5 | Weak contrast over light photos (5) | Stronger text shadow + soft radial scrim behind the clock | 800×480: 53 → 82 px and readable over sky |
+| V6 | Secondary labels at 9-11 px (agenda headings and times, month weekday row, AM/PM, checklist counts, note authors, widget times, weather lows) | Minimum 12-13 px for these labels only; layout unchanged | Smallest text 9 → 12 px; nothing newly clipped (sweep of every scene) |
 
 Findings 6 (direction B) and 7 (phone carousel) are design choices and are left for the direction decision (O8).
 The fixes go into `frontend/` with milestone I-3 (Svelte display).
@@ -60,6 +61,9 @@ The fixes go into `frontend/` with milestone I-3 (Svelte display).
 - **Finding P-1:** at 800×480, a busy day's events push the clock 113 px off the top of `/display`. On the
   1024×600 panel it fits. `tests/e2e/test_display.py` records it as a strict expected failure, so it is flagged as
   soon as it is fixed.
+- **Finding P-2:** the kiosk shows at most 8 open reminders and gives no hint that more exist. A ninth reminder
+  added from a phone does not appear on the display. Suggested fix: a "+N more" line. Found by the new
+  phone-to-display workflow test, which therefore starts from an empty list.
 - **Proposal:** `/dev/proposals/display` renders the real production template with one extra stylesheet
   ([display-responsive.css](../../app/dev/static/proposals/display-responsive.css)). It scales every size from the
   1024×600 design and stacks the columns in portrait. At 1024×600 it is identical to production, element by element

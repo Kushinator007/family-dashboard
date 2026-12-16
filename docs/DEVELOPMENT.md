@@ -64,7 +64,12 @@ Demo password for every demo user: `demo-dev-only`. Throwaway, local only.
 
 One page for reviewing everything. The sidebar has:
 
-- **Touchscreen source:** Production (`/display`), Production + responsive proposal, Original, or Original + fixes.
+- **Touchscreen source:** Production (`/display`), Production + responsive proposal, Original, Original + fixes, or
+  **Compare original / fixes**: both side by side at the same size, with the same screen, direction, appearance and
+  events applied to both.
+- **Clean window** opens the screen alone at the exact size (two windows when comparing); press F11 there for
+  fullscreen. **Screenshot** saves a PNG of the screen or the phone page at its real size to
+  `.devoutput/screenshots/`.
 - **Screen size and orientation:** 800×480, 1024×600 (the ROADOM panel), 1280×720, 1920×1080, portrait; Reload.
 - **Production: show:** one click puts the demo data into a state:
   - night mode on or off;
@@ -133,6 +138,9 @@ repo or the Pi, and its repository is only read.
 - **Reset:** `python scripts/reference.py reset`, or `dev.py --reset-demo --reference`.
 - **Framing:** `scripts/reference_serve.py` starts it like `python -m familyframe`, but allows loopback origins
   to frame it. Its code is not changed.
+- **Cookies:** the dev server and both copies run on 127.0.0.1, and browsers ignore ports for cookies.
+  The wrapper therefore renames each copy's cookies (`ff_session__8100`, `ff_session__8101`) and drops every
+  other cookie on the way in, so no instance can read or overwrite another's session.
 - **Bridge:** `app/dev/reference.py` is a loopback-only bridge for the studio's controls. Every call takes
   `?target=ref|fixes`.
 
@@ -184,6 +192,18 @@ API (dev only): `GET/PATCH /dev/api/hardware`, `POST /dev/api/hardware/reset`, `
 - Without Playwright, the browser tests are skipped, not failed.
 - The reference studio test runs only when the original is running on 8100.
 - `tests/e2e/test_accessibility.py` runs axe-core (WCAG 2 A/AA) on every page.
+- `tests/e2e/test_workflows.py`: phone and display side by side (reminder phone → display → ticked on the screen
+  → phone; photo upload → wallpaper; restart keeps data). This is the parity baseline for any replacement UI.
+
+### Integration and security checks (staged FamilyFrame work)
+
+| What | Command (workstation) | Notes |
+|---|---|---|
+| Staged migrations, passwords, S1 rules | `.venv\Scripts\python -m pytest tests/integration` | Synthetic data; the S1 test also runs the pinned original in its own venv |
+| Migration rehearsal | `.venv\Scripts\python -m integration.rehearsal` (synthetic) or `... --backup <copy of a backup>` | Opens the backup read-only and migrates a temp copy; refuses `/var/lib/family-dashboard/...` |
+| Real Caddy in front of the app | `.venv\Scripts\python scripts/proxy_check.py [--s1-demo]` | Needs the official Caddy binary in `.devtools/caddy/bin/` (git-ignored; download from the Caddy GitHub releases and check the SHA-512 against `caddy_<ver>_checksums.txt`). Everything binds 127.0.0.1; the Pi is never contacted |
+
+On Mac use `.venv/bin/python` instead of `.venv\Scripts\python`.
 
 ## Screenshots
 
@@ -197,7 +217,8 @@ With the dev server running:
 | `docs/screenshots/baseline-28def3d/` | The interface as first received (commit `28def3d`) |
 | `docs/screenshots/dev-tools/` | The development pages |
 | `docs/screenshots/directions/` | Curated reference screens in the design directions (1024×600 + iPhone) |
-| `docs/screenshots/visual-fixes/` | Before and after for the proposed fixes V1-V5 |
+| `docs/screenshots/visual-fixes/` | Before and after for the proposed fixes V1-V6 |
+| `.devoutput/screenshots/` (not committed) | Studio "Screenshot" button output |
 | `.devoutput/directions/` (not committed) | Full direction set at every size |
 
 Fonts differ between macOS, Windows and the Pi, so compare screenshots from the same OS only. The Pi is the
@@ -212,13 +233,49 @@ during a session. Nothing in this repo depends on it.
 - Remove: `claude mcp remove playwright`.
 - Keep it pointed at `127.0.0.1` dev URLs.
 
-## Branches and collaboration
+## Collaboration
 
-- `main` is what runs on the Pi. Nobody pushes to it directly.
-- `familyframe-dev` holds the dev tools, tests, proposals and docs. It was synchronized with `main` @ `df415a5` on
-  2026-12-16.
-- The original FamilyFrame stays in its own repository and is only read. Code moves into this repo milestone by
-  milestone, after the decisions in `docs/DECISIONS.md` are approved
-  ([proposals/INTEGRATION-PLAN.md](proposals/INTEGRATION-PLAN.md)).
-- Merge to `main` only through a reviewed pull request, after tests pass and Anton approves the decisions it depends
-  on. No force-pushes or history rewrites on shared branches.
+Zach and Anton work on the same repo. The rules below keep the work from overlapping and keep `main` deployable.
+
+| Area | Owner | Branch |
+|---|---|---|
+| Production app, Pi setup, kiosk, watchdog, Caddy, Tailscale, deploy, backups, reminders, weather, iCal | Anton | `main`, Anton's own branches |
+| Integration of the original FamilyFrame (`integration/`, later `app/ff/`), dev tools (`app/dev`, `scripts/dev.py`, `scripts/reference*.py`, `scripts/proxy_check.py`), visual fixes | Zach | `familyframe-dev` |
+| Decisions (`docs/DECISIONS.md`), merging to `main`, anything on the Pi | Anton approves | pull request |
+
+- **Branches.**
+  - `main` runs on the Pi.
+  - `familyframe-dev` is the shared development and review branch: dev tools, staged integration
+    code, proposals.
+  - After a decision is approved, each integration step gets its own short-lived branch
+    `ff/<milestone>-<topic>` (e.g. `ff/i1a-schema`), cut **from `main`**. It carries only that step
+    (files moved from `integration/` into `app/`, plus tests) and goes to `main` by pull request.
+    `familyframe-dev` then merges `main` back.
+  - Fixes to production code found on `familyframe-dev` are separate commits that can be
+    cherry-picked onto a `fix/<topic>` branch from `main`.
+- **Sync.** Merge `main` into `familyframe-dev` whenever `main` moves: `git fetch` and
+  `git merge origin/main` (workstation). Never rebase or force-push shared branches. Check
+  `git log origin/main` before starting something Anton might also be doing.
+- **Pull requests.**
+  - One milestone step per PR.
+  - The description says which decision it depends on, what changes on the Pi, and how to roll it back.
+  - Anton merges.
+- **Integration testing before every PR:**
+  - the full suite (`pytest`, browser tests included);
+  - `python scripts/proxy_check.py` if anything touches requests, auth or headers;
+  - `python -m integration.rehearsal` if anything touches the schema.
+
+  Hardware checks follow [proposals/PI-BENCHMARK.md](proposals/PI-BENCHMARK.md) and only run with
+  Anton's go-ahead.
+- **Decisions.** Anything structural is proposed in `docs/DECISIONS.md` first. Code waiting for
+  approval lives in `integration/` on `familyframe-dev`, where the app doesn't load it.
+- **Priorities, in order:**
+  1. keep the Pi working;
+  2. decisions I1-I6;
+  3. milestone I-1 (schema, then accounts);
+  4. the Pi benchmark;
+  5. the Svelte display behind the I3 gate;
+  6. the phone app after the parity checklist.
+
+  See [proposals/INTEGRATION-PLAN.md](proposals/INTEGRATION-PLAN.md) §9-10.
+- The original repository (`pi-display-ui`) is only read; the pinned clone lives under `.reference/`.

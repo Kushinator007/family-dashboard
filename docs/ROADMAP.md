@@ -102,11 +102,19 @@
 - [x] Branch synchronised with `main` up to 0.10 (2026-12-16); dev tools now wrap the production app without changing it
 - [x] Integration plan for Anton: `docs/proposals/INTEGRATION-PLAN.md`; decisions in `docs/DECISIONS.md` (Proposed)
 - [x] Studio: production states with demo data, every screen of the original, appearance controls, phone pages; demo reset (`dev.py --reset-demo`)
-- [x] Proposed visual fixes V1-V5 for the original (patch + before/after); responsive production display proposal; finding P-1 (800×480)
+- [x] Proposed visual fixes V1-V5 (now V6) for the original (patch + before/after); responsive production display proposal; finding P-1 (800×480)
 - [x] Pi benchmark/soak plan and security review written (`docs/proposals/PI-BENCHMARK.md`, `SECURITY-REVIEW.md`)
-- [ ] Anton decides the essential integration decisions (I1-I6)
+- [x] Staged FamilyFrame migrations 009-013 (additive, `integration/`, not applied) with a rehearsal on synthetic data:
+      upgrade keeps every value, v0.10 still logs everyone in, backup/restore, failed and interrupted migration
+- [x] `db.migrate()` atomic per migration; tests close SQLite connections explicitly (Windows workaround removed)
+- [x] Security: real Caddy config checked on loopback (23 checks); S1 in the original proven and its fix staged;
+      cookies isolated between the three local instances
+- [x] Phone ↔ display workflow tests (reminders both ways, photo upload, login required, restart keeps data)
+- [x] Studio: compare original and fixes side by side, clean window, screenshots; visual fix V6 (minimum label size);
+      finding P-2 (kiosk shows 8 reminders, no "+N more")
+- [ ] Anton decides the essential integration decisions (I1-I6): checklist in `docs/proposals/FAMILYFRAME-REVIEW.md`
 - [ ] Pi benchmark and 24 h soak run, needs Anton's go-ahead and the Pi
-- [ ] First milestone after approval: I-1 "One database" (`INTEGRATION-PLAN.md` §6)
+- [ ] First milestone after approval: I-1a "schema only" (`INTEGRATION-PLAN.md` §6, §9)
 
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.

@@ -50,7 +50,7 @@ original `pi-display-ui` @ `0700ccc`.
 
 | ID | Proposal | Recommendation | Status |
 |---|---|---|---|
-| I1 | One backend and one database: `app.main` hosts the original FamilyFrame's API modules (adapted under `app/ff/`); the live DB moves forward with migrations 009-013 (table rebuilds with data copy, lossless password-hash conversion) | Approve | Proposed 2026-12-16 |
+| I1 | One backend and one database: `app.main` hosts the original FamilyFrame's API modules (adapted under `app/ff/` to production's column names); the live DB moves forward with **additive** migrations 009-013 (new tables + added columns only; no existing value, id or password hash changes; v0.10 still runs on the result). Staged and tested in `integration/` | Approve | Proposed 2026-12-16, revised same day |
 | I2 | Frontend: the original's Svelte display and phone app, built on a workstation, built files committed or released; no Node on the Pi. **Amends the core stack and CLAUDE.md's "no SPA, no build step"** | Approve | Proposed 2026-12-16 |
 | I3 | Gate: the Svelte display replaces `/display` only after the Pi benchmark (like for like) and a 24 h soak pass; unit memory limits set from the results | Approve | Proposed 2026-12-16 |
 | I4 | The Svelte phone app replaces the Jinja form pages once it has reminder parity and the parents used both for a week. **Amends "phone pages use plain HTML forms"** | Approve | Proposed 2026-12-16 |

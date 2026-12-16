@@ -1,14 +1,15 @@
 # Security review: development tooling and the integration
 
-_2026-12-16 Â· For Anton Â· Scope: branch `familyframe-dev` @ the commit that adds this file, compared with `main` @
+_2026-12-16 · For Anton · Scope: branch `familyframe-dev` @ the commit that adds this file, compared with `main` @
 `df415a5`, plus the original FamilyFrame @ `0700ccc` where it would be integrated. Status: findings and
 recommendations. Nothing here enables new network access._
 
 ## Summary
 
 - **Production is unchanged.** The branch changes no runtime code on the Pi except two lines that make Anton's own
-  tests and admin page portable to Windows (`platform.node()` instead of `os.uname()`, plus a `gc.collect()` in the
-  test fixture). Both behave the same on the Pi.
+  tests and admin page portable to Windows (`platform.node()` instead of `os.uname()`), and `db.migrate()` now
+  applies each migration and its version bump in one transaction (`4aa686a`). The Windows `gc.collect()`
+  workaround in the test fixture was replaced by closing connections explicitly (`8a8393e`).
 - **Dev tools are outside production.** They live in a separate ASGI app (`app.dev.server`) that wraps the production
   app. `app.main` neither imports nor mounts them, and a test fails if it ever does.
 - **One real issue in the original, to fix before integration (S1).** The original trusts every request from
@@ -37,7 +38,7 @@ recommendations. Nothing here enables new network access._
 it away from `/var/lib/family-dashboard`. Recommendation: `scripts/deploy.sh` could refuse to start if
 `app.dev.server` is the configured app. That check is cheap but optional.
 
-## 2. Integration findings (original â†’ production)
+## 2. Integration findings (original → production)
 
 | # | Severity | Finding | Fix in the plan |
 |---|---|---|---|
@@ -47,8 +48,25 @@ it away from `/var/lib/family-dashboard`. Recommendation: `scripts/deploy.sh` co
 | S4 | Low | CSP `frame-ancestors 'self'` | Production's `'none'` + `DENY` kept (C15) |
 | S5 | Low | Two CSRF styles during the transition (form field vs header) | Each route checks its own style; a test per route as required by CLAUDE.md; Jinja forms retire in I-5 |
 | S6 | Low | QR pairing codes give phone access to anyone who can see the screen | Codes expire (original: 10 min, single use); only the kiosk (`is_local()`) can create them; admin role can't be paired (admin = Anton via CLI) |
-| S7 | Info | Password hash formats differ | Lossless conversion in migration 009; tested by logging in with the old password after the migration |
+| S7 | Info | Password hash formats differ | No rewrite: hashes stay in production's format; `integration/passwords.verify_any()` accepts both, with strict parameter checks. Tested by logging in after the migration and with hashes made by the original's own code |
+| S9 | Low (production) | `auth.verify_password()` raises `ValueError` on a malformed stored hash instead of returning False | Only reachable by a corrupted DB row; `verify_any()` guards it. Worth a one-line fix in production |
 | S8 | Info | Two users tables would mean two password sets | One table (I1) |
+
+### Verified results (2026-12-16)
+
+| Check | How | Result |
+|---|---|---|
+| Real Caddy in front of the production app | `scripts/proxy_check.py`: the repo's Caddyfile, rewritten only to bind 127.0.0.1 on high ports, in front of the app started with the systemd unit's flags on a temp DB | 23/23 pass |
+| A phone can't be the kiosk | Same; `/display`, `/admin` and kiosk-only actions through Caddy | Redirect to login |
+| Forged `X-Dashboard-Via` / `X-Forwarded-Proto` | Same; Caddy overwrites the header, the app ignores the proto | No bypass |
+| CSRF | Same; POST without or with a wrong token | 303 to login, nothing created |
+| S1 in the original | `proxy_check.py --s1-demo` and `tests/integration/test_trust.py` run the real original | **Confirmed**: a proxied phone gets the display token. With `integration/trust.py` applied: 403 |
+| Pairing expiry, single use, session revocation | The original's own `test_auth` (84/84 tests pass at `0700ccc`) | Pass; ported unchanged with I-1b |
+| Cookie isolation (three localhost instances) | `reference_serve.py` renames cookies per port; `test_reference_instances_keep_their_cookies_apart` | Pass |
+| Dev code out of production | `test_production_app_has_no_dev_routes`, `test_production_imports_nothing_from_dev` | Pass |
+
+Caddy was tested with the official Windows binary (v2.11.9, SHA-512 checked, kept in git-ignored `.devtools/`).
+Nothing listened beyond 127.0.0.1 and no network setting was changed.
 
 ## 3. Parents' phones on the home network: recommendations
 

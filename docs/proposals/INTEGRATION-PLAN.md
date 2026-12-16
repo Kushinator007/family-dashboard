@@ -1,6 +1,6 @@
 # FamilyFrame integration plan: one product from two codebases
 
-_2026-12-16 · For Anton and Zach · Status: **proposal**. Nothing here changes `main` or the Pi until the decisions
+_2026-12-16, revised the same day after checking against both real schemas (§4) · For Anton and Zach · Status: **proposal**. Nothing here changes `main` or the Pi until the decisions
 in [DECISIONS.md](../DECISIONS.md) (I1–I6) are approved._
 
 Pinned sources:
@@ -83,11 +83,11 @@ and the original has no equivalent, production's wins.
 | C7 | Health | `/healthz` with `seconds_since_display_ping`, `screen_restarts` (the watchdog and `deploy.sh` depend on it) | `/api/health` | Keep `/healthz` exactly; `/api/health` may stay as an alias |
 | C8 | Watchdog ping | Page POSTs `/api/v1/display/ping` every 30 s | Display POSTs `/api/display/heartbeat` every 30 s | The heartbeat handler also updates production's ping time (one line). A test asserts the watchdog contract |
 | C9 | Database file | `DASHBOARD_DB` (one file) | `FF_DATA_DIR` (DB + media + secrets) | One file: production's. The original's config reads its paths from production's settings |
-| C10 | Migrations | `NNN_*.sql`, `PRAGMA user_version` = 8 on the Pi | `NNNN_*.sql`, also `user_version`; refuses to start if the version is newer | **Hard conflict**: the original would refuse the Pi's database. Use one runner (production's); the original's schema arrives as migrations 009+ (§4); the original's runner is not used |
-| C11 | Table names | `users`, `sessions`, `events`, `photos`, `settings` | Same names, different columns | Table rebuilds with data copy in migrations 009-013 (§4) |
+| C10 | Migrations | `NNN_*.sql`, `PRAGMA user_version` = 8 on the Pi | `NNNN_*.sql`, also `user_version`; refuses to start if the version is newer | **Hard conflict**: the original would refuse the Pi's database. Use one runner (production's, made atomic per file in `4aa686a`); the original's schema arrives as migrations 009+ (§4); the original's runner is not used |
+| C11 | Table names | `users`, `sessions`, `events`, `photos`, `settings` | Same names, different columns | **Revised:** no rebuilds. Production tables keep their columns; the original's gain-only columns are added, and its SQL is adapted to production's column names (§4) |
 | C12 | Session cookie | `fd_session`; CSRF token in a form field | `ff_session` + `ff_display`; CSRF in the `X-CSRF-Token` header | One `sessions` table, cookie `fd_session` (no forced re-login). Both CSRF forms accepted on their own routes until the Jinja forms retire |
 | C13 | Kiosk identity | Localhost without `X-Dashboard-Via` → kiosk, no login | Display token file → `display` session | Production's rule: `optional_principal()` returns a display principal for `is_local()` requests. The token file and `/dev/display-token` are not needed |
-| C14 | Loopback trust | Treats Caddy-proxied requests as LAN | `client_is_loopback()` trusts any 127.0.0.1 client, including proxied phones (LAN switch, `X-Forwarded-Proto`) | **Security fix required (S1)**: every loopback check uses production's `is_local()`. Test: a request with `X-Dashboard-Via: lan` from 127.0.0.1 is never a kiosk or admin |
+| C14 | Loopback trust | Treats Caddy-proxied requests as LAN | `client_is_loopback()` trusts any 127.0.0.1 client, including proxied phones (LAN switch, `X-Forwarded-Proto`) | **Security fix required (S1), staged and proven:** `integration/trust.py` rebinds the original's two helpers at all 5 call sites to production's rules; `tests/integration/test_trust.py` reproduces the leak on the pinned original and shows it closed |
 | C15 | Security headers | CSP `default-src 'self'`, `frame-ancestors 'none'`, `X-Frame-Options: DENY` | CSP adds `img-src blob:`, `font-src data:`, `object-src 'none'`, `base-uri 'self'`; `frame-ancestors 'self'`; `Permissions-Policy`; `Cache-Control: no-store` on `/api` | Union, keeping `frame-ancestors 'none'` and DENY. The dev wrapper (not production) relaxes framing |
 | C16 | Listeners | 127.0.0.1:8000 only | `0.0.0.0:80` with `CAP_NET_BIND_SERVICE` | 127.0.0.1:8000 only; `FF_HOST`/`FF_PORT` unused |
 | C17 | LAN access switch, hotspot captive portal | n/a | Middleware in `main.py` | Dropped for now (Caddy decides exposure). The hotspot comes back only with I-optional O3 |
@@ -101,19 +101,51 @@ and the original has no equivalent, production's wins.
 
 ## 4. One database: schema unification
 
-Migrations continue production's numbering. Each one runs in a transaction. Each is rehearsed on a **copy of the
-latest Pi backup** (`scripts/backup.sh` output) before deploy. `deploy.sh` already backs up first and rolls the code
-back if health fails. Restoring the pre-update backup undoes a migration.
+**Revised after checking both real schemas: additive only.** The first draft rebuilt `users`,
+`sessions`, `events`, `photos` and `settings` into the original's shape. Checked against the actual
+v0.10 schema and the original's code, that is unnecessary risk to live data:
 
-| Migration | Change | Data rule |
+- the original's SQL can be adapted to production's column names, for example `name` instead of
+  `username`, `starts_at` instead of `start_local`, `notes` instead of `description`;
+- role `family` maps to `member` in code;
+- the settings key sets don't overlap, and each side reads only its own keys;
+- password hashes use the same scrypt parameters, so the adapted code can call production's
+  `hash_password`/`verify_password`.
+
+The staged migrations therefore only **create tables** and **add columns**.
+
+| Staged file (`integration/migrations/`) | Change | Existing data |
 |---|---|---|
-| 009_users_sessions | Rebuild `users`: add `username` (= current `name`), `display_name` (= `name`), `disabled`; role `family` → `member`. Rebuild `sessions`: add `id`, `role`, `label`, `last_seen_at` | Password hashes converted from `scrypt$salt_hex$dk_hex` to the original's `scrypt$16384$8$1$salt_b64$dk_b64` (same parameters, so lossless; nobody re-enters a password). Existing sessions kept (`role` from the user) |
-| 010_familyframe_tables | Create `pairing_codes`, `albums`, `calendars`, `event_categories`, `notes`, `lists`, `list_items`, `messages`, `scenes`, `schedules`, `overrides`, `system_log` exactly as in the original's `0001` | Seeded by the original's `seed.py` (built-in scenes, categories, schedules) on first start |
-| 011_events | Rebuild `events` to the original's columns + `owner_user_id` (kept from production) + `deleted_at` | Each production event → calendar "Family" (local); `starts_at`/`ends_at` → `start_local`/`end_local` (all-day end made exclusive: +1 day); `tz` = the Pi's zone |
-| 012_photos | Rebuild `photos` to the original's columns | The 1280×800 files are re-ingested by a one-off script through the original's pipeline (derivatives, sha256, dominant colour). `fit` "fill" → "crop", "fit" → "fit" |
-| 013_settings | Add `updated_at` to `settings`; values become JSON | Production's keys (`night_*`, `weather_*`, `units`, `photo_minutes`, `night_dim`) are added to the original's settings schema; `photo_minutes` → `slideshow_seconds` |
-| (kept) | `tasks`, `audit_log`, `calendar_cache`, `calendar_sync`, `weather_cache` | Unchanged; the original's calendar occurrences query also reads `calendar_cache` as a read-only calendar |
+| 009_familyframe_tables | The original's 12 new tables, verbatim; calendar 1 "Family" (local) + one read-only `ics` calendar per `calendar_sync` row (the source key, never the URL) | untouched |
+| 010_users_sessions | `users.disabled`; `sessions.role`, `label`, `last_seen_at` | untouched; hashes not rewritten; sessions stay valid |
+| 011_events | 11 calendar columns (`calendar_id`, `rrule`, `kind`, `reminders`…); events join calendar 1 | values untouched (only `calendar_id` filled) |
+| 012_photos | Album, caption, favourite, hash… columns; files on disk not touched | untouched |
+| 013_settings | `settings.updated_at` | untouched |
 
+**Verified (synthetic data):** `tests/integration/test_migrations.py` and `python -m integration.rehearsal` cover:
+
+- clean install 001→013;
+- upgrade from v0.10, with every pre-existing value, id, timestamp, hash and `next_id` link
+  identical (row-by-row comparison);
+- `integrity_check` and `foreign_key_check` clean;
+- a second start changes nothing;
+- a failed migration and a killed process (`os._exit` mid-file) leave the previous version, with
+  nothing half-applied;
+- backup, migrate, restore returns the exact previous state;
+- **v0.10 itself on the migrated DB:** existing passwords and pre-migration sessions log in, the
+  kiosk shows reminders and events, and photos are served. Rolling back the code needs no data
+  restore.
+
+Hash conversion is proven with each codebase's real verify function, in
+`tests/integration/test_passwords.py`. The revised plan doesn't need it.
+
+**Before I-1 ships:**
+
+1. Run `python -m integration.rehearsal --backup <copy of the newest Pi backup>` on a workstation.
+   It opens the file read-only and migrates a temp copy.
+2. `deploy.sh` backs up and rolls back as today.
+
+The live Pi is never migrated by these tools.
 ## 5. File-level plan
 
 Paths: **O** = `pi-display-ui/backend/familyframe/`, **OF** = `pi-display-ui/frontend/`, **P** = this repo.
@@ -122,8 +154,8 @@ Complexity: S < 1 day, M 1-3 days, L > 3 days (one person, with tests).
 
 | # | Component | Original source | Target | Depends on | Adaptations | Concerns | Existing tests to keep | New integration tests | Approval | Size | Order |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| F1 | DB access helpers | O `db.py` (`Database`, `iso`, `parse_iso`) | `app/ff/db.py` | n/a | Drop its migration runner; open `db.db_path()` | Two access layers on one file (WAL handles it) | via all suites | one runner, version 8 → 13 on a v8 copy | I1 | S | 1 |
-| F2 | Unified schema | O `migrations/0001_initial.sql` | `app/migrations/009-013_*.sql` | F1 | §4 | Live family data | P all (77) | migrate a v8 fixture DB with sample rows; idempotence; hash conversion verifies old passwords | I1 | M | 1 |
+| F1 | DB access helpers | O `db.py` (`Database`, `iso`, `parse_iso`) | `app/ff/db.py` | n/a | Drop its migration runner; open `db.db_path()`; queries use production column names (§4) | Two access layers on one file (WAL handles it) | via all suites | one runner, version 8 → 13 on a v8 copy | I1 | S | 1 |
+| F2 | Unified schema (**staged**: `integration/migrations/`, tested) | O `migrations/0001_initial.sql` | `app/migrations/009-013_*.sql` | F1 | §4, additive | Live family data | P all (77) | migrate a v8 fixture DB with sample rows; idempotence; hash conversion verifies old passwords | I1 | M | 1 |
 | F3 | Config | O `config.py` | `app/ff/config.py` | F1 | Paths from `DASHBOARD_DB`'s folder; no host/port/helper | n/a | O `conftest.py` | n/a | I1 | S | 1 |
 | F4 | App state and wiring | O `app_state.py`, `deps.py`, `events.py`, `main.py` (routers only) | `app/ff/state.py`, `app/ff/deps.py`, `app/ff/events.py`; 15 lines in `app/main.py` lifespan | F1-F3 | Display principal from `is_local()`; no LAN switch or hotspot middleware; no daily snapshot | Background loops in the single worker; memory on the Pi | O `test_program_sync` (12) | `/healthz` contract unchanged; heartbeat updates the watchdog ping; SSE through a Caddy-like proxy header | I1, I3 | M | 2 |
 | F5 | Accounts, pairing, sessions | O `services/auth.py`, `routers/auth.py` | `app/ff/auth.py`, `app/ff/routers/auth.py` | F2, F4 | Cookie `fd_session`; keep production's throttle; admin APIs require `via_tailnet()` or a paired admin phone (I6) | Two login pages during transition | O `test_auth` (18 + params), P `test_app` login tests | LAN-header spoof tests (S1); CLI `app.manage` still works on the new schema | I1, I6 | M | 2 |
@@ -160,22 +192,23 @@ Each milestone ends deployed on the Pi with a test the family would notice, and 
 
 ### First milestone after approval: I-1 "One database"
 
-1. Branch `ff/i1-one-database` from `main`.
-2. Add `app/ff/{db,config,settings,state,deps,events,auth}.py` and `app/ff/routers/{auth,display}.py` from the pinned
-   original, adapted per F1-F6.
-3. Write migrations 009 (users and sessions), 010 (new tables) and 013 (settings). 011 and 012 wait for I-2 and I-4
-   so events and photos move with the UIs that use them.
-4. Tests:
-   - bring `test_auth` and `test_program_sync`;
-   - add a v8 fixture database with sample users, sessions, tasks and settings, and test migrating it;
-   - add the S1 spoofing tests;
-   - add a test that the watchdog contract is unchanged.
-5. Rehearse on the Mac against a copy of the newest Pi backup, then deploy with `deploy.sh`:
-   - log in on a phone with an existing password;
-   - pair a second phone by QR from the kiosk;
-   - check the kiosk shows the same reminders as before;
-   - roll back once on purpose to prove the path.
+Two PRs into `main`, each small enough to review in one sitting.
 
+1. **I-1a, schema only.** Move `integration/migrations/009-013` into `app/migrations/` and
+   `tests/integration/test_migrations.py` into `tests/`. Then:
+   - run `python -m integration.rehearsal --backup <copy of the newest Pi backup>` on the Mac;
+   - deploy with `deploy.sh`;
+   - roll back once on purpose. v0.10 runs on the migrated DB (tested), so a code rollback needs no restore.
+
+   Nothing visible changes.
+2. **I-1b, accounts and pairing.** On branch `ff/i1-accounts` from `main`:
+   - add `app/ff/{db,config,settings,state,deps,events,auth}.py` and `app/ff/routers/{auth,display}.py`
+     from the pinned original, adapted per F1-F6 (production column names, S1 rules from
+     `integration/trust.py`, production's password functions);
+   - bring `test_auth` and `test_program_sync`, and keep the watchdog-contract and proxy checks.
+
+   On the Pi: log in with an existing password; pair a second phone by QR from the kiosk; check the
+   kiosk still shows the same reminders.
 ## 7. From the side-by-side setup to one product
 
 The reference instance (`scripts/reference.py`, port 8100), the fixes copy (8101), `app/dev/reference.py` and the
@@ -192,3 +225,48 @@ studio's "Original" sources are **temporary**. They keep running until I-3 so ev
 O1 HEIC uploads (pi-heif) · O2 brightness and screen power from the app · O3 Wi-Fi setup and hotspot · O4 restore
 from a backup file in the admin page · O5 iPhone push notifications · O6 Tailscale for parents. See
 [DECISIONS.md](../DECISIONS.md).
+
+## 9. Where each piece of work stands (2026-12-16)
+
+| Can proceed now, no approval needed (dev branch, tests only) | Needs Anton's approval | Needs the Pi | Optional, later |
+|---|---|---|---|
+| ✅ Staged migrations 009-013 + rehearsal + tests (`integration/`) | I1: move them into `app/migrations/` and port F1-F6 (milestone I-1) | Rehearsal on a copy of a real backup (Anton provides the file; still no Pi change) | O1-O8 |
+| ✅ S1 fix staged and proven on the original (`integration/trust.py`) | I6: accounts/pairing model inside the Caddy model | I-1 deploy + rollback drill | |
+| ✅ Real-Caddy proxy check (`scripts/proxy_check.py`, 23 checks) | I5: `python-dateutil`, `segno` | Benchmark I-0 / 24 h soak ([PI-BENCHMARK.md](PI-BENCHMARK.md)) | |
+| ✅ Production workflow browser tests (parity baseline) | I2: Svelte build in the repo | Touch latency, Chromium memory, temperature | |
+| ✅ Visual fixes V1-V6 for the original (patch) | I3: gate for the Svelte display | | |
+| ✅ Two small fixes to production code, for Anton to take or drop: atomic migrations (`4aa686a`), test connections closed (`8a8393e`) | I4: phone app replaces the Jinja pages | | |
+| Next without approval: adapt the original's settings, notes/lists and program services to production column names **as staged code with tests** under `integration/`, run against a migrated fixture DB | | | |
+
+Small, reviewable steps after approval, each its own PR into `main`, each deployable and revertible:
+
+1. Migrations 009-013 alone. No code uses them yet, and v0.10 runs on the result (tested).
+2. Auth/pairing with the S1 rules (F5).
+3. Settings and program (F6, F10).
+4. Lists, notes and messages (F7).
+5. Calendar model (F8).
+6. JSON for reminders and weather (F11, F12).
+7. The Svelte display at `/display/next` (F13), then the I3 gate.
+8. Phone app (F14) once the checklist below is complete.
+9. Jinja pages retired (F16).
+
+## 10. Feature-parity checklist (before the Svelte phone app replaces the Jinja pages, I4)
+
+Every workflow production has today, its current test, and what the original offers. A row is done when the
+Svelte app does it and the listed production test (or its JSON equivalent) passes against the new UI.
+
+| Area | Production workflow today (route) | Covered by | Original today | Gap to close |
+|---|---|---|---|---|
+| Authentication | Log in by name + password (`/login`), throttled; log out; 1-year session; CLI accounts | `test_app` login/throttle/cookie tests; `proxy_check` | Username + password, pairing by QR, setup code, sessions list, password change | Throttle rules, `fd_session` cookie, name picker. Pairing is an addition |
+| Reminders: add | Title, notes, due date, due **time**, repeat (daily/weekdays/weekly/monthly), "show on screen" (always / from day / 1, 3, 7 days before), important, assignee (`POST /tasks`) | `test_app`, `test_repeat`, `test_alerts`, `test_show_options`; e2e `test_workflows` | Lists/notes only (no due time, repeat, show-from, important) | **Whole reminder editor** (F11 JSON + Svelte page) |
+| Reminders: tick / undo / edit / delete | `/tasks/{id}/toggle`, `/edit`, `/delete`; ticking a repeating one creates the next; undo removes it | `test_repeat`, `test_show_options` | List items tick/delete | Repeat chain semantics via F11 |
+| Reminders on the display | List (max 8, important first), tap for detail card, tick on screen, timed pop-up + chime, snooze, "coming up" | `test_alerts`, `test_show_options`, e2e `test_workflows` | Checklist widget, event reminders | Reminder card + alert pop-up + chime in Svelte (F13); fix P-2 (no "+N more") |
+| Calendar | Add/edit/delete local events (day, start/end time, owner); Google events read-only; finished events hidden; no-end = 1 h | `test_calendar` (8) | Month/week/agenda, categories, RRULE, birthdays, reminders | iCal calendars as read-only (009 rows), owner→person mapping |
+| Photos | Upload (multi, 25 MB, EXIF stripped), list, fill/fit per photo, delete; media needs login from LAN | `test_photos` (6); e2e `test_workflows` | Albums, favourites, captions, bulk, storage policy | `fit` mapping ('fill' = original 'crop'); upload limits |
+| Weather | Town (geocoded), units, shown on display; keeps last reading | `test_settings_weather` | none | Settings fields + widget (F12) |
+| Settings | Night mode on/off, start, end, dim level; photo interval; weather place; units | `test_settings_weather` | Appearance, slideshow, schedules (night = schedule) | Map night hours to the Night schedule; dim level; units |
+| Admin | Status page over Tailscale: health, logs whitelist, restart screen, restart app, recent activity | `test_admin` (8) | System page (health, logs, power via helper) | Keep production's page (no change) |
+| Backup controls | None in the UI: nightly `backup.sh` + Mac pull; restore by SSH | n/a (ops scripts) | Snapshot, download, restore in the app | Keep production's; in-app restore is O4 |
+| Device health | `/healthz`, admin page readings, watchdog counters | `test_app`, `test_admin` | `/api/health`, system page | Keep `/healthz` contract (C7) |
+| Display controls | Kiosk is fixed (one page); night overlay; tap to wake | e2e `test_display` | Scenes, overrides, schedules, brightness | Addition; must not override night/watchdog behaviour |
+| Security | CSRF on every form, kiosk routes localhost-only, Tailscale-only admin | `test_app`, `test_admin`, `proxy_check` | CSRF header, roles | Both CSRF styles tested per route (S5); S1 fix |
