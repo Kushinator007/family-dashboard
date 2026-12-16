@@ -126,7 +126,10 @@ def prepare_fixes() -> None:
         run(["git", "-C", str(SRC), "worktree", "add", "-q", "--detach", str(FIXES_SRC), PINNED])
     else:
         run(["git", "-C", str(FIXES_SRC), "checkout", "-q", "--force", "--detach", PINNED])
-    run(["git", "-C", str(FIXES_SRC), "apply", str(PATCH)])
+    # Normalise line endings (a Windows checkout may have turned the patch into CRLF).
+    lf_patch = REF / "familyframe-visual-fixes.lf.patch"
+    lf_patch.write_bytes(PATCH.read_bytes().replace(b"\r\n", b"\n"))
+    run(["git", "-C", str(FIXES_SRC), "apply", str(lf_patch)])
     say("Building the patched frontend (npm ci + vite build)")
     run(["npm", "ci", "--no-audit", "--no-fund", "--silent"], cwd=FIXES_SRC / "frontend")
     run(["npm", "run", "build", "--silent"], cwd=FIXES_SRC / "frontend")
