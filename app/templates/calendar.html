@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Calendar{% endblock %}
+{% block body %}
+<main>
+  {% set active = "calendar" %}{% include "_nav.html" %}
+  <h1>Calendar</h1>
+
+  <form class="add" method="post" action="/calendar">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input name="title" placeholder="Add an event…" required maxlength="200" autocomplete="off">
+    <div class="row">
+      <input type="date" name="day" value="{{ today }}" required aria-label="Day">
+      <input type="time" name="start_time" aria-label="Start (blank = all day)">
+      <input type="time" name="end_time" aria-label="End">
+    </div>
+    <div class="row">
+      <select name="owner" aria-label="For">
+        <option value="">Everyone</option>
+        {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+      </select>
+      <button class="primary" type="submit">Add</button>
+    </div>
+    <p class="hint">Leave the start time empty for an all-day event.</p>
+  </form>
+
+  {% set ns = namespace(day=None) %}
+  <ul class="list agenda">
+    {% for e in items %}
+      {% if e.day != ns.day %}{% set ns.day = e.day %}<li class="day">{{ e.day_label }}</li>{% endif %}
+      <li>
+        <span class="dot" style="background: {{ e.color }}"></span>
+        {% if e.editable %}<a class="item" href="/calendar/{{ e.id }}/edit">{% else %}<span class="item">{% endif %}
+          <span class="title">{{ e.title }}</span>
+          <span class="meta">{{ e.time_label }}{% if e.owner %} · {{ e.owner }}{% endif %}</span>
+        {% if e.editable %}</a>{% else %}</span>{% endif %}
+      </li>
+    {% else %}
+      <li class="empty">Nothing in the next two weeks.</li>
+    {% endfor %}
+  </ul>
+
+  {% if sync %}
+  <p class="hint">
+    {% for s in sync %}
+      {{ s.label }}: {% if s.last_error %}<span class="error">not updating</span>{% elif s.last_ok_at %}updated {{ s.last_ok_at[11:16] }}{% else %}waiting for first sync{% endif %}{% if not loop.last %} · {% endif %}
+    {% endfor %}
+    (Google events are read-only here; change them in Google Calendar.)
+  </p>
+  {% endif %}
+</main>
+{% endblock %}

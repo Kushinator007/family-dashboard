@@ -14,10 +14,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import auth, db, tasks
+from app import auth, calendar, db, tasks
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -115,6 +115,7 @@ def root(request: Request) -> RedirectResponse:
 
 def _display_context(conn) -> dict:
     return {
+        "events": calendar.agenda(conn, date.today(), 3)[:5],
         "open": tasks.open_tasks(conn)[:8],
         "done_today": tasks.completed_since(conn, tasks.local_midnight_utc())[:4],
         "today": date.today().isoformat(),
@@ -135,6 +136,14 @@ def display_tasks(request: Request) -> HTMLResponse:
     with db.get_conn() as conn:
         ctx = _display_context(conn)
     return templates.TemplateResponse(request, "_display_tasks.html", ctx)
+
+
+@app.get("/display/events", response_class=HTMLResponse)
+def display_events(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = _display_context(conn)
+    return templates.TemplateResponse(request, "_display_events.html", ctx)
 
 
 @app.post("/display/tasks/{task_id}/toggle", response_class=HTMLResponse)
@@ -285,3 +294,73 @@ def delete_task(request: Request, task_id: int, csrf_token: str = Form("")) -> R
         tasks.soft_delete(conn, task_id)
         tasks.audit(conn, session["user_id"], "phone", "delete", task_id)
     return RedirectResponse("/tasks", status_code=303)
+
+
+# ---------- calendar (phones) ----------
+
+@app.get("/calendar", response_class=HTMLResponse)
+def calendar_page(request: Request) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        ctx = {
+            "session": session,
+            "items": calendar.agenda(conn, date.today(), 14),
+            "members": family_members(conn),
+            "sync": calendar.sync_status(conn),
+            "today": date.today().isoformat(),
+        }
+    return templates.TemplateResponse(request, "calendar.html", ctx)
+
+
+@app.post("/calendar")
+def add_event(request: Request, title: str = Form(...), day: str = Form(...), start_time: str = Form(""),
+              end_time: str = Form(""), owner: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        title = title.strip()[:calendar.MAX_TITLE]
+        parsed = calendar.parse_form(day, start_time, end_time)
+        if title and parsed:
+            event_id = calendar.create(conn, title, *parsed, assignee_or_none(conn, owner), session["user_id"])
+            tasks.audit(conn, session["user_id"], "phone", "event-create", event_id)
+    return RedirectResponse("/calendar", status_code=303)
+
+
+@app.get("/calendar/{event_id}/edit", response_class=HTMLResponse)
+def edit_event_form(request: Request, event_id: int) -> Response:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        event = calendar.get_event(conn, event_id)
+        if event is None:
+            return RedirectResponse("/calendar", status_code=303)
+        members = family_members(conn)
+    ctx = {"session": session, "event": event, "members": members,
+           "day": event["starts_at"][:10],
+           "start_time": "" if event["all_day"] else event["starts_at"][11:16],
+           "end_time": (event["ends_at"] or "")[11:16]}
+    return templates.TemplateResponse(request, "event_edit.html", ctx)
+
+
+@app.post("/calendar/{event_id}")
+def save_event(request: Request, event_id: int, title: str = Form(...), day: str = Form(...),
+               start_time: str = Form(""), end_time: str = Form(""), owner: str = Form(""),
+               csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        title = title.strip()[:calendar.MAX_TITLE]
+        parsed = calendar.parse_form(day, start_time, end_time)
+        if title and parsed:
+            calendar.update(conn, event_id, title, *parsed, assignee_or_none(conn, owner))
+            tasks.audit(conn, session["user_id"], "phone", "event-update", event_id)
+    return RedirectResponse("/calendar", status_code=303)
+
+
+@app.post("/calendar/{event_id}/delete")
+def delete_event(request: Request, event_id: int, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        calendar.soft_delete(conn, event_id)
+        tasks.audit(conn, session["user_id"], "phone", "event-delete", event_id)
+    return RedirectResponse("/calendar", status_code=303)

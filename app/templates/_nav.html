@@ -1,0 +1,8 @@
+<nav class="tabs">
+  <a href="/tasks" {% if active == "tasks" %}class="on"{% endif %}>Reminders</a>
+  <a href="/calendar" {% if active == "calendar" %}class="on"{% endif %}>Calendar</a>
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button class="link" type="submit">{{ session.name }} · Log out</button>
+  </form>
+</nav>

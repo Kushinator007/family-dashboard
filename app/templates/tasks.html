@@ -2,13 +2,8 @@
 {% block title %}Reminders{% endblock %}
 {% block body %}
 <main>
-  <header class="bar">
-    <h1>Reminders</h1>
-    <form method="post" action="/logout">
-      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
-      <button class="link" type="submit">{{ session.name }} · Log out</button>
-    </form>
-  </header>
+  {% set active = "tasks" %}{% include "_nav.html" %}
+  <h1>Reminders</h1>
 
   <form class="add" method="post" action="/tasks">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">

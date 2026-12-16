@@ -29,8 +29,12 @@
 - [ ] Installed on the Pi; accounts created; tested from an iPhone
 - [ ] Touch tick-off tested on the ROADOM
 
-## Milestone 3: calendar
-Local editable calendar + read-only Google iCal sync.
+## Milestone 3: calendar (built, installing)
+- [x] Local events: add, edit, delete from phones (all-day or timed, per person or everyone)
+- [x] Google calendars read-only via secret iCal URLs, 15-min sync timer, keeps last good copy
+- [x] Kiosk shows next events under the clock; phones show 14-day agenda
+- [x] 23 automated tests
+- [ ] Installed on the Pi; Google calendar URLs added; checked on screen
 
 ## Milestone 4: hardening and move
 Release/rollback scheme, backups, health page, switch Wi-Fi and time zone, move to parents' home.

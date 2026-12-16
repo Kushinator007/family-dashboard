@@ -16,7 +16,7 @@ internet, someone on the LAN changing data or settings, leaked calendar URLs or 
 - **SSH:** key-only (`id_ed25519_new` from the admin Mac). Password login stays off.
   Cleanup to verify: `/etc/ssh/ssh_config.d/99-temp.conf` (stray client-side file from setup, harmless) — remove with `sudo rm`.
 - **Secrets** live in `/etc/family-dashboard/secrets.env` (root, mode 600), loaded by systemd. Never in Git. Template: `secrets.env.example`.
-- **Google calendars** are read through secret iCal URLs (read-only). Treat each URL as a password; reset it in Google Calendar settings if leaked.
+- **Google calendars** are read through secret iCal URLs (read-only), stored only in `/etc/family-dashboard/secrets.env` (root, 600) and passed to the sync job by systemd. The sync never logs or stores the URL. Treat each URL as a password; reset it in Google Calendar settings if leaked.
 - **Uploads (M2+):** size cap, decode and re-encode images with Pillow, strip EXIF/GPS, random filenames.
 - **Service sandboxing:** the app runs as the unprivileged `dashboard` user with systemd hardening (`ProtectSystem=strict`, `ProtectHome`, `NoNewPrivileges`).
 - **Data in Git:** never databases, photos, family names, calendar URLs, tokens or health data.

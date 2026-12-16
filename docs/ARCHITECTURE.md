@@ -27,8 +27,8 @@ flowchart LR
 | Caddy (M2) | HTTPS on the LAN with its own local CA (`deploy/caddy/Caddyfile`). Serves the CA cert at `http://famdash.local/ca.crt`; everything else redirects to HTTPS. Adds `X-Dashboard-Via: lan` so the app can tell phones from the kiosk. |
 | Admin view `/admin` (later) | Users, calendar sources, health, backups. Tailscale only. |
 | Kiosk watchdog | `deploy/kiosk/kiosk.sh`: clears stale Chromium locks, relaunches on exit, restarts Chromium if `/display` stops pinging `/api/v1/display/ping` for 75 s. |
-| Calendar sync (M3) | Reads 1-2 Google calendars via secret iCal URLs into a cache table, read-only. |
-| Local calendar (M3) | Events created and edited in the app itself. |
+| Calendar sync (M3) | `app/calsync.py` via `family-dashboard-calsync.timer` (every 15 min): fetches Google secret iCal URLs from `/etc/family-dashboard/secrets.env`, expands recurrences 30 days ahead, replaces `calendar_cache`. On failure keeps the old copy and records the error (never the URL). |
+| Local calendar (M3) | `/calendar` on phones: add, edit, delete events (all-day or timed, for one person or everyone). Google events shown read-only. Kiosk shows the next 5 items for 3 days under the clock. |
 | Backups (M4) | Nightly SQLite `.backup` + media; admin Mac pulls over Tailscale. |
 
 ## Hardware and OS
@@ -38,8 +38,9 @@ flowchart LR
 
 ## Data model
 SQLite at `/var/lib/family-dashboard/dashboard.db` (WAL). Migrations: `app/migrations/NNN_*.sql`, tracked in `PRAGMA user_version`.
-- Built (M2): users, sessions, tasks, audit_log.
-- Planned: events, calendar_sources, calendar_cache, media, settings.
+- Built: users, sessions, tasks, audit_log (M2); events, calendar_cache, calendar_sync (M3).
+- Event times are naive local time of the Pi (`YYYY-MM-DDTHH:MM`, or a date for all-day).
+- Planned: media, settings.
 Times stored in UTC. Health data (Phase 4) goes in separate per-user tables with consent.
 
 ## Networking

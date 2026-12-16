@@ -4,6 +4,7 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
+| 2026-12-16 | Calendar: local events + read-only Google via `icalendar` and `recurring-ical-events`, synced every 15 min by a systemd timer | Implemented (M3) | Within approved D2. Two small pure-Python libraries handle iCal recurrence correctly; hand-rolled RRULE parsing rejected. |
 | 2026-12-16 | Phones use HTTPS on the LAN via Caddy with its own local CA; each iPhone trusts the CA once | Approved (Anton chose over plain HTTP) | Encrypts LAN traffic and allows Secure cookies. Cost: one-time profile install per phone, and re-trust after an SD re-flash. Plain HTTP rejected. |
 | 2026-12-16 | Accounts and passwords managed by CLI (`app.manage`); scrypt from the standard library | Implemented (M2) | No admin UI needed yet; avoids an extra crypto dependency. |
 | 2026-12-16 | Phone pages use plain HTML forms; htmx only on the kiosk | Implemented (M2) | Works without JavaScript on any phone; simplest to maintain. |

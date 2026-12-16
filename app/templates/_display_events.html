@@ -1,0 +1,7 @@
+{% for e in events %}
+<div class="event">
+  <span class="dot" style="background: {{ e.color }}"></span>
+  <span class="when">{% if e.day_label == "Today" %}{{ e.time_label }}{% else %}{{ e.day_label }}{% if not e.all_day %} {{ e.time_label }}{% endif %}{% endif %}</span>
+  <span class="what">{{ e.title }}</span>
+</div>
+{% endfor %}

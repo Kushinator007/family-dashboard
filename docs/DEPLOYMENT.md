@@ -39,7 +39,13 @@ The setup script installs packages, creates the `dashboard` service user and `/v
 builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), installs Caddy with `deploy/caddy/Caddyfile`, writes the labwc autostart that runs
 `deploy/kiosk/kiosk.sh`, enables desktop auto-login and disables screen blanking.
 
-## 5. Accounts (M2)
+## 5. Google calendars (M3, optional)
+1. In Google Calendar on a computer: Settings → pick the calendar → Integrate calendar → copy **Secret address in iCal format**.
+2. **Pi:** `sudo nano /etc/family-dashboard/secrets.env` and add, e.g. `GOOGLE_ICAL_URL_1=<paste>` and `GOOGLE_ICAL_LABEL_1=Mom` (use `_2` for a second calendar). Save with Ctrl+O, Enter, Ctrl+X.
+3. **Pi:** `sudo systemctl start family-dashboard-calsync` then `journalctl -u family-dashboard-calsync -n 5` (should say `ok`).
+Never paste these URLs into chat, issues or Git.
+
+## 5b. Accounts (M2)
 - **Pi:** `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage add-user Mom` (prompts for a password)
 - Also: `list-users`, `set-password NAME` (logs that person's phones out), `remove-user NAME`.
 - Phones: follow `docs/IPHONE_SETUP.md`.
