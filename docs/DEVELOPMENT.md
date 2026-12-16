@@ -13,6 +13,7 @@ Commands run on the **workstation** (Mac or Windows), from the repo root. Python
 | Start and open the browser | `python3 scripts/dev.py --open` | `python scripts/dev.py --open` |
 | Stop one started elsewhere | `python3 scripts/dev.py --stop` | `python scripts/dev.py --stop` |
 | Other port | `python3 scripts/dev.py --port 8010` | `python scripts/dev.py --port 8010` |
+| With the original FamilyFrame beside it | `python3 scripts/dev.py --reference` | `python scripts/dev.py --reference` |
 
 The launcher checks the Python version, creates `./.venv` and installs `requirements-dev.txt` the first time (and
 again when the requirements change). It then starts uvicorn with auto-reload and `FAMILY_DASHBOARD_DEV=1` on
@@ -24,11 +25,15 @@ is `.venv/dev-server.log`. Nothing is installed globally.
 | URL | What it is |
 |---|---|
 | http://127.0.0.1:8000/dev | Dev home: links and simulated hardware summary |
+| http://127.0.0.1:8000/dev/studio | **Studio**: touchscreen + phone side by side; production, proposal or reference |
+| http://127.0.0.1:8000/dev/directions | Design directions compared screen by screen |
+| http://127.0.0.1:8000/dev/proposals/clock | Proposal: scalable version of the production clock |
 | http://127.0.0.1:8000/display | The real kiosk page, exactly as on the Pi (press F11 for fullscreen) |
 | http://127.0.0.1:8000/dev/simulator | Touchscreen simulator |
 | http://127.0.0.1:8000/dev/phone | Phone preview next to the display |
 | http://127.0.0.1:8000/dev/gallery | Every existing view at once |
 | http://127.0.0.1:8000/ | Family (phone) view. Not built yet (Milestone 2); redirects to `/display` |
+| http://127.0.0.1:8100/display, http://127.0.0.1:8100/app/ | Reference instance (with `--reference`): the original FamilyFrame's frame and phone app |
 
 The dev pages live under `/dev/…` rather than `/simulator` and `/preview` so that they can never collide with
 product routes and are easy to keep out of production.
@@ -64,6 +69,52 @@ The real `/display` page in an iframe whose size is the simulated screen's viewp
 
 Screen size and scale are per browser window. Panel, network and system state live on the server and are
 shared by every open window; restarting the server or pressing **Reset simulated hardware** restores the defaults.
+
+## Studio (`/dev/studio`)
+
+One page for reviewing everything side by side. Each pane is labelled:
+
+| Label | Meaning |
+|---|---|
+| **PRODUCTION** | What runs on the Pi today (`/display`, `/`) |
+| **PROPOSAL** | Dev-only design proposal in this repo, not deployed (e.g. `/dev/proposals/clock`) |
+| **REFERENCE** | The original FamilyFrame implementation running beside this repo; not part of this repo, not approved |
+| **SIMULATED** | Fake hardware or events |
+
+Controls: what the touchscreen and phone show; resolution (800×480 to 1920×1080) and orientation; phone size; and
+for the reference, design direction (A warm, B modern light/dark, C photography-first), which screen it shows,
+"Back to usual", and simulated conditions (Wi-Fi down/back, a message, a reminder, clock unsynced). Changes made in
+the phone pane show up live on the touchscreen pane, because both talk to the same reference backend.
+
+## Reference instance
+
+The original FamilyFrame (pi-display-ui, branch `familyframe`) can run next to this app for comparison and visual
+review. It's never part of this repo or the Pi.
+
+- **First time (workstation, needs Node 20+ to build it):**
+  `python scripts/reference.py prepare --source <path-or-git-url of pi-display-ui>`.
+  This clones the branch into `.reference/familyframe` (git-ignored), installs its Python requirements into its own
+  venv, and builds its frontend. The source repository is only read.
+- **Run:** `python scripts/dev.py --reference` (or `python scripts/reference.py run` alone). It listens on
+  127.0.0.1:8100 with simulated hardware and generated demo content (landscapes, events, notes, lists; no real
+  people or photos), in `.reference/data/`.
+- **Sign in (phone pane):** local demo admin `demo` / `demo-frame-2026`, created automatically on first run. It only
+  protects throwaway demo data on loopback.
+- **Update / reset:** `python scripts/reference.py prepare` pulls the latest `familyframe` commit;
+  `python scripts/reference.py reset` deletes its demo data.
+- **How framing works:** the original sends `frame-ancestors 'self'`. `scripts/reference_serve.py` starts it exactly
+  like `python -m familyframe`, but adds loopback origins to that header so the studio can frame it. Its code isn't
+  changed.
+- `app/dev/reference.py` is a loopback-only bridge the studio uses to switch the reference's direction and screen.
+
+## Design directions (`/dev/directions`)
+
+`python scripts/reference_shots.py` (dev server running with `--reference`; needs `requirements-e2e.txt`) renders
+every reference screen in each direction at 800×480, 1024×600, 1280×720, 1920×1080 and portrait, plus the phone
+pages at iPhone and Android sizes. That's about 184 images, written to `.devoutput/directions/` (git-ignored).
+`--curate` copies the 1024×600 and iPhone subset into `docs/screenshots/directions/` for the repo; `--quick` does
+1024×600 and iPhone only. The page shows one screen per row and one direction per column, filtered by size.
+Findings: [proposals/VISUAL-REVIEW.md](proposals/VISUAL-REVIEW.md).
 
 ## Phone preview (`/dev/phone`)
 
@@ -116,14 +167,33 @@ with the clock frozen at 09:41 so runs are comparable. Saved sets:
 | Folder | Contents |
 |---|---|
 | `docs/screenshots/baseline-28def3d/` | The interface as received (commit `28def3d`), before any change |
-| `docs/screenshots/dev-tools/` | The development pages |
+| `docs/screenshots/dev-tools/` | The development pages (incl. studio and directions) |
+| `docs/screenshots/directions/` | Curated reference screens in four design directions (1024×600 + iPhone) |
+| `docs/screenshots/proposal-clock/` | The scalable clock proposal at seven sizes |
+| `.devoutput/directions/` (not committed) | Full direction set at every size |
 
 Fonts differ between macOS, Windows and the Pi (`system-ui` resolves differently on each), so compare screenshots
 from the same OS only. The Pi is the reference for how text really looks.
 
+## Playwright MCP (optional, for Claude Code)
+
+The [Playwright MCP server](https://github.com/microsoft/playwright-mcp) lets Claude Code open pages, click and read
+the accessibility tree itself during a session, which speeds up visual work. It isn't needed for the tests or
+screenshot scripts above, and nothing in this repo depends on it.
+
+- Enable (per user, any OS with Node 18+): `claude mcp add playwright -- npx @playwright/mcp@latest --browser chrome`
+  (use `--browser msedge` for Edge). Then restart Claude Code and check `/mcp`.
+- Remove: `claude mcp remove playwright`.
+- It runs a real browser on your machine; keep it pointed at `127.0.0.1` dev URLs.
+- Not added to the repo (`.mcp.json`) on purpose: it's a personal tool choice, not a project dependency.
+
 ## Branches and collaboration
 
 - `main` is what runs on the Pi. Nobody pushes to it directly.
-- `familyframe-dev` (based on `28def3d`) holds the simulator, tests and docs. Small, incremental commits.
+- `familyframe-dev` (based on `28def3d`, pushed to `origin`) holds the simulator, studio, tests, proposals and docs.
+  Small, incremental commits.
+- The original FamilyFrame stays in its own repository (pi-display-ui, branch `familyframe`) and is only read.
+  Code moves into this repo phase by phase, after the matching decisions in `docs/DECISIONS.md` are approved
+  ([proposals/CODE-REUSE.md](proposals/CODE-REUSE.md)).
 - Merge to `main` only through a reviewed pull request, after tests pass and Anton approves any
   `docs/DECISIONS.md` entries it depends on. No force-pushes or history rewrites on shared branches.

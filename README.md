@@ -44,4 +44,5 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | [docs/SECURITY.md](docs/SECURITY.md) | Access control, secrets, data handling |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Workstation dev environment, simulator, tests, screenshots, branches |
 | [docs/BASELINE.md](docs/BASELINE.md) | Feature inventory, interface assessment, Pi compatibility |
+| [docs/proposals/](docs/proposals/) | Proposals awaiting approval: FamilyFrame review, code reuse, visual review |
 | [CLAUDE.md](CLAUDE.md) | Working rules for Claude Code |

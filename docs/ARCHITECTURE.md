@@ -32,6 +32,8 @@ flowchart LR
 Not deployed behaviour: `app/dev/` mounts `/dev/*` pages (touchscreen simulator, phone preview, gallery) and a
 simulated-hardware API only when `FAMILY_DASHBOARD_DEV=1`, which the systemd unit never sets.
 `app/hardware.py` gives one interface for system readings: read-only on the device, in-memory when simulated.
+`scripts/reference.py` can run the original FamilyFrame implementation beside it for comparison (dev only).
+A proposed integration with that implementation is in `docs/proposals/FAMILYFRAME-REVIEW.md` (not approved).
 Details: `docs/DEVELOPMENT.md`.
 
 ## Hardware and OS

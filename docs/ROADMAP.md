@@ -22,8 +22,13 @@
 - [x] Workstation launcher `scripts/dev.py`, touchscreen simulator, phone preview, gallery, simulated hardware
 - [x] Browser tests (Playwright) and axe accessibility checks; baseline screenshots
 - [x] Baseline assessment: `docs/BASELINE.md`
-- [ ] Anton to review the three proposed entries in `docs/DECISIONS.md`
-- [ ] Demo data and reset: waits for the M2 data model (nothing stores data yet)
+- [x] Branch pushed to GitHub for review (2026-12-16)
+- [x] Original FamilyFrame (pi-display-ui) inspected, tests re-run (84 + 5 pass); reference instance + studio (2026-12-16)
+- [x] Review for Anton: `docs/proposals/FAMILYFRAME-REVIEW.md`, code reuse, visual review
+- [ ] Anton to decide P1-P12 in `docs/DECISIONS.md`. A **proposed phased roadmap** that would replace M2-M4 is in
+  the review (§7); this file stays the approved plan until then
+- [ ] P7-gate: 24 h measurement of the reference display on the Pi (needs Anton's go-ahead)
+- [ ] Demo data and reset: comes with the original's demo generator in Phase 1
 
 ## Milestone 2: reminders from the phone
 Tasks with SQLite persistence, mobile pages, parent login on LAN, CSRF.
