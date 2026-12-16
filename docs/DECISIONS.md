@@ -4,6 +4,8 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
+| 2026-12-16 | Weather from Open-Meteo (free, no API key), fetched by a 30-min systemd timer; town and settings stored in SQLite | Implemented (M7) | No account or secret to manage. Only the town's coordinates leave the house. The place is personal, so it lives in the database, not Git. |
+| 2026-12-16 | Night mode dims with a black overlay in the page (not by turning HDMI off) | Implemented (M7) | Works on any monitor and keeps touch-to-wake simple. Turning the panel off with `wlr-randr` can be added later if the dimmed glow is still too bright. |
 | 2026-12-16 | Wallpaper: photos re-encoded to 1280x800 JPEG with Pillow on upload; screen rotates every 5 min with a 2 s cross-fade | Implemented (M6) | Small files keep Chromium's memory low on 1 GB and re-encoding strips location data. iOS Safari converts HEIC to JPEG when uploading, so no HEIC library is needed. |
 | 2026-12-16 | Recurring reminders: ticking one off creates the next as a new row (linked by `next_id`); kiosk shows it from its due day | Implemented (M5) | Keeps a simple history of each completion and makes undo easy. A repeat with no due date starts today. Missed occurrences skip to the next date after today. |
 | 2026-12-16 | Updates via `scripts/deploy.sh`: backup, checkout a git commit, re-run setup, health check, automatic rollback to the previous commit | Approved (Anton, 2026-12-16) | Phase 0 proposed versioned release directories + a symlink. A git checkout in one directory gives the same rollback with less code and disk; the database lives outside the repo so it isn't affected. |

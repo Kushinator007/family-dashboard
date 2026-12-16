@@ -13,6 +13,9 @@
     <section class="time">
       <div class="clock" id="clock">--:--</div>
       <div class="date" id="date"></div>
+      <div class="weather" id="weather" hx-get="/display/weather" hx-trigger="every 600s" hx-swap="innerHTML">
+        {% include "_display_weather.html" %}
+      </div>
       <div class="events" id="events" hx-get="/display/events" hx-trigger="every 120s" hx-swap="innerHTML">
         {% include "_display_events.html" %}
       </div>
@@ -22,8 +25,10 @@
       {% include "_display_tasks.html" %}
     </section>
   </main>
+  <div class="night" id="night" hidden></div>
   <footer class="version">v{{ version }}</footer>
   <script src="/static/clock.js"></script>
   <script src="/static/wallpaper.js"></script>
+  <script src="/static/night.js"></script>
 </body>
 </html>

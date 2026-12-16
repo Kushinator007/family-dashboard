@@ -1,0 +1,44 @@
+"""Household settings stored in SQLite (not in Git: the weather place is personal)."""
+import re
+import sqlite3
+from datetime import time
+
+DEFAULTS = {
+    "night_enabled": "1",
+    "night_start": "22:00",
+    "night_end": "06:30",
+    "weather_place": "",     # e.g. "Brooklyn, New York, United States"
+    "weather_lat": "",
+    "weather_lon": "",
+    "units": "F",            # F or C
+}
+_HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def get_all(conn: sqlite3.Connection) -> dict[str, str]:
+    out = dict(DEFAULTS)
+    out.update({r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM settings")})
+    return out
+
+
+def put(conn: sqlite3.Connection, **values: str) -> None:
+    for k, v in values.items():
+        if k not in DEFAULTS:
+            raise KeyError(k)
+        conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (k, str(v)))
+
+
+def valid_hhmm(value: str) -> str | None:
+    return value if value and _HHMM.match(value) else None
+
+
+def is_night(s: dict[str, str], now: time) -> bool:
+    if s.get("night_enabled") != "1":
+        return False
+    start, end = time.fromisoformat(s["night_start"]), time.fromisoformat(s["night_end"])
+    if start == end:
+        return False
+    if start < end:
+        return start <= now < end
+    return now >= start or now < end      # crosses midnight (the usual case)

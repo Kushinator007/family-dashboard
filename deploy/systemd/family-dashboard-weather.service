@@ -1,0 +1,16 @@
+[Unit]
+Description=Family Dashboard: fetch weather (Open-Meteo)
+After=network-online.target family-dashboard.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=dashboard
+Group=dashboard
+WorkingDirectory=/opt/family-dashboard
+ExecStart=/opt/family-dashboard/.venv/bin/python -m app.weather
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/family-dashboard

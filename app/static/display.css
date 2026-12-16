@@ -45,3 +45,9 @@ html { background: linear-gradient(135deg, #1d2b3a, #3a4f63); }
 body.has-photo .shade { background: linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,.25) 55%, rgba(0,0,0,.15)); }
 body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 .display { position: relative; }
+.weather { font-size: 26px; margin-top: 10px; opacity: .92; }
+.weather .now { font-size: 34px; font-weight: 500; }
+.weather .hl { display: block; font-size: 20px; opacity: .8; margin-top: 2px; }
+/* Night mode (night.js): a dark layer over everything; one tap lifts it for a minute. */
+.night { position: fixed; inset: 0; z-index: 10; background: #000; opacity: .82; transition: opacity 1.5s ease; }
+.night[hidden] { display: block; opacity: 0; pointer-events: none; }

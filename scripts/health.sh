@@ -6,7 +6,7 @@ bad() { printf '  \033[31m✗\033[0m %s\n' "$*"; }
 echo "famdash  $(date '+%Y-%m-%d %H:%M %Z')  up $(uptime -p | sed 's/^up //')"
 echo "Code: $(git -C /opt/family-dashboard describe --always --tags 2>/dev/null)"
 
-for unit in family-dashboard caddy family-dashboard-calsync.timer family-dashboard-backup.timer tailscaled; do
+for unit in family-dashboard caddy family-dashboard-calsync.timer family-dashboard-backup.timer family-dashboard-weather.timer tailscaled; do
   systemctl is-active --quiet "$unit" && ok "$unit running" || bad "$unit NOT running"
 done
 
@@ -28,3 +28,5 @@ LAST=$(ls -1t /var/backups/family-dashboard/dashboard-*.db 2>/dev/null | head -1
 SYNC=$(journalctl -u family-dashboard-calsync -n 20 --no-pager -o cat 2>/dev/null | grep -E 'ok|FAILED|nothing to sync' | tail -2)
 [ -n "$SYNC" ] && echo "$SYNC" | sed 's/^/  · calendar: /'
 echo "  · wifi: $(iwgetid -r 2>/dev/null || echo unknown)"
+WX=$(journalctl -u family-dashboard-weather -n 5 --no-pager -o cat 2>/dev/null | grep '^weather:' | tail -1)
+[ -n "$WX" ] && echo "  · $WX"

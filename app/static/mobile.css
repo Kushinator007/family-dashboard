@@ -46,3 +46,7 @@ form.add > select[name="repeat"] { margin-top: 8px; width: 100%; }
 .grid img { width: 100%; aspect-ratio: 1024 / 600; border-radius: 6px; background: #000; object-fit: contain; }
 .grid img.fill { object-fit: cover; }
 .grid form { margin: 0; }
+h2 { font-size: 20px; margin: 24px 0 4px; }
+label.inline { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+label.inline input { width: auto; margin: 0; }
+.row2 { display: flex; gap: 12px; } .row2 > label { flex: 1; }

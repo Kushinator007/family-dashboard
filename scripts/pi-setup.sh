@@ -39,9 +39,10 @@ if [ ! -f /etc/family-dashboard/secrets.env ]; then
   install -m 600 -o root -g root secrets.env.example /etc/family-dashboard/secrets.env
 fi
 install -m 644 deploy/systemd/family-dashboard-calsync.service deploy/systemd/family-dashboard-calsync.timer \
-  deploy/systemd/family-dashboard-backup.service deploy/systemd/family-dashboard-backup.timer /etc/systemd/system/
+  deploy/systemd/family-dashboard-backup.service deploy/systemd/family-dashboard-backup.timer \
+  deploy/systemd/family-dashboard-weather.service deploy/systemd/family-dashboard-weather.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now family-dashboard-calsync.timer family-dashboard-backup.timer
+systemctl enable --now family-dashboard-calsync.timer family-dashboard-backup.timer family-dashboard-weather.timer
 
 echo "==> Caddy (HTTPS for phones on the LAN)"
 install -m 644 deploy/caddy/Caddyfile /etc/caddy/Caddyfile

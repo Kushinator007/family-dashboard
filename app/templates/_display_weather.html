@@ -1,0 +1,2 @@
+{% if weather %}<span class="now">{{ weather.temp }}°</span> <span class="desc">{{ weather.text }}</span>
+<span class="hl">H {{ weather.high }}° · L {{ weather.low }}°{% if weather.rain is not none and weather.rain >= 30 %} · {{ weather.rain }}% rain{% endif %}</span>{% endif %}

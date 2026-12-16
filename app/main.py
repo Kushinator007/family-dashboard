@@ -14,10 +14,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import auth, calendar, db, photos, tasks
+from app import auth, calendar, db, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.6.1"
+VERSION = "0.7.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -117,6 +117,8 @@ def root(request: Request) -> RedirectResponse:
 def _display_context(conn) -> dict:
     return {
         "events": calendar.agenda(conn, date.today(), 3)[:5],
+        "weather": weather.current(conn),
+        "units": settings.get_all(conn)["units"],
         "open": tasks.open_tasks(conn, date.today().isoformat())[:8],
         "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), date.today().isoformat())[:6],
         "today": date.today().isoformat(),
@@ -171,6 +173,80 @@ def display_photos(request: Request) -> JSONResponse:
     with db.get_conn() as conn:
         items = [{"url": f"/media/photos/{p['filename']}", "fit": p["fit"]} for p in photos.all_photos(conn)]
     return JSONResponse({"photos": items})
+
+
+@app.get("/display/config.json")
+def display_config(request: Request) -> JSONResponse:
+    """Night-mode hours for the kiosk; it checks every few minutes so changes apply without a reload."""
+    require_local(request)
+    with db.get_conn() as conn:
+        s = settings.get_all(conn)
+    return JSONResponse({"night_enabled": s["night_enabled"] == "1",
+                         "night_start": s["night_start"], "night_end": s["night_end"]})
+
+
+@app.get("/display/weather", response_class=HTMLResponse)
+def display_weather(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = {"weather": weather.current(conn), "units": settings.get_all(conn)["units"]}
+    return templates.TemplateResponse(request, "_display_weather.html", ctx)
+
+
+# ---------- settings (phones) ----------
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        s = settings.get_all(conn)
+        wx = weather.current(conn)
+        wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
+    return templates.TemplateResponse(request, "settings.html", {
+        "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
+        "saved": saved, "error": error[:200]})
+
+
+@app.post("/settings")
+def save_settings(request: Request, night_enabled: str = Form(""), night_start: str = Form(""),
+                  night_end: str = Form(""), place: str = Form(""), units: str = Form("F"),
+                  csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        old = settings.get_all(conn)
+    error = ""
+    values = {"night_enabled": "1" if night_enabled else "0", "units": "C" if units == "C" else "F"}
+    start, end = settings.valid_hhmm(night_start), settings.valid_hhmm(night_end)
+    if start and end:
+        values.update(night_start=start, night_end=end)
+    else:
+        error = "Night hours must look like 22:00."
+    place = place.strip()
+    if not place:
+        values.update(weather_place="", weather_lat="", weather_lon="")
+    elif place != old["weather_place"]:
+        try:
+            found = weather.geocode(place)   # network call outside the DB transaction
+        except Exception:
+            found, error = None, "Couldn't look up that town right now; try again in a minute."
+        if found:
+            values.update(weather_place=found["place"], weather_lat=found["lat"], weather_lon=found["lon"])
+        elif not error:
+            error = f"Couldn't find a town called “{place[:60]}”. Try adding the state, e.g. “Springfield, Illinois”."
+    with db.get_conn() as conn:
+        settings.put(conn, **values)
+        tasks.audit(conn, session["user_id"], "phone", "settings")
+        changed = (values.get("weather_lat", old["weather_lat"]) != old["weather_lat"]
+                   or values["units"] != old["units"])
+        if changed:
+            weather.clear(conn)
+    if changed:
+        with db.get_conn() as conn:
+            weather.refresh(conn)
+    from urllib.parse import urlencode
+    return RedirectResponse("/settings?" + urlencode({"saved": 0 if error else 1, "error": error}),
+                            status_code=303)
 
 
 # ---------- photos (phones upload; kiosk and logged-in phones view) ----------
