@@ -32,7 +32,7 @@ while true; do
   log "starting chromium ${KIOSK_EXTRA_FLAGS}"
   "$BROWSER" --kiosk --noerrdialogs --disable-infobars --no-first-run \
     --disable-session-crashed-bubble --disable-features=Translate \
-    --password-store=basic --ozone-platform=wayland \
+    --password-store=basic --ozone-platform=wayland --autoplay-policy=no-user-gesture-required \
     --check-for-update-interval=31536000 $KIOSK_EXTRA_FLAGS "$URL" \
     > >(logger -t chromium) 2>&1 &
   PID=$!

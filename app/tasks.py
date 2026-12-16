@@ -21,7 +21,7 @@ def local_midnight_utc(days_ago: int = 0) -> str:
 _SELECT = """SELECT t.*, u.name AS assignee_name, u.color AS assignee_color
              FROM tasks t LEFT JOIN users u ON u.id = t.assignee_user_id
              WHERE t.deleted_at IS NULL"""
-_ORDER = " ORDER BY t.due_date IS NULL, t.due_date, t.created_at"
+_ORDER = " ORDER BY t.due_date IS NULL, t.due_date, t.due_time IS NULL, t.due_time, t.created_at"
 
 
 def open_tasks(conn: sqlite3.Connection, today: str | None = None) -> list[sqlite3.Row]:
@@ -65,6 +65,28 @@ def valid_due(due: str | None) -> str | None:
         return date.fromisoformat(due).isoformat()
     except ValueError:
         return None
+
+
+def valid_time(value: str | None) -> str | None:
+    import re
+    return value if value and re.match(r"^([01]\d|2[0-3]):[0-5]\d$", value) else None
+
+
+def alerts(conn: sqlite3.Connection, now: datetime | None = None) -> list[sqlite3.Row]:
+    """Open timed reminders whose moment has come (today or overdue) and that aren't snoozed."""
+    now = now or datetime.now()
+    today, hhmm = now.date().isoformat(), now.strftime("%H:%M")
+    now_utc_s = now.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return conn.execute(
+        _SELECT + " AND t.completed_at IS NULL AND t.due_time IS NOT NULL AND t.due_date IS NOT NULL"
+        " AND (t.due_date < ? OR (t.due_date = ? AND t.due_time <= ?))"
+        " AND (t.snooze_until IS NULL OR t.snooze_until <= ?)" + _ORDER,
+        (today, today, hhmm, now_utc_s)).fetchall()
+
+
+def snooze(conn, task_id: int, minutes: int = 10) -> None:
+    until = (datetime.now(timezone.utc) + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    conn.execute("UPDATE tasks SET snooze_until = ? WHERE id = ? AND deleted_at IS NULL", (until, task_id))
 
 
 def valid_repeat(repeat: str | None) -> str:
@@ -111,23 +133,24 @@ def _month_day(y: int, m: int, day: int) -> date:
     raise ValueError((y, m, day))
 
 
-def create(conn, title, notes, due, assignee_id, user_id, repeat: str = "") -> int:
-    if repeat and not due:
+def create(conn, title, notes, due, assignee_id, user_id, repeat: str = "", due_time: str | None = None) -> int:
+    if (repeat or due_time) and not due:
         due = date.today().isoformat()
     cur = conn.execute(
-        "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat) VALUES (?, ?, ?, ?, ?, ?)",
-        (title, notes, due, assignee_id, user_id, repeat),
+        "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat, due_time) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (title, notes, due, assignee_id, user_id, repeat, due_time),
     )
     return cur.lastrowid
 
 
-def update(conn, task_id, title, notes, due, assignee_id, repeat: str = "") -> None:
-    if repeat and not due:
+def update(conn, task_id, title, notes, due, assignee_id, repeat: str = "", due_time: str | None = None) -> None:
+    if (repeat or due_time) and not due:
         due = date.today().isoformat()
     conn.execute(
-        "UPDATE tasks SET title = ?, notes = ?, due_date = ?, assignee_user_id = ?, repeat = ?, updated_at = ? "
-        "WHERE id = ? AND deleted_at IS NULL",
-        (title, notes, due, assignee_id, repeat, now_utc(), task_id),
+        "UPDATE tasks SET title = ?, notes = ?, due_date = ?, assignee_user_id = ?, repeat = ?, due_time = ?, "
+        "snooze_until = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+        (title, notes, due, assignee_id, repeat, due_time, now_utc(), task_id),
     )
 
 
@@ -146,10 +169,10 @@ def toggle(conn, task_id, user_id) -> None:
     next_id = None
     if row["repeat"]:
         cur = conn.execute(
-            "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat, due_time) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (row["title"], row["notes"], next_due(row["due_date"], row["repeat"]), row["assignee_user_id"],
-             row["created_by"], row["repeat"]))
+             row["created_by"], row["repeat"], row["due_time"]))
         next_id = cur.lastrowid
     conn.execute("UPDATE tasks SET completed_at = ?, completed_by = ?, next_id = ?, updated_at = ? WHERE id = ?",
                  (now_utc(), user_id, next_id, now_utc(), task_id))
