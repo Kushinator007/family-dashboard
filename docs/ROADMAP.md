@@ -7,6 +7,8 @@
 - [x] Display runs native 1024x600 @ 60 Hz; power `throttled=0x0`
 - [ ] Touch verified on the ROADOM monitor (temporary monitor had no working touch)
 - [x] App service + Chromium kiosk autostart (`scripts/pi-setup-m1.sh`); boots to clock (2026-12-16)
+- [x] Power-cut recovery: with `--disable-gpu`, all cuts recovered under 90 s (2026-12-16)
+- [x] Crash recovery (Chromium and app), no LAN exposure, `throttled=0x0`
 - [ ] Acceptance checks:
   1. Power-on to full-screen clock within 90 s, no desktop or dialogs
   2. Native 1024x600, no borders
@@ -18,30 +20,95 @@
   8. SSH over Tailscale from another network
   9. No app port reachable from the LAN
 
-## Development environment (branch `familyframe-dev`, 2026-12-15)
+## Milestone 2: reminders from the phone (built, installing)
+- [x] SQLite + migrations, accounts (CLI), sessions, CSRF, login throttling, audit log
+- [x] Kiosk: reminders panel, tap to tick off, refreshes every 30 s
+- [x] Phone pages: add (title, due date, for whom), edit, tick off, delete, done-this-week
+- [x] HTTPS on the LAN via Caddy local CA (verified locally with Caddy 2.6.2)
+- [x] 16 automated tests
+- [x] Installed on the Pi; accounts created; tested from an iPhone
+- [ ] Touch tick-off tested on the ROADOM
+
+## Milestone 3: calendar (built, installing)
+- [x] Local events: add, edit, delete from phones (all-day or timed, per person or everyone)
+- [x] Google calendars read-only via secret iCal URLs, 15-min sync timer, keeps last good copy
+- [x] Kiosk shows next events under the clock; phones show 14-day agenda
+- [x] 23 automated tests
+- [x] Installed on the Pi; local event checked on screen
+- [ ] Google calendar URLs added (Anton: later)
+
+## Milestone 4: hardening and move (built, installing)
+- [x] Nightly backups on the Pi (14 days) + Mac pull job over Tailscale
+- [x] `scripts/deploy.sh`: safe update with automatic rollback
+- [x] `scripts/health.sh`: one-command health report
+- [x] Nightly Chromium refresh; events without an end show for 1 hour
+- [x] Moving checklist (`docs/MOVING.md`)
+- [x] Installed on the Pi; backup and health report verified (2026-12-16)
+- [x] Mac pull job set up and tested (2026-12-16)
+- [ ] Moved to parents' home
+
+## Milestone 5: recurring reminders (done 2026-12-16)
+- [x] Repeats: every day, every weekday, every week, every month (keeps the day of month; clamps to short months)
+- [x] Ticking off creates the next one; undo removes it. Missed ones skip ahead instead of piling up
+- [x] One item per repeating reminder: once ticked it stays ticked (phone and screen) until its next day, then comes back unticked; marked ↻
+- [x] Deleting a repeating reminder stops the series
+- [x] 29 automated tests
+- [x] Installed on the Pi and tested from an iPhone
+
+## Milestone 6: photo wallpaper (done 2026-12-16)
+- [x] Photos tab on phones: upload up to 30 at once, thumbnails, delete
+- [x] Resize to the screen, fix rotation, strip location data, random file names
+- [x] Screen cross-fades to the next photo every 5 minutes, with a shade so the clock stays readable
+- [x] Per photo: "Show whole photo" (default, dark edges) or "Fill screen" (edges trimmed); phone previews match the screen
+- [x] Photos included in the nightly backup (and the Mac pull)
+- [x] 37 automated tests
+- [x] Installed on the Pi and tested from an iPhone
+
+## Milestone 7: night mode and weather (done 2026-12-16)
+- [x] Settings tab on phones: night hours, town, °F/°C
+- [x] Night mode: screen dims during set hours; a tap brightens it for a minute (and doesn't tick anything)
+- [x] Weather under the date: now, high/low, rain chance when 30%+ (Open-Meteo, no account; every 30 min; hidden if older than 6 h)
+- [x] 45 automated tests
+- [x] Installed on the Pi; town set; night mode checked
+
+## Milestone 8: admin status page (done 2026-12-16)
+- [x] `http://famdash.<your-tailnet>.ts.net:8090/admin` (full Tailscale name; the short `famdash` often doesn't resolve in browsers) over Tailscale only (Caddy answers 403 to anything else), admin login required
+- [x] Health at a glance, logs (app, kiosk, Chromium, calendar, weather, backup), recent activity
+- [x] Restart screen browser / restart app buttons (no root needed)
+- [x] 51 automated tests
+- [x] Installed on the Pi; opened from the phone over Tailscale (v0.8.2 fixed a login loop)
+
+## Milestone 9: timed reminders (built, installing)
+- [x] Optional time on a reminder (phone add/edit); shown as 8:30 AM style
+- [x] At that time the screen shows a big pop-up with Done / In 10 minutes, above night mode, with a soft chime (if the monitor has speakers)
+- [x] Repeating reminders keep their time; Done ticks it everywhere
+- [x] 61 automated tests
+- [ ] Installed on the Pi; pop-up and chime checked
+
+## Update 0.10: more control (built, installing)
+- [x] Per reminder "Show on the screen": always / from its day / 1, 3 or 7 days before (automatic default keeps old behaviour)
+- [x] "Important" reminders: highlighted, listed first
+- [x] Phone: "Coming up, not on the screen yet" list
+- [x] Screen: tap a reminder for its notes, date, time; Done / Close (closes itself after 45 s)
+- [x] Settings: photo interval (1 min to daily), night darkness (a little dim / dim / nearly off)
+- [x] Friendlier dates ("tomorrow", "Sat", "Dec 20")
+- [x] 70 automated tests
+- [ ] Installed on the Pi and tested
+
+## Development environment and FamilyFrame integration (branch `familyframe-dev`, not on the Pi)
 - [x] Workstation launcher `scripts/dev.py`, touchscreen simulator, phone preview, gallery, simulated hardware
 - [x] Browser tests (Playwright) and axe accessibility checks; baseline screenshots
-- [x] Baseline assessment: `docs/BASELINE.md`
-- [x] Branch pushed to GitHub for review (2026-12-16)
-- [x] Original FamilyFrame (pi-display-ui) inspected, tests re-run (84 + 5 pass); reference instance + studio (2026-12-16)
-- [x] Review for Anton: `docs/proposals/FAMILYFRAME-REVIEW.md`, code reuse, visual review
-- [ ] Anton to decide P1-P12 in `docs/DECISIONS.md`. A **proposed phased roadmap** that would replace M2-M4 is in
-  the review (§7); this file stays the approved plan until then
-- [ ] P7-gate: 24 h measurement of the reference display on the Pi (needs Anton's go-ahead)
-- [ ] Demo data and reset: comes with the original's demo generator in Phase 1
-
-## Milestone 2: reminders from the phone
-Tasks with SQLite persistence, mobile pages, parent login on LAN, CSRF.
-
-## Milestone 3: calendar
-Local editable calendar + read-only Google iCal sync.
-
-## Milestone 4: hardening and move
-Release/rollback scheme, backups, health page, switch Wi-Fi and time zone, move to parents' home.
+- [x] Original FamilyFrame (pi-display-ui) inspected, tests re-run (84 + 5 pass); reference instance + studio
+- [x] Branch synchronised with `main` up to 0.10 (2026-12-16); dev tools now wrap the production app without changing it
+- [x] Integration plan for Anton: `docs/proposals/INTEGRATION-PLAN.md`; decisions in `docs/DECISIONS.md` (Proposed)
+- [ ] Anton decides the essential integration decisions (I1-I6)
+- [ ] Pi benchmark and 24 h soak (`docs/proposals/PI-BENCHMARK.md`), needs Anton's go-ahead and the Pi
 
 ## Later (Phases 3-4)
-Recurring reminders, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
+Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
 
 ## Baseline measurements (2026-12-16, idle desktop)
 RAM 904 Mi total, 620 Mi available; swap 903 Mi; disk 108 G free; 38.6 °C.
+Power-cut test (2026-12-16): cut 1 recovered in 82 s; cut 2 left a white screen (Chromium never requested /display). Fixed with lock cleanup + heartbeat watchdog (v0.1.1); Re-test with v0.1.1: cut 1 = 83 s; cut 2 hung again and the watchdog recovered it at 230 s. v0.1.2 cuts the watchdog threshold to 75 s and logs Chromium output (`journalctl -t chromium`) to find the root cause. Crash recovery, LAN exposure and throttling checks passed.
+
 Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 378 Mi available, 103 Mi swap used. 24 h check pending.

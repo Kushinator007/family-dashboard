@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Photos{% endblock %}
+{% block body %}
+<main>
+  {% set active = "photos" %}{% include "_nav.html" %}
+  <h1>Photos</h1>
+  <p class="hint">These photos take turns as the background on the screen, changing every few minutes.
+    Each preview shows how it looks on the screen: <b>Show whole photo</b> keeps the full picture with dark edges;
+    <b>Fill screen</b> fills it and trims the edges.</p>
+
+  {% if added %}<p class="ok">Added {{ added }} photo{{ "s" if added != 1 }}.</p>{% endif %}
+  {% if failed %}<p class="error">Couldn't add: {{ failed }}</p>{% endif %}
+
+  <form class="add" method="post" action="/photos" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label class="upload">Choose photos
+      <input type="file" name="files" accept="image/*" multiple required>
+    </label>
+    <button class="primary" type="submit">Upload</button>
+  </form>
+
+  {% if photos %}
+  <ul class="grid">
+    {% for p in photos %}
+    <li>
+      <img class="{{ p.fit }}" src="/media/photos/{{ p.filename }}" alt="Photo {{ loop.index }}" loading="lazy">
+      <form method="post" action="/photos/{{ p.id }}/fit">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <input type="hidden" name="fit" value="{{ 'fill' if p.fit == 'fit' else 'fit' }}">
+        <button class="link" type="submit">{{ "Fill screen" if p.fit == "fit" else "Show whole photo" }}</button>
+      </form>
+      <form method="post" action="/photos/{{ p.id }}/delete">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button class="link" type="submit" aria-label="Delete photo">Delete</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="hint">{{ photos|length }} of {{ max_photos }} photos.</p>
+  {% else %}
+  <p class="empty">No photos yet. The screen uses a plain background until you add some.</p>
+  {% endif %}
+</main>
+{% endblock %}

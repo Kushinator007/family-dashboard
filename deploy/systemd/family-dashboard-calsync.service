@@ -1,0 +1,18 @@
+[Unit]
+Description=Family Dashboard: sync Google calendars (iCal)
+After=network-online.target family-dashboard.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=dashboard
+Group=dashboard
+WorkingDirectory=/opt/family-dashboard
+# Secret iCal URLs live here (root-owned, mode 600), never in Git.
+EnvironmentFile=-/etc/family-dashboard/secrets.env
+ExecStart=/opt/family-dashboard/.venv/bin/python -m app.calsync
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/family-dashboard

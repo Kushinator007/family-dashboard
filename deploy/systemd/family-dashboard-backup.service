@@ -1,0 +1,6 @@
+[Unit]
+Description=Family Dashboard: nightly backup
+
+[Service]
+Type=oneshot
+ExecStart=/opt/family-dashboard/scripts/backup.sh

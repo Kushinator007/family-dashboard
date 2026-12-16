@@ -12,7 +12,8 @@ A Raspberry Pi 3B+ (1 GB RAM) family dashboard. Read `docs/ARCHITECTURE.md` and
   that the owner (Anton) has approved. Propose first; don't implement speculatively.
 - **No personal data or secrets in Git.** No databases, photos, calendar URLs, tokens,
   family names or health data. Secrets live in `/etc/family-dashboard/secrets.env` on the Pi.
-- **The app binds to 127.0.0.1 only.** Never expose uvicorn directly or run a dev server on a network interface.
+- **The app binds to 127.0.0.1 only.** LAN traffic goes through Caddy, which sets `X-Dashboard-Via: lan`. Never expose uvicorn directly or run a dev server on a network interface. Kiosk routes must keep using `require_local`.
+- **Every state-changing phone route checks the CSRF token.** Add a test for each new route.
 - **Keep the Pi light.** Server-rendered HTML + htmx + small vanilla JS. No SPA frameworks,
   no build step, one Chromium tab. Measure memory on the Pi when adding display features.
 - **Commands:** label every command with where it runs (Mac or Pi). Give Pi commands as single lines.
@@ -23,13 +24,15 @@ app/            FastAPI app (main.py), templates/, static/
 deploy/         systemd units and kiosk launcher
 scripts/        Pi setup and maintenance scripts
 tests/          pytest tests
-docs/           architecture, decisions, roadmap, deployment, security
+docs/           architecture, decisions, roadmap, deployment, security, moving
+scripts/        pi-setup (install), deploy (update+rollback), backup, health
 ```
 
 ## Commands (Mac)
-- Tests: `.venv/bin/python -m pytest`
-- Run locally: `.venv/bin/uvicorn app.main:app --reload` → http://127.0.0.1:8000/display
-- Dev environment with simulator (Mac or Windows): `python scripts/dev.py` → http://127.0.0.1:8000/dev (see `docs/DEVELOPMENT.md`)
+- Tests: `.venv/bin/python -m pytest` (uses a throwaway DB via `DASHBOARD_DB`)
+- Run locally: `DASHBOARD_DB=/tmp/dev.db .venv/bin/uvicorn app.main:app --reload` → http://127.0.0.1:8000/display
+- Add a local user: `DASHBOARD_DB=/tmp/dev.db .venv/bin/python -m app.manage add-user Test`
+- Dev environment with simulator and demo data (Mac or Windows): `python scripts/dev.py` → http://127.0.0.1:8000/dev (see `docs/DEVELOPMENT.md`)
 - Browser tests need `requirements-e2e.txt`; they are skipped without it.
 
 ## Workflow

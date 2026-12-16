@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Edit event{% endblock %}
+{% block body %}
+<main class="narrow">
+  <header class="bar"><a href="/calendar">‹ Back</a></header>
+  <form method="post" action="/calendar/{{ event.id }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label>Event <input name="title" value="{{ event.title }}" required maxlength="200"></label>
+    <label>Day <input type="date" name="day" value="{{ day }}" required></label>
+    <label>Start <input type="time" name="start_time" value="{{ start_time }}"></label>
+    <label>End <input type="time" name="end_time" value="{{ end_time }}"></label>
+    <p class="hint">Leave the start time empty for an all-day event.</p>
+    <label>For
+      <select name="owner">
+        <option value="">Everyone</option>
+        {% for m in members %}<option value="{{ m.id }}" {% if m.id == event.owner_user_id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="primary" type="submit">Save</button>
+  </form>
+  <form method="post" action="/calendar/{{ event.id }}/delete" class="danger">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button type="submit">Delete event</button>
+  </form>
+</main>
+{% endblock %}

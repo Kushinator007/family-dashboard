@@ -1,0 +1,43 @@
+# HTTPS for family phones on the home Wi-Fi (docs/SECURITY.md, docs/IPHONE_SETUP.md).
+# Caddy issues certificates from its own local CA; each phone trusts that CA once.
+{
+	skip_install_trust
+}
+
+# Plain HTTP only serves the CA certificate (so a phone can fetch it before trusting
+# it) and redirects everything else to HTTPS.
+http://famdash.local {
+	handle /ca.crt {
+		root * /var/lib/caddy/.local/share/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		file_server
+	}
+	handle {
+		redir https://famdash.local{uri}
+	}
+}
+
+https://famdash.local {
+	tls internal
+	encode gzip
+	reverse_proxy 127.0.0.1:8000 {
+		# Marks the request as coming from the LAN; overwrites any client-sent value.
+		header_up X-Dashboard-Via lan
+	}
+}
+
+# Admin status page for Anton, over Tailscale only: http://famdash.<tailnet>.ts.net:8090/admin
+# Tailscale already encrypts the traffic (WireGuard), so plain HTTP is fine here.
+# Anyone not on a Tailscale address (100.64.0.0/10) gets 403, and the app also requires the admin login.
+http://:8090 {
+	@tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	handle @tailnet {
+		reverse_proxy 127.0.0.1:8000 {
+			header_up X-Dashboard-Via tailnet
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}

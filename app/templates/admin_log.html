@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Log: {{ name }}{% endblock %}
+{% block body %}
+<main class="admin">
+  <div class="bar"><h1>Log: {{ name }}</h1><a href="/admin">← Status</a></div>
+  <p>{% for n in names %}{% if n == name %}<b>{{ n }}</b>{% else %}<a href="/admin/logs/{{ n }}">{{ n }}</a>{% endif %}{{ " · " if not loop.last }}{% endfor %}</p>
+  <pre class="log">{{ text }}</pre>
+</main>
+{% endblock %}

@@ -1,51 +1,728 @@
 """Family dashboard web app.
 
-Milestone 1: a placeholder kiosk page (clock, date, background) and a health
-endpoint. The server binds to 127.0.0.1 only; see docs/SECURITY.md.
-
-Development tools (simulator, previews, simulated hardware) live in app/dev
-and are mounted only when FAMILY_DASHBOARD_DEV=1. The systemd unit never sets
-it, so the Pi serves exactly the routes below. See docs/DEVELOPMENT.md.
+Audiences (docs/ARCHITECTURE.md):
+- Kiosk: Chromium on the Pi itself. Recognised by a localhost client address; no login.
+- Family: parents' phones on the home Wi-Fi. Log in once; session cookie + CSRF token.
 """
-import os
+import ipaddress
+import time
+from contextlib import asynccontextmanager
+from datetime import date, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app import admin, auth, calendar, db, photos, settings, tasks, weather
+
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.1.0"
+VERSION = "0.10.0"
+LOCAL_HOSTS = {"127.0.0.1", "::1"}
+# Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
+# LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
+LAN_HEADER = "x-dashboard-via"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db.migrate()
+    yield
+
+
+app = FastAPI(title="Family Dashboard", version=VERSION, docs_url=None, redoc_url=None,
+              openapi_url=None, lifespan=lifespan)
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
+templates.env.globals["REPEATS"] = tasks.REPEATS
+templates.env.globals["SHOW_OPTIONS"] = tasks.SHOW_OPTIONS
 
 
-def dev_mode_enabled() -> bool:
-    return os.environ.get("FAMILY_DASHBOARD_DEV") == "1"
+def _hm12(hhmm: str | None) -> str:
+    """'08:30' -> '8:30 AM' (US-style for the family)."""
+    if not hhmm:
+        return ""
+    h, m = int(hhmm[:2]), hhmm[3:5]
+    return f"{(h % 12) or 12}:{m} {'AM' if h < 12 else 'PM'}"
 
 
-def create_app(dev: bool | None = None) -> FastAPI:
-    app = FastAPI(title="Family Dashboard", version=VERSION, docs_url=None, redoc_url=None)
-    app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-
-    @app.get("/", include_in_schema=False)
-    def root() -> RedirectResponse:
-        return RedirectResponse("/display")
-
-    @app.get("/display", response_class=HTMLResponse)
-    def display(request: Request) -> HTMLResponse:
-        """Full-screen kiosk view shown on the Pi's touchscreen."""
-        return templates.TemplateResponse(request, "display.html", {"version": VERSION})
-
-    @app.get("/healthz")
-    def healthz() -> dict:
-        return {"status": "ok", "version": VERSION}
-
-    if dev_mode_enabled() if dev is None else dev:
-        from app.dev import mount_dev  # imported only in development
-
-        mount_dev(app)
-    return app
+templates.env.filters["hm12"] = _hm12
 
 
-app = create_app()
+def _short_date(iso: str | None) -> str:
+    """'2026-12-19' -> 'Sat' within the next 6 days, else 'Dec 19'."""
+    if not iso:
+        return ""
+    d = date.fromisoformat(iso)
+    days = (d - date.today()).days
+    if days == 1:
+        return "tomorrow"
+    if 1 < days <= 6:
+        return d.strftime("%a")
+    return f"{d.strftime('%b')} {d.day}"
+
+
+templates.env.filters["short_date"] = _short_date
+
+STARTED_AT = time.monotonic()
+# Last time the kiosk page checked in. The kiosk watchdog (deploy/kiosk/kiosk.sh)
+# restarts Chromium when the page stops checking in, e.g. a white screen after power loss.
+_last_display_ping: float | None = None
+# Bumped by the admin page; the kiosk watchdog restarts Chromium when it sees the number change.
+_screen_restarts = 0
+
+
+class LoginRequired(Exception):
+    pass
+
+
+@app.exception_handler(LoginRequired)
+def _to_login(_request: Request, _exc: LoginRequired) -> RedirectResponse:
+    return RedirectResponse("/login", status_code=303)
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "frame-ancestors 'none'; form-action 'self'"
+    )
+    return response
+
+
+# ---------- helpers ----------
+
+def is_local(request: Request) -> bool:
+    """True only for the kiosk browser on the Pi itself (not proxied LAN requests)."""
+    return (request.client is not None and request.client.host in LOCAL_HOSTS
+            and LAN_HEADER not in request.headers)
+
+
+_TAILNET_NETS = [ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48")]
+
+
+def via_tailnet(request: Request) -> bool:
+    """Set by Caddy's admin site, which only answers Tailscale addresses (deploy/caddy/Caddyfile).
+    Uvicorn trusts Caddy's X-Forwarded-For, so request.client is the real Tailscale address."""
+    if request.headers.get(LAN_HEADER) != "tailnet" or request.client is None:
+        return False
+    host = request.client.host
+    if host in LOCAL_HOSTS:
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(ip in net for net in _TAILNET_NETS)
+
+
+def via_https(request: Request) -> bool:
+    return request.headers.get(LAN_HEADER) == "lan" or request.url.scheme == "https"
+
+
+def require_local(request: Request) -> None:
+    if not is_local(request):
+        raise LoginRequired()
+    origin = request.headers.get("origin")
+    if origin and not origin.startswith(("http://127.0.0.1", "http://localhost", "http://[::1]")):
+        raise LoginRequired()
+
+
+def current_session(request: Request, conn):
+    session = auth.load_session(conn, request.cookies.get(auth.COOKIE_NAME))
+    if session is None:
+        raise LoginRequired()
+    return session
+
+
+def check_csrf(session, token: str | None) -> None:
+    if not auth.csrf_ok(session, token):
+        raise LoginRequired()
+
+
+def family_members(conn):
+    return conn.execute("SELECT id, name, color FROM users ORDER BY name").fetchall()
+
+
+def assignee_or_none(conn, value: str | None) -> int | None:
+    if not value:
+        return None
+    row = conn.execute("SELECT id FROM users WHERE id = ?", (value,)).fetchone()
+    return row["id"] if row else None
+
+
+# ---------- kiosk ----------
+
+@app.get("/", include_in_schema=False)
+def root(request: Request) -> RedirectResponse:
+    return RedirectResponse("/display" if is_local(request) else "/tasks", status_code=303)
+
+
+def _display_context(conn) -> dict:
+    return {
+        "events": calendar.agenda(conn, date.today(), 3)[:5],
+        "weather": weather.current(conn),
+        "units": settings.get_all(conn)["units"],
+        "open": tasks.open_tasks(conn, date.today().isoformat())[:8],
+        "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), date.today().isoformat())[:6],
+        "today": date.today().isoformat(),
+    }
+
+
+@app.get("/display", response_class=HTMLResponse)
+def display(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = _display_context(conn)
+    return templates.TemplateResponse(request, "display.html", {"version": VERSION, **ctx})
+
+
+@app.get("/display/tasks", response_class=HTMLResponse)
+def display_tasks(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = _display_context(conn)
+    return templates.TemplateResponse(request, "_display_tasks.html", ctx)
+
+
+@app.get("/display/events", response_class=HTMLResponse)
+def display_events(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = _display_context(conn)
+    return templates.TemplateResponse(request, "_display_events.html", ctx)
+
+
+@app.get("/display/tasks/{task_id}", response_class=HTMLResponse)
+def display_task_detail(request: Request, task_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        task = tasks.get_task(conn, task_id)
+    if task is None:
+        return HTMLResponse("")
+    return templates.TemplateResponse(request, "_display_detail.html", {"t": task})
+
+
+@app.get("/display/blank", response_class=HTMLResponse)
+def display_blank(request: Request) -> HTMLResponse:
+    require_local(request)
+    return HTMLResponse("")
+
+
+@app.post("/display/tasks/{task_id}/done", response_class=HTMLResponse)
+def display_detail_done(request: Request, task_id: int) -> HTMLResponse:
+    """Tick off from the detail card (never un-ticks), then close the card."""
+    require_local(request)
+    with db.get_conn() as conn:
+        row = conn.execute("SELECT completed_at FROM tasks WHERE id = ? AND deleted_at IS NULL", (task_id,)).fetchone()
+        if row is not None and row["completed_at"] is None:
+            tasks.toggle(conn, task_id, None)
+            tasks.audit(conn, None, "kiosk", "toggle", task_id)
+    return HTMLResponse("", headers={"HX-Trigger": "tasks-changed"})
+
+
+@app.post("/display/tasks/{task_id}/toggle", response_class=HTMLResponse)
+def display_toggle(request: Request, task_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        tasks.toggle(conn, task_id, None)
+        tasks.audit(conn, None, "kiosk", "toggle", task_id)
+        ctx = _display_context(conn)
+    return templates.TemplateResponse(request, "_display_tasks.html", ctx)
+
+
+@app.post("/api/v1/display/ping", status_code=204)
+def display_ping(request: Request) -> Response:
+    require_local(request)
+    global _last_display_ping
+    _last_display_ping = time.monotonic()
+    return Response(status_code=204)
+
+
+@app.get("/display/photos.json")
+def display_photos(request: Request) -> JSONResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        items = [{"url": f"/media/photos/{p['filename']}", "fit": p["fit"]} for p in photos.all_photos(conn)]
+    return JSONResponse({"photos": items})
+
+
+@app.get("/display/alerts", response_class=HTMLResponse)
+def display_alerts(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        items = tasks.alerts(conn)
+    return templates.TemplateResponse(request, "_display_alerts.html", {"alerts": items[:3]})
+
+
+@app.post("/display/alerts/{task_id}/done", response_class=HTMLResponse)
+def display_alert_done(request: Request, task_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        row = conn.execute("SELECT completed_at FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is not None and row["completed_at"] is None:   # never un-tick from the pop-up
+            tasks.toggle(conn, task_id, None)
+            tasks.audit(conn, None, "kiosk", "alert-done", task_id)
+        items = tasks.alerts(conn)
+    return templates.TemplateResponse(request, "_display_alerts.html", {"alerts": items[:3]},
+                                      headers={"HX-Trigger": "tasks-changed"})
+
+
+@app.post("/display/alerts/{task_id}/snooze", response_class=HTMLResponse)
+def display_alert_snooze(request: Request, task_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        tasks.snooze(conn, task_id, 10)
+        tasks.audit(conn, None, "kiosk", "alert-snooze", task_id)
+        items = tasks.alerts(conn)
+    return templates.TemplateResponse(request, "_display_alerts.html", {"alerts": items[:3]})
+
+
+@app.get("/display/config.json")
+def display_config(request: Request) -> JSONResponse:
+    """Night-mode hours for the kiosk; it checks every few minutes so changes apply without a reload."""
+    require_local(request)
+    with db.get_conn() as conn:
+        s = settings.get_all(conn)
+    return JSONResponse({"night_enabled": s["night_enabled"] == "1",
+                         "night_start": s["night_start"], "night_end": s["night_end"],
+                         "night_dim": int(s["night_dim"]), "photo_minutes": int(s["photo_minutes"])})
+
+
+@app.get("/display/weather", response_class=HTMLResponse)
+def display_weather(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = {"weather": weather.current(conn), "units": settings.get_all(conn)["units"]}
+    return templates.TemplateResponse(request, "_display_weather.html", ctx)
+
+
+# ---------- settings (phones) ----------
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        s = settings.get_all(conn)
+        wx = weather.current(conn)
+        wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
+    return templates.TemplateResponse(request, "settings.html", {
+        "PHOTO_MINUTES": settings.PHOTO_MINUTES, "NIGHT_DIM": settings.NIGHT_DIM,
+        "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
+        "saved": saved, "error": error[:200]})
+
+
+@app.post("/settings")
+def save_settings(request: Request, night_enabled: str = Form(""), night_start: str = Form(""),
+                  night_end: str = Form(""), place: str = Form(""), units: str = Form("F"),
+                  photo_minutes: str = Form("5"), night_dim: str = Form("82"),
+                  csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        old = settings.get_all(conn)
+    error = ""
+    values = {"night_enabled": "1" if night_enabled else "0", "units": "C" if units == "C" else "F",
+              "photo_minutes": photo_minutes if photo_minutes in settings.PHOTO_MINUTES else "5",
+              "night_dim": night_dim if night_dim in settings.NIGHT_DIM else "82"}
+    start, end = settings.valid_hhmm(night_start), settings.valid_hhmm(night_end)
+    if start and end:
+        values.update(night_start=start, night_end=end)
+    else:
+        error = "Night hours must look like 22:00."
+    place = place.strip()
+    if not place:
+        values.update(weather_place="", weather_lat="", weather_lon="")
+    elif place != old["weather_place"]:
+        try:
+            found = weather.geocode(place)   # network call outside the DB transaction
+        except Exception:
+            found, error = None, "Couldn't look up that town right now; try again in a minute."
+        if found:
+            values.update(weather_place=found["place"], weather_lat=found["lat"], weather_lon=found["lon"])
+        elif not error:
+            error = f"Couldn't find a town called “{place[:60]}”. Try adding the state, e.g. “Springfield, Illinois”."
+    with db.get_conn() as conn:
+        settings.put(conn, **values)
+        tasks.audit(conn, session["user_id"], "phone", "settings")
+        changed = (values.get("weather_lat", old["weather_lat"]) != old["weather_lat"]
+                   or values["units"] != old["units"])
+        if changed:
+            weather.clear(conn)
+    if changed:
+        with db.get_conn() as conn:
+            weather.refresh(conn)
+    from urllib.parse import urlencode
+    return RedirectResponse("/settings?" + urlencode({"saved": 0 if error else 1, "error": error}),
+                            status_code=303)
+
+
+# ---------- photos (phones upload; kiosk and logged-in phones view) ----------
+
+def _media(request: Request, folder, name: str) -> Response:
+    if not is_local(request):
+        with db.get_conn() as conn:
+            current_session(request, conn)
+    path = photos.safe_path(folder, name)
+    if path is None:
+        return Response(status_code=404)
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@app.get("/media/photos/{name}")
+def media_photo(request: Request, name: str) -> Response:
+    return _media(request, photos.photo_dir(), name)
+
+
+@app.get("/media/thumbs/{name}")
+def media_thumb(request: Request, name: str) -> Response:
+    return _media(request, photos.thumb_dir(), name)
+
+
+@app.get("/photos", response_class=HTMLResponse)
+def photos_page(request: Request, added: int = 0, failed: str = "") -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        items = photos.all_photos(conn)
+    return templates.TemplateResponse(request, "photos.html", {
+        "session": session, "photos": items, "added": added, "failed": failed[:300],
+        "max_photos": photos.MAX_PHOTOS})
+
+
+@app.post("/photos")
+async def upload_photos(request: Request, files: list[UploadFile] = File(default=[]),
+                        csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+    added, failed = 0, []
+    for f in files[:30]:
+        raw = await f.read(photos.MAX_UPLOAD_BYTES + 1)
+        await f.close()
+        if not raw:
+            continue
+        try:
+            with db.get_conn() as conn:
+                pid = photos.save(conn, raw, session["user_id"])
+                tasks.audit(conn, session["user_id"], "phone", "photo-upload", pid)
+            added += 1
+        except photos.PhotoError as exc:
+            failed.append(f"{(f.filename or 'photo')[:40]}: {exc}")
+    from urllib.parse import urlencode
+    return RedirectResponse("/photos?" + urlencode({"added": added, "failed": "; ".join(failed)}),
+                            status_code=303)
+
+
+@app.post("/photos/{photo_id}/fit")
+def photo_fit(request: Request, photo_id: int, fit: str = Form("fit"), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        photos.set_fit(conn, photo_id, fit)
+    return RedirectResponse("/photos", status_code=303)
+
+
+@app.post("/photos/{photo_id}/delete")
+def delete_photo(request: Request, photo_id: int, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        photos.delete(conn, photo_id)
+        tasks.audit(conn, session["user_id"], "phone", "photo-delete", photo_id)
+    return RedirectResponse("/photos", status_code=303)
+
+
+# ---------- admin (Anton, over Tailscale only) ----------
+
+def require_admin(request: Request, conn):
+    if not via_tailnet(request):
+        raise LoginRequired()
+    session = current_session(request, conn)
+    if session["role"] != "admin":
+        raise LoginRequired()
+    return session
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page(request: Request, done: str = "") -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        audit_rows = conn.execute(
+            "SELECT a.at, a.source, a.action, a.target, u.name FROM audit_log a "
+            "LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 40").fetchall()
+        users = conn.execute("SELECT name, role FROM users ORDER BY name").fetchall()
+        counts = {
+            "open reminders": conn.execute("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL "
+                                           "AND completed_at IS NULL").fetchone()[0],
+            "upcoming events": conn.execute("SELECT COUNT(*) FROM events WHERE deleted_at IS NULL "
+                                            "AND starts_at >= date('now')").fetchone()[0],
+            "photos": conn.execute("SELECT COUNT(*) FROM photos").fetchone()[0],
+        }
+        sync = calendar.sync_status(conn)
+        wx = weather.current(conn)
+        wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
+    now = time.monotonic()
+    ctx = {"session": session, "s": admin.summary(), "version": VERSION,
+           "app_uptime": round(now - STARTED_AT),
+           "ping_age": None if _last_display_ping is None else round(now - _last_display_ping),
+           "audit": audit_rows, "users": users, "counts": counts, "sync": sync, "weather": wx,
+           "weather_error": wx_err["error"] if wx_err else None, "done": done[:40]}
+    return templates.TemplateResponse(request, "admin.html", ctx)
+
+
+@app.get("/admin/logs/{name}", response_class=HTMLResponse)
+def admin_logs(request: Request, name: str) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+    if name not in admin.LOGS:
+        return HTMLResponse("Unknown log", status_code=404)
+    return templates.TemplateResponse(request, "admin_log.html",
+                                      {"session": session, "name": name, "text": admin.log(name),
+                                       "names": list(admin.LOGS)})
+
+
+@app.post("/admin/restart-screen")
+def admin_restart_screen(request: Request, csrf_token: str = Form("")) -> RedirectResponse:
+    global _screen_restarts
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        check_csrf(session, csrf_token)
+        tasks.audit(conn, session["user_id"], "admin", "restart-screen")
+    _screen_restarts += 1
+    return RedirectResponse("/admin?done=screen", status_code=303)
+
+
+@app.post("/admin/restart-app")
+def admin_restart_app(request: Request, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        check_csrf(session, csrf_token)
+        tasks.audit(conn, session["user_id"], "admin", "restart-app")
+    import os
+    import threading
+    # Exit shortly after answering; systemd (Restart=always) starts it again within ~3 s.
+    threading.Timer(1.0, lambda: os._exit(0)).start()
+    return RedirectResponse("/admin?done=app", status_code=303)
+
+
+@app.get("/healthz")
+def healthz() -> dict:
+    now = time.monotonic()
+    since = None if _last_display_ping is None else round(now - _last_display_ping)
+    return {
+        "status": "ok",
+        "version": VERSION,
+        "uptime_seconds": round(now - STARTED_AT),
+        "seconds_since_display_ping": since,
+        "screen_restarts": _screen_restarts,
+    }
+
+
+# ---------- login ----------
+
+@app.get("/login", response_class=HTMLResponse)
+def login_form(request: Request) -> HTMLResponse:
+    with db.get_conn() as conn:
+        members = family_members(conn)
+    return templates.TemplateResponse(request, "login.html", {"members": members, "error": None})
+
+
+@app.post("/login", response_class=HTMLResponse)
+def login(request: Request, name: str = Form(...), password: str = Form(...)) -> Response:
+    client = request.headers.get("x-forwarded-for", "") or (request.client.host if request.client else "?")
+    with db.get_conn() as conn:
+        members = family_members(conn)
+        if auth.login_blocked(client):
+            return templates.TemplateResponse(
+                request, "login.html",
+                {"members": members, "error": "Too many tries. Wait 15 minutes."}, status_code=429)
+        user = conn.execute("SELECT id, password_hash FROM users WHERE name = ?", (name,)).fetchone()
+        if user is None or not auth.verify_password(password, user["password_hash"]):
+            auth.record_failure(client)
+            return templates.TemplateResponse(
+                request, "login.html", {"members": members, "error": "Wrong name or password."},
+                status_code=401)
+        auth.clear_failures(client)
+        token = auth.create_session(conn, user["id"])
+        tasks.audit(conn, user["id"], "phone", "login")
+    response = RedirectResponse("/admin" if via_tailnet(request) else "/tasks", status_code=303)
+    response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
+                        httponly=True, samesite="lax", secure=via_https(request))
+    return response
+
+
+@app.post("/logout")
+def logout(request: Request, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        auth.delete_session(conn, request.cookies.get(auth.COOKIE_NAME))
+    response = RedirectResponse("/login", status_code=303)
+    response.delete_cookie(auth.COOKIE_NAME)
+    return response
+
+
+# ---------- reminders (phones) ----------
+
+@app.get("/tasks", response_class=HTMLResponse)
+def tasks_page(request: Request) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        today = date.today().isoformat()
+        checked = tasks.checked_list(conn, tasks.local_midnight_utc(), today)
+        shown = {t["id"] for t in checked}
+        ctx = {
+            "session": session,
+            "open": tasks.open_tasks(conn, today),
+            "upcoming": tasks.upcoming(conn, today),
+            "checked": checked,
+            "done": [t for t in tasks.completed_since(conn, tasks.local_midnight_utc(days_ago=7))
+                     if t["id"] not in shown],
+            "members": family_members(conn),
+            "today": today,
+            "tomorrow": (date.today() + timedelta(days=1)).isoformat(),
+        }
+    return templates.TemplateResponse(request, "tasks.html", ctx)
+
+
+@app.post("/tasks")
+def add_task(request: Request, title: str = Form(...), due_date: str = Form(""),
+             assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
+             due_time: str = Form(""), show: str = Form(""), important: str = Form(""),
+             csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        title, notes = tasks.clean(title, notes)
+        if title:
+            task_id = tasks.create(conn, title, notes, tasks.valid_due(due_date),
+                                   assignee_or_none(conn, assignee), session["user_id"],
+                                   tasks.valid_repeat(repeat), tasks.valid_time(due_time),
+                                   tasks.parse_show(show, tasks.valid_repeat(repeat)), bool(important))
+            tasks.audit(conn, session["user_id"], "phone", "create", task_id)
+    return RedirectResponse("/tasks", status_code=303)
+
+
+@app.post("/tasks/{task_id}/toggle")
+def toggle_task(request: Request, task_id: int, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        tasks.toggle(conn, task_id, session["user_id"])
+        tasks.audit(conn, session["user_id"], "phone", "toggle", task_id)
+    return RedirectResponse("/tasks", status_code=303)
+
+
+@app.get("/tasks/{task_id}/edit", response_class=HTMLResponse)
+def edit_form(request: Request, task_id: int) -> Response:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        task = tasks.get_task(conn, task_id)
+        if task is None:
+            return RedirectResponse("/tasks", status_code=303)
+        members = family_members(conn)
+    return templates.TemplateResponse(request, "edit.html",
+                                      {"session": session, "task": task, "members": members})
+
+
+@app.post("/tasks/{task_id}")
+def save_task(request: Request, task_id: int, title: str = Form(...), due_date: str = Form(""),
+              assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
+              due_time: str = Form(""), show: str = Form(""), important: str = Form(""),
+              csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        title, notes = tasks.clean(title, notes)
+        if title:
+            tasks.update(conn, task_id, title, notes, tasks.valid_due(due_date),
+                         assignee_or_none(conn, assignee), tasks.valid_repeat(repeat),
+                         tasks.valid_time(due_time), tasks.parse_show(show, tasks.valid_repeat(repeat)),
+                         bool(important))
+            tasks.audit(conn, session["user_id"], "phone", "update", task_id)
+    return RedirectResponse("/tasks", status_code=303)
+
+
+@app.post("/tasks/{task_id}/delete")
+def delete_task(request: Request, task_id: int, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        tasks.soft_delete(conn, task_id)
+        tasks.audit(conn, session["user_id"], "phone", "delete", task_id)
+    return RedirectResponse("/tasks", status_code=303)
+
+
+# ---------- calendar (phones) ----------
+
+@app.get("/calendar", response_class=HTMLResponse)
+def calendar_page(request: Request) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        ctx = {
+            "session": session,
+            "items": calendar.agenda(conn, date.today(), 14),
+            "members": family_members(conn),
+            "sync": calendar.sync_status(conn),
+            "today": date.today().isoformat(),
+        }
+    return templates.TemplateResponse(request, "calendar.html", ctx)
+
+
+@app.post("/calendar")
+def add_event(request: Request, title: str = Form(...), day: str = Form(...), start_time: str = Form(""),
+              end_time: str = Form(""), owner: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        title = title.strip()[:calendar.MAX_TITLE]
+        parsed = calendar.parse_form(day, start_time, end_time)
+        if title and parsed:
+            event_id = calendar.create(conn, title, *parsed, assignee_or_none(conn, owner), session["user_id"])
+            tasks.audit(conn, session["user_id"], "phone", "event-create", event_id)
+    return RedirectResponse("/calendar", status_code=303)
+
+
+@app.get("/calendar/{event_id}/edit", response_class=HTMLResponse)
+def edit_event_form(request: Request, event_id: int) -> Response:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        event = calendar.get_event(conn, event_id)
+        if event is None:
+            return RedirectResponse("/calendar", status_code=303)
+        members = family_members(conn)
+    ctx = {"session": session, "event": event, "members": members,
+           "day": event["starts_at"][:10],
+           "start_time": "" if event["all_day"] else event["starts_at"][11:16],
+           "end_time": (event["ends_at"] or "")[11:16]}
+    return templates.TemplateResponse(request, "event_edit.html", ctx)
+
+
+@app.post("/calendar/{event_id}")
+def save_event(request: Request, event_id: int, title: str = Form(...), day: str = Form(...),
+               start_time: str = Form(""), end_time: str = Form(""), owner: str = Form(""),
+               csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        title = title.strip()[:calendar.MAX_TITLE]
+        parsed = calendar.parse_form(day, start_time, end_time)
+        if title and parsed:
+            calendar.update(conn, event_id, title, *parsed, assignee_or_none(conn, owner))
+            tasks.audit(conn, session["user_id"], "phone", "event-update", event_id)
+    return RedirectResponse("/calendar", status_code=303)
+
+
+@app.post("/calendar/{event_id}/delete")
+def delete_event(request: Request, event_id: int, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        calendar.soft_delete(conn, event_id)
+        tasks.audit(conn, session["user_id"], "phone", "event-delete", event_id)
+    return RedirectResponse("/calendar", status_code=303)

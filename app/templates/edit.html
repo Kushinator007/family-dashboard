@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Edit reminder{% endblock %}
+{% block body %}
+<main class="narrow">
+  <header class="bar"><a href="/tasks">‹ Back</a></header>
+  <form method="post" action="/tasks/{{ task.id }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label>Reminder <input name="title" value="{{ task.title }}" required maxlength="200"></label>
+    <div class="row2">
+      <label>Due date <input type="date" name="due_date" value="{{ task.due_date or '' }}"></label>
+      <label>Time <input type="time" name="due_time" value="{{ task.due_time or '' }}"></label>
+    </div>
+    <p class="hint">With a time, the screen pops up and chimes at that time until someone taps Done.</p>
+    <label>Repeats
+      <select name="repeat">
+        {% for k, label in REPEATS.items() %}<option value="{{ k }}" {% if k == task.repeat %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Show on the screen
+      <select name="show">
+        {% set cur = "always" if task.show_from is none else task.show_from|string %}
+        {% for k, label in SHOW_OPTIONS.items() %}<option value="{{ k }}" {% if k == cur %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="inline"><input type="checkbox" name="important" value="1" {% if task.important %}checked{% endif %}> Important (highlighted, listed first)</label>
+    <label>For
+      <select name="assignee">
+        <option value="">Everyone</option>
+        {% for m in members %}<option value="{{ m.id }}" {% if m.id == task.assignee_user_id %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Notes <textarea name="notes" rows="3" maxlength="2000">{{ task.notes }}</textarea></label>
+    <button class="primary" type="submit">Save</button>
+  </form>
+  <form method="post" action="/tasks/{{ task.id }}/delete" class="danger">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button type="submit">Delete reminder</button>
+  </form>
+</main>
+{% endblock %}

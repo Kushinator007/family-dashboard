@@ -1,0 +1,11 @@
+<nav class="tabs">
+  <a href="/tasks" {% if active == "tasks" %}class="on"{% endif %}>Reminders</a>
+  <a href="/calendar" {% if active == "calendar" %}class="on"{% endif %}>Calendar</a>
+  <a href="/photos" {% if active == "photos" %}class="on"{% endif %}>Photos</a>
+  <a href="/settings" {% if active == "settings" %}class="on"{% endif %}>Settings</a>
+  {% if session.role == "admin" and request.headers.get("x-dashboard-via") == "tailnet" %}<a href="/admin">Admin</a>{% endif %}
+  <form method="post" action="/logout">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button class="link" type="submit">{{ session.name }} · Log out</button>
+  </form>
+</nav>

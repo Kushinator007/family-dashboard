@@ -1,0 +1,24 @@
+# iPhone setup (one time per phone)
+
+The phone must be on the **home Wi-Fi**. This makes the phone trust the dashboard's own
+security certificate, so the connection is encrypted and Safari shows no warnings.
+
+1. In **Safari**, open `http://famdash.local/ca.crt`
+   Tap **Allow** when it says the website is trying to download a configuration profile, then **Close**.
+2. Open **Settings**. Tap **Profile Downloaded** near the top (or Settings → General → VPN & Device Management),
+   then **Install**, enter the phone passcode, and **Install** again.
+3. Settings → General → About → **Certificate Trust Settings** (at the bottom).
+   Turn on **Caddy Local Authority** and tap **Continue**.
+4. In Safari, open `https://famdash.local`, choose your name and log in.
+5. Add it to the Home Screen. In Safari, tap the **⋯** button at the bottom (older iOS: the **Share** square with an arrow), then **Add to Home Screen** (you may need to tap **Share** or scroll down first), then **Add**. From now on, open the "Family" icon.
+
+**Photos:** in the app, tap **Photos** → **Choose photos** → pick a few → **Upload**. They take turns as the screen's background, changing every 5 minutes. Each preview shows how it will look on the screen. Under a photo, tap **Fill screen** to fill the screen (trims the edges) or **Show whole photo** to see all of it (dark edges), and **Delete** to remove it.
+
+**Timed reminders:** add a time to a reminder and the screen pops up (with a chime) at that time until someone taps **Done** or **In 10 minutes**.
+
+**More options** (under the Add box, or when editing): *Show on the screen* (always, from its day, or a few days before), *Important* (highlighted and first), and notes (tap the reminder on the screen to read them). Reminders not on the screen yet are under *Coming up*.
+
+**Settings:** set the night hours and how dark (tap the screen once to brighten it for a minute), how often the photo changes, and your town for the weather.
+
+The login lasts a year on that phone. If the Pi's SD card is ever re-flashed, repeat steps 1–3
+(a new certificate is created) and delete the old profile in Settings → General → VPN & Device Management.

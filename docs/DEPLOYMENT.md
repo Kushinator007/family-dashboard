@@ -32,21 +32,57 @@ Every command is labelled **Mac** or **Pi**. Pi commands are single lines and ru
 ## 4. Install the app and kiosk (Milestone 1)
 1. **Pi:** `sudo install -d -o anton -g anton /opt/family-dashboard`
 2. **Pi:** `git clone git@github.com:Kushinator007/family-dashboard.git /opt/family-dashboard` (answer `yes` to github.com's fingerprint)
-3. **Pi:** `cd /opt/family-dashboard && sudo scripts/pi-setup-m1.sh`
+3. **Pi:** `cd /opt/family-dashboard && sudo scripts/pi-setup.sh`
 4. **Pi:** `sudo reboot`
 
 The setup script installs packages, creates the `dashboard` service user and `/var/lib/family-dashboard`,
-builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), writes the labwc autostart that runs
+builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), installs Caddy with `deploy/caddy/Caddyfile`, writes the labwc autostart that runs
 `deploy/kiosk/kiosk.sh`, enables desktop auto-login and disables screen blanking.
 
-## 5. Update (Milestone 1, manual)
-- **Pi:** `cd /opt/family-dashboard && git pull && sudo scripts/pi-setup-m1.sh`
-- Kiosk page reloads itself hourly; to see changes now: `sudo systemctl restart family-dashboard` then `pkill chromium` (the kiosk relaunches it).
-- Release directories with automatic rollback come in Milestone 4.
+## 5. Google calendars (M3, optional)
+1. In Google Calendar on a computer: Settings → pick the calendar → Integrate calendar → copy **Secret address in iCal format**.
+2. **Pi:** `sudo nano /etc/family-dashboard/secrets.env` and add, e.g. `GOOGLE_ICAL_URL_1=<paste>` and `GOOGLE_ICAL_LABEL_1=Mom` (use `_2` for a second calendar). Save with Ctrl+O, Enter, Ctrl+X.
+3. **Pi:** `sudo systemctl start family-dashboard-calsync` then `journalctl -u family-dashboard-calsync -n 5` (should say `ok`).
+Never paste these URLs into chat, issues or Git.
+
+## 5b. Accounts (M2)
+- **Pi:** `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage add-user Mom` (prompts for a password)
+- Also: `list-users`, `set-password NAME` (logs that person's phones out), `remove-user NAME`.
+- Phones: follow `docs/IPHONE_SETUP.md`.
+
+## 6. Update (safe, with automatic rollback)
+- **Pi:** `/opt/family-dashboard/scripts/deploy.sh`
+- It backs up first, checks out the newest `origin/main`, re-runs `scripts/pi-setup.sh`, checks health, and restarts the kiosk. If the app is unhealthy it switches back to the previous version by itself.
+- Deploy a specific commit: `/opt/family-dashboard/scripts/deploy.sh <commit>`. The checkout is "detached"; that's expected.
+- Health report any time: `/opt/family-dashboard/scripts/health.sh`
+
+## 6b. Admin status page
+- On any device signed in to your Tailscale: open `http://famdash.<your-tailnet>.ts.net:8090/admin` (full Tailscale name; the short `famdash` often doesn't resolve in browsers) and log in as **Anton**.
+- Shows services, screen check-in, power, temperature, memory, disk, last backup, calendar/weather sync, Wi-Fi, logs and recent activity. Buttons restart the screen's browser or the app.
+
+## 7. Backups
+- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`), a mirror of the wallpaper photos (`photos/`, `thumbs/`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority.
+- Backup now: `sudo /opt/family-dashboard/scripts/backup.sh`
+- **Mac, one-time setup** (pulls daily at 10:00 into `~/FamilyDashboardBackups`, needs no repo clone):
+  1. Save `deploy/mac/com.familydashboard.pullbackups.plist` from GitHub to `~/Library/LaunchAgents/`.
+  2. `ssh-add --apple-use-keychain ~/.ssh/id_ed25519_new` (so the job can use the key without asking).
+  3. `launchctl load ~/Library/LaunchAgents/com.familydashboard.pullbackups.plist`
+  4. Test now: `launchctl start com.familydashboard.pullbackups` then `cat /tmp/familydashboard-pull.log` and `ls ~/FamilyDashboardBackups`.
+
+### Restore (Pi)
+1. `ls /var/backups/family-dashboard/` and pick a `dashboard-YYYY-MM-DD....db`.
+2. `sudo systemctl stop family-dashboard`
+3. `sudo cp /var/backups/family-dashboard/dashboard-CHOSEN.db /var/lib/family-dashboard/dashboard.db`
+4. `sudo chown dashboard:dashboard /var/lib/family-dashboard/dashboard.db`
+5. `sudo rm -f /var/lib/family-dashboard/dashboard.db-wal /var/lib/family-dashboard/dashboard.db-shm`
+6. Photos (optional): `sudo cp -a --no-clobber /var/backups/family-dashboard/photos /var/backups/family-dashboard/thumbs /var/lib/family-dashboard/` then `sudo chown -R dashboard:dashboard /var/lib/family-dashboard`
+7. `sudo systemctl start family-dashboard`
+On a freshly flashed card: install as in sections 3-4, copy the backup files over from the Mac with `scp`, restore the database as above, and unpack the config tar with `sudo tar -xzf config-CHOSEN.tar.gz -C /`. Restoring Caddy's CA means phones don't need to re-trust the certificate.
 
 ## Troubleshooting
 | Symptom | Check (Pi) |
 |---|---|
+| White screen | Kiosk watchdog restarts Chromium within ~2 min. Check `journalctl -t kiosk -n 20`, `journalctl -t chromium -b -n 50` and `curl -s 127.0.0.1:8000/healthz` (`seconds_since_display_ping`) |
 | Blank/desktop instead of clock | `systemctl status family-dashboard` and `curl -s 127.0.0.1:8000/healthz` |
 | App errors | `journalctl -u family-dashboard -n 50` |
 | Power problems | `vcgencmd get_throttled` (want `throttled=0x0`) |

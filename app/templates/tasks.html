@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Reminders{% endblock %}
+{% block body %}
+<main>
+  {% set active = "tasks" %}{% include "_nav.html" %}
+  <h1>Reminders</h1>
+
+  <form class="add" method="post" action="/tasks">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input name="title" placeholder="Add a reminder…" required maxlength="200" autocomplete="off">
+    <div class="row">
+      <input type="date" name="due_date" aria-label="Due date">
+      <select name="assignee" aria-label="For">
+        <option value="">Everyone</option>
+        {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+      </select>
+      <button class="primary" type="submit">Add</button>
+    </div>
+    <div class="row">
+      <input type="time" name="due_time" aria-label="Time (optional, shows a pop-up on the screen)">
+      <select name="repeat" aria-label="Repeats">
+        {% for k, label in REPEATS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <details class="more">
+      <summary>More options</summary>
+      <label>Show on the screen
+        <select name="show">
+          <option value="auto" selected>Automatic (repeating: from its day; others: always)</option>
+          {% for k, label in SHOW_OPTIONS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="inline"><input type="checkbox" name="important" value="1"> Important (highlighted, listed first)</label>
+      <label>Notes <textarea name="notes" rows="2" maxlength="2000" placeholder="Shown when the reminder is tapped on the screen"></textarea></label>
+    </details>
+    <p class="hint">Add a time to make the screen pop up and chime then.</p>
+  </form>
+
+  <ul class="list">
+    {% for t in open %}
+    <li>
+      <form method="post" action="/tasks/{{ t.id }}/toggle">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button class="check" type="submit" aria-label="Mark done"></button>
+      </form>
+      <a class="item" href="/tasks/{{ t.id }}/edit">
+        <span class="title">{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}</span>
+        <span class="meta">
+          {% if t.repeat %}<span class="repeat" title="{{ REPEATS[t.repeat] }}">↻ {{ REPEATS[t.repeat] | lower }}</span>{% endif %}
+          {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
+          {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{{ "Today" if t.due_date == today else (t.due_date | short_date) }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+    {% for t in checked %}
+    <li class="done">
+      <form method="post" action="/tasks/{{ t.id }}/toggle">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button class="check checked" type="submit" aria-label="Mark not done">✓</button>
+      </form>
+      <a class="item" href="/tasks/{{ t.id }}/edit">
+        <span class="title">{{ t.title }}</span>
+        <span class="meta">
+          {% if t.repeat %}<span class="repeat">↻ {% if t.next_due %}next {{ "tomorrow" if t.next_due == tomorrow else t.next_due[5:] }}{% else %}{{ REPEATS[t.repeat] | lower }}{% endif %}</span>{% endif %}
+          {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+    {% if not open and not checked %}<li class="empty">Nothing to do.</li>{% endif %}
+  </ul>
+
+  {% if upcoming %}
+  <details>
+    <summary>Coming up, not on the screen yet ({{ upcoming|length }})</summary>
+    <ul class="list">
+      {% for t in upcoming %}
+      <li>
+        <a class="item" href="/tasks/{{ t.id }}/edit">
+          <span class="title">{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}</span>
+          <span class="meta">
+            <span class="due">{{ t.due_date | short_date }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}</span>
+            <span class="repeat">on screen {% if t.show_from == 0 %}that day{% else %}{{ t.show_from }} day{{ "s" if t.show_from != 1 }} before{% endif %}</span>
+            {% if t.repeat %}<span class="repeat">↻ {{ REPEATS[t.repeat] | lower }}</span>{% endif %}
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+
+  {% if done %}
+  <details>
+    <summary>Done earlier this week ({{ done|length }})</summary>
+    <ul class="list">
+      {% for t in done %}
+      <li class="done">
+        <form method="post" action="/tasks/{{ t.id }}/toggle">
+          <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <button class="check checked" type="submit" aria-label="Mark not done">✓</button>
+        </form>
+        <span class="title">{{ t.title }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</main>
+{% endblock %}

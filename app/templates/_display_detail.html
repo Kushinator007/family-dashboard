@@ -1,0 +1,15 @@
+<div class="detail-overlay" hx-get="/display/blank" hx-trigger="click target:.detail-overlay, load delay:45s" hx-target="#detail" hx-swap="innerHTML">
+  <div class="detail-box">
+    <div class="detail-title">{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}</div>
+    <div class="detail-meta">
+      {% if t.due_date %}{{ t.due_date | short_date }}{% if t.due_time %} · {{ t.due_time | hm12 }}{% endif %}{% endif %}
+      {% if t.repeat %} · ↻ {{ REPEATS[t.repeat] | lower }}{% endif %}
+      {% if t.assignee_name %} · for {{ t.assignee_name }}{% endif %}
+    </div>
+    {% if t.notes %}<div class="detail-notes">{{ t.notes }}</div>{% endif %}
+    <div class="alert-buttons">
+      {% if not t.completed_at %}<button class="alert-done" hx-post="/display/tasks/{{ t.id }}/done" hx-target="#detail" hx-swap="innerHTML">Done ✓</button>{% endif %}
+      <button class="alert-later" hx-get="/display/blank" hx-target="#detail" hx-swap="innerHTML">Close</button>
+    </div>
+  </div>
+</div>
