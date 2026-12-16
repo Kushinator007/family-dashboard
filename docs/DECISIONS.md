@@ -4,7 +4,7 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
-| 2026-12-16 | Updates via `scripts/deploy.sh`: backup, checkout a git commit, re-run setup, health check, automatic rollback to the previous commit | Proposed (changes approved plan) | Phase 0 proposed versioned release directories + a symlink. A git checkout in one directory gives the same rollback with less code and disk; the database lives outside the repo so it isn't affected. Needs Anton's OK. |
+| 2026-12-16 | Updates via `scripts/deploy.sh`: backup, checkout a git commit, re-run setup, health check, automatic rollback to the previous commit | Approved (Anton, 2026-12-16) | Phase 0 proposed versioned release directories + a symlink. A git checkout in one directory gives the same rollback with less code and disk; the database lives outside the repo so it isn't affected. |
 | 2026-12-16 | Nightly backups at 03:30 on the Pi (14 days), pulled daily by a Mac launchd job over Tailscale | Implemented (M4) | Implements approved D4. Pi copies readable by group adm so the pull needs no root. |
 | 2026-12-16 | Kiosk restarts Chromium nightly at 3 AM | Implemented (M4) | Limits slow memory growth on a 1 GB Pi; invisible at that hour. |
 | 2026-12-16 | Timed events with no end time show for 1 hour | Implemented | Otherwise they vanished from the screen the moment they started. |

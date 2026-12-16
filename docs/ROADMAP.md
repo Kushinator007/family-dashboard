@@ -43,7 +43,8 @@
 - [x] `scripts/health.sh`: one-command health report
 - [x] Nightly Chromium refresh; events without an end show for 1 hour
 - [x] Moving checklist (`docs/MOVING.md`)
-- [ ] Installed on the Pi; backup + restore tested; Mac pull tested
+- [x] Installed on the Pi; backup and health report verified (2026-12-16)
+- [ ] Mac pull job set up and tested
 - [ ] Moved to parents' home
 
 ## Later (Phases 3-4)
