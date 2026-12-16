@@ -81,7 +81,8 @@ One page for reviewing everything. The sidebar has:
   **Reset demo data** restores everything.
 - **Original:** what it is showing now; every scene grouped (built-in screens, review layouts, review widgets
   and styles, screens added on the phone) with Prev and Next; **Back to schedule**; directions A, B and C; appearance (theme, accent,
-  font, clock style, UI scale); simulated events (Wi-Fi down or back, a message, a reminder, clock unsynced); and
+  font, clock style, UI scale); simulated events (Wi-Fi down or back, internet out or back, Tailscale off or on, a message, a reminder, clock
+  unsynced; on the touchscreen's Wi-Fi panel, a wrong password or the weak network shows the failure path); and
   **Restore defaults**.
 - **Phone source:** a production page (sign in, reminders, calendar, photos, settings, admin status) as a demo user, or any page of the
   original's phone app (18 pages) signed in as its demo admin.

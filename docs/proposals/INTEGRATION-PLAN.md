@@ -55,8 +55,9 @@ and the original has no equivalent, production's wins.
 |---|---|---|---|
 | Process, entry point, systemd, kiosk, watchdog, Caddy, deploy, backup, health | **Production** | Verified on the Pi; approved | Original: `MemoryMax`/`OOMScoreAdjust` lines for the unit, Chromium low-memory flags (measure first) |
 | Network model (127.0.0.1 + Caddy, `X-Dashboard-Via`, kiosk = localhost without the header) | **Production** | Approved; safer than the original's `0.0.0.0:80` | The original's `client_is_loopback` checks are rewritten to use it (§3, S1) |
-| Accounts, sessions, CSRF | **Original's model, production's rules** | Roles, display sessions, pairing, session list; same scrypt parameters as production | Production: login throttling, Tailscale-only admin, the "kiosk = localhost" rule (no display token needed) |
-| QR pairing, setup code | **Original** | Production has none | Gives parents a way in without the CLI |
+| Accounts, sessions, CSRF | **Production** (revised by A1/I6) | Household phones get a session automatically over Tailscale; no individual logins | Production: sessions, CSRF, login throttling, Tailscale-only admin, the "kiosk = localhost" rule |
+| QR pairing, setup code | **Not ported** (A1) | Tailscale membership replaces pairing | The original's code stays in its repository |
+| Wi-Fi, hotspot, network status | **Original** (A2) | Hardware layer, network service, Wi-Fi panel, keyboard, offline badge | Production: no sudo; NetworkManager through polkit |
 | Reminders (time, repeat, show-from, important, alerts, snooze, audit) | **Production** (`app/tasks.py`) | Richer than anything in the original; live data | A Svelte reminders card and pop-up for the display; reminder pages for the phone app |
 | Lists (shopping, checklists), notes, messages | **Original** | Production has none | n/a |
 | Calendar model (calendars, categories, RRULE, birthdays, event reminders) | **Original** | Superset of production's local events | Production: `calsync.py` iCal import (approved), shown as a read-only calendar |
@@ -158,7 +159,7 @@ Complexity: S < 1 day, M 1-3 days, L > 3 days (one person, with tests).
 | F2 | Unified schema (**staged**: `integration/migrations/`, tested) | O `migrations/0001_initial.sql` | `app/migrations/009-013_*.sql` | F1 | §4, additive | Live family data | P all (77) | migrate a v8 fixture DB with sample rows; idempotence; hash conversion verifies old passwords | I1 | M | 1 |
 | F3 | Config | O `config.py` | `app/ff/config.py` | F1 | Paths from `DASHBOARD_DB`'s folder; no host/port/helper | n/a | O `conftest.py` | n/a | I1 | S | 1 |
 | F4 | App state and wiring | O `app_state.py`, `deps.py`, `events.py`, `main.py` (routers only) | `app/ff/state.py`, `app/ff/deps.py`, `app/ff/events.py`; 15 lines in `app/main.py` lifespan | F1-F3 | Display principal from `is_local()`; no LAN switch or hotspot middleware; no daily snapshot | Background loops in the single worker; memory on the Pi | O `test_program_sync` (12) | `/healthz` contract unchanged; heartbeat updates the watchdog ping; SSE through a Caddy-like proxy header | I1, I3 | M | 2 |
-| F5 | Accounts, pairing, sessions | O `services/auth.py`, `routers/auth.py` | `app/ff/auth.py`, `app/ff/routers/auth.py` | F2, F4 | Cookie `fd_session`; keep production's throttle; admin APIs require `via_tailnet()` or a paired admin phone (I6) | Two login pages during transition | O `test_auth` (18 + params), P `test_app` login tests | LAN-header spoof tests (S1); CLI `app.manage` still works on the new schema | I1, I6 | M | 2 |
+| F5 | Sessions for the original's API (revised: no pairing, no own login) | P `auth.py`; O `deps.py` principals | `app/ff/deps.py` | F2, F4 | Cookie `fd_session`; household session from A1; admin APIs require `via_tailnet()` and the admin login (I6) | One login (Anton's) left | O `test_auth` (18 + params), P `test_app` login tests | LAN-header spoof tests (S1); CLI `app.manage` still works on the new schema | I1, I6 | M | 2 |
 | F6 | Settings | O `services/settings.py` | `app/ff/settings.py`; `app/settings.py` delegates | F2 | Production keys added to `DEFAULTS` | Two callers during transition | P `test_settings_weather` (9) | Values survive 013 | I1 | S | 2 |
 | F7 | Lists, notes, messages | O `routers/notes.py` | `app/ff/routers/notes.py` | F4, F5 | Audit writes to `audit_log` | n/a | via O suites | CSRF on every write | I1 | S | 3 |
 | F8 | Calendar | O `services/calendar.py`, `routers/calendar.py` | `app/ff/calendar.py`, routes | F2, F4 | Occurrences include `calendar_cache` (iCal) read-only; event reminders feed the alert overlay | RRULE via python-dateutil (I5) | O `test_calendar` (10), P `test_calendar` (8) adapted to the new table | iCal events appear read-only; migrated events keep owner and times | I1, I5 | M | 3 |
@@ -183,9 +184,11 @@ Each milestone ends deployed on the Pi with a test the family would notice, and 
 
 | Milestone | Delivers | Gate |
 |---|---|---|
+| **A-1 Tailscale household access** (independent of I1-I5; works on v0.10) | `integration/access/` into `main`: Caddy site, `login_form` auto-entry, "Household" hidden from people lists, docs (`IPHONE_SETUP.md` → Tailscale) | Proxy check extended to the new site; from a parent's phone on mobile data: site opens, SSH and :8090 don't |
 | **I-0 Pi benchmark** (no code changes on `main`) | [PI-BENCHMARK.md](PI-BENCHMARK.md) run on the Pi: production page vs the original's display with the same data | Anton runs it; I3 decided on the numbers |
-| **I-1 One database** | F1-F6: migrations 009-013, original API mounted (no UI change yet), pairing. Jinja pages keep working on the new schema | All 77 + 84 tests pass; migration rehearsed on a backup copy; deploy + rollback drill |
+| **I-1 One database** | F1-F6: migrations 009-013, original API mounted (no UI change yet); no pairing (I6 revised). Jinja pages keep working on the new schema | All 77 + 84 tests pass; migration rehearsed on a backup copy; deploy + rollback drill |
 | **I-2 New content** | F7, F8, F10-F12: lists, notes, messages, calendar model, program, JSON for reminders and weather | Same; data visible through the API from a phone |
+| **A-2 Network service** | The original's hardware layer and `services/network.py` under `app/ff/`, kiosk-only network routes, polkit rule in `scripts/pi-setup.sh` | On a spare SD card first: join, wrong password rolls back, router off and on, hotspot recovery |
 | **I-3 Svelte display** | F13, F15, F17-F19: `/display/next`, then `/display` | 24 h soak green (benchmark) and Anton's sign-off; watchdog still restarts a hung page |
 | **I-4 Phone app** | F9, F14: Svelte phone app at `/app/` with reminders and photos | Parents use it for a week alongside the old pages |
 | **I-5 One UI** | F16: Jinja phone pages and htmx partials retired; `/` → `/app/` | Old URLs redirect; reference instance and fixes copy removed from `scripts/` |
@@ -201,14 +204,13 @@ Two PRs into `main`, each small enough to review in one sitting.
    - roll back once on purpose. v0.10 runs on the migrated DB (tested), so a code rollback needs no restore.
 
    Nothing visible changes.
-2. **I-1b, accounts and pairing.** On branch `ff/i1-accounts` from `main`:
-   - add `app/ff/{db,config,settings,state,deps,events,auth}.py` and `app/ff/routers/{auth,display}.py`
-     from the pinned original, adapted per F1-F6 (production column names, S1 rules from
-     `integration/trust.py`, production's password functions);
-   - bring `test_auth` and `test_program_sync`, and keep the watchdog-contract and proxy checks.
+2. **I-1b, shared state and live sync.** On branch `ff/i1-core` from `main`:
+   - add `app/ff/{db,config,settings,state,deps,events}.py` from the pinned original, adapted per
+     F1-F6: production column names, S1 rules from `integration/trust.py`, and production's sessions
+     as the only login. Pairing, roles and the original's login routes are not ported (I6 revised);
+   - bring `test_program_sync`, and keep the watchdog-contract and proxy checks.
 
-   On the Pi: log in with an existing password; pair a second phone by QR from the kiosk; check the
-   kiosk still shows the same reminders.
+   On the Pi: a household phone over Tailscale and the kiosk see the same reminders, live.
 ## 7. From the side-by-side setup to one product
 
 The reference instance (`scripts/reference.py`, port 8100), the fixes copy (8101), `app/dev/reference.py` and the
@@ -222,8 +224,8 @@ studio's "Original" sources are **temporary**. They keep running until I-3 so ev
 
 ## 8. Optional, later (not needed to start)
 
-O1 HEIC uploads (pi-heif) · O2 brightness and screen power from the app · O3 Wi-Fi setup and hotspot · O4 restore
-from a backup file in the admin page · O5 iPhone push notifications · O6 Tailscale for parents. See
+O1 HEIC uploads (pi-heif) · O2 brightness and screen power from the app · O4 restore from a backup file in the
+admin page · O5 iPhone push notifications. (O3 and O6 became A2 and A1.) See
 [DECISIONS.md](../DECISIONS.md).
 
 ## 9. Where each piece of work stands (2026-12-16)
@@ -231,7 +233,9 @@ from a backup file in the admin page · O5 iPhone push notifications · O6 Tails
 | Can proceed now, no approval needed (dev branch, tests only) | Needs Anton's approval | Needs the Pi | Optional, later |
 |---|---|---|---|
 | ✅ Staged migrations 009-013 + rehearsal + tests (`integration/`) | I1: move them into `app/migrations/` and port F1-F6 (milestone I-1) | Rehearsal on a copy of a real backup (Anton provides the file; still no Pi change) | O1-O8 |
-| ✅ S1 fix staged and proven on the original (`integration/trust.py`) | I6: accounts/pairing model inside the Caddy model | I-1 deploy + rollback drill | |
+| ✅ S1 fix staged and proven on the original (`integration/trust.py`) | I6 (revised): no accounts or pairing; sessions, admin password and live sync kept |
+| ✅ A1 Tailscale household access staged (`integration/access/`, 12 tests incl. the Caddy site) | A1: Tailscale for the household (reverses an approved decision) | Tailnet setup by Anton (HTTPS certs, sharing, policy) | |
+| ✅ Studio: Wi-Fi, internet and Tailscale failures; touchscreen Wi-Fi panel fixes (V7) | A2: touchscreen Wi-Fi, polkit instead of sudo | polkit + `nmcli` on Trixie, password hand-over, hotspot on the Pi 3B+ radio | | I-1 deploy + rollback drill | |
 | ✅ Real-Caddy proxy check (`scripts/proxy_check.py`, 23 checks) | I5: `python-dateutil`, `segno` | Benchmark I-0 / 24 h soak ([PI-BENCHMARK.md](PI-BENCHMARK.md)) | |
 | ✅ Production workflow browser tests (parity baseline) | I2: Svelte build in the repo | Touch latency, Chromium memory, temperature | |
 | ✅ Visual fixes V1-V6 for the original (patch) | I3: gate for the Svelte display | | |
@@ -240,15 +244,17 @@ from a backup file in the admin page · O5 iPhone push notifications · O6 Tails
 
 Small, reviewable steps after approval, each its own PR into `main`, each deployable and revertible:
 
+0. Tailscale household access (A1). Independent of everything below.
 1. Migrations 009-013 alone. No code uses them yet, and v0.10 runs on the result (tested).
-2. Auth/pairing with the S1 rules (F5).
+2. Shared state and live sync with the S1 rules (F5, no pairing).
 3. Settings and program (F6, F10).
 4. Lists, notes and messages (F7).
 5. Calendar model (F8).
 6. JSON for reminders and weather (F11, F12).
-7. The Svelte display at `/display/next` (F13), then the I3 gate.
-8. Phone app (F14) once the checklist below is complete.
-9. Jinja pages retired (F16).
+7. Network service and polkit rule (A2), tested on a spare SD card.
+8. The Svelte display at `/display/next` (F13) with the Wi-Fi panel, then the I3 gate.
+9. Phone app (F14) once the checklist below is complete.
+10. Jinja pages retired (F16).
 
 ## 10. Feature-parity checklist (before the Svelte phone app replaces the Jinja pages, I4)
 
@@ -257,7 +263,7 @@ Svelte app does it and the listed production test (or its JSON equivalent) passe
 
 | Area | Production workflow today (route) | Covered by | Original today | Gap to close |
 |---|---|---|---|---|
-| Authentication | Log in by name + password (`/login`), throttled; log out; 1-year session; CLI accounts | `test_app` login/throttle/cookie tests; `proxy_check` | Username + password, pairing by QR, setup code, sessions list, password change | Throttle rules, `fd_session` cookie, name picker. Pairing is an addition |
+| Authentication | Log in by name + password (`/login`), throttled; log out; 1-year session; CLI accounts | `test_app` login/throttle/cookie tests; `proxy_check` | Username + password, pairing by QR, setup code, sessions list, password change | Revised (A1): household phones need no login over Tailscale; Anton's admin login and throttling stay; pairing not ported |
 | Reminders: add | Title, notes, due date, due **time**, repeat (daily/weekdays/weekly/monthly), "show on screen" (always / from day / 1, 3, 7 days before), important, assignee (`POST /tasks`) | `test_app`, `test_repeat`, `test_alerts`, `test_show_options`; e2e `test_workflows` | Lists/notes only (no due time, repeat, show-from, important) | **Whole reminder editor** (F11 JSON + Svelte page) |
 | Reminders: tick / undo / edit / delete | `/tasks/{id}/toggle`, `/edit`, `/delete`; ticking a repeating one creates the next; undo removes it | `test_repeat`, `test_show_options` | List items tick/delete | Repeat chain semantics via F11 |
 | Reminders on the display | List (max 8, important first), tap for detail card, tick on screen, timed pop-up + chime, snooze, "coming up" | `test_alerts`, `test_show_options`, e2e `test_workflows` | Checklist widget, event reminders | Reminder card + alert pop-up + chime in Svelte (F13); fix P-2 (no "+N more") |

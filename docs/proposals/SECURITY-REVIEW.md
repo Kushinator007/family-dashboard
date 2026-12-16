@@ -51,6 +51,8 @@ it away from `/var/lib/family-dashboard`. Recommendation: `scripts/deploy.sh` co
 | S7 | Info | Password hash formats differ | No rewrite: hashes stay in production's format; `integration/passwords.verify_any()` accepts both, with strict parameter checks. Tested by logging in after the migration and with hashes made by the original's own code |
 | S9 | Low (production) | `auth.verify_password()` raises `ValueError` on a malformed stored hash instead of returning False | Only reachable by a corrupted DB row; `verify_any()` guards it. Worth a one-line fix in production |
 | S8 | Info | Two users tables would mean two password sets | One table (I1) |
+| S10 | Design (A1) | Household phones are trusted because they are on the tailnet, without a password | Two locks, as for `/admin`: Caddy's Tailscale site answers only 100.64.0.0/10 and fd7a:115c:a1e0::/48 and overwrites `X-Dashboard-Via`; the app also requires the real client address to be a Tailscale address. The tailnet policy limits shared users to port 443; no Funnel, no port forwarding. Tested (`tests/integration/test_household.py`): LAN, internet and unmarked requests get the password form; CSRF still required; `/admin` still needs the admin password; kiosk unchanged; the staged Caddy site parsed by real Caddy |
+| S11 | Design (A2) | Wi-Fi changes need privileges | No sudo or root helper (the original's needs `NoNewPrivileges` off): a polkit rule lets user `dashboard` manage NetworkManager connections only. Changes only from the kiosk and the admin; passwords never on a command line. Verify on a spare SD card before adoption |
 
 ### Verified results (2026-12-16)
 

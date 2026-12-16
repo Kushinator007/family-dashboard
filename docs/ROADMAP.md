@@ -112,9 +112,12 @@
 - [x] Phone ↔ display workflow tests (reminders both ways, photo upload, login required, restart keeps data)
 - [x] Studio: compare original and fixes side by side, clean window, screenshots; visual fix V6 (minimum label size);
       finding P-2 (kiosk shows 8 reminders, no "+N more")
-- [ ] Anton decides the essential integration decisions (I1-I6): checklist in `docs/proposals/FAMILYFRAME-REVIEW.md`
+- [x] Product model simplified (one shared appliance): Tailscale household access staged (A1, `integration/access/`),
+      touchscreen Wi-Fi reuse planned (A2); studio simulates Wi-Fi, internet and Tailscale failures; V7 Wi-Fi panel fixes
+- [ ] Anton decides A1, A2 and I1-I6: checklist in `docs/proposals/FAMILYFRAME-REVIEW.md`
+- [ ] First milestone after approval: A-1 Tailscale household access (small; works on v0.10)
 - [ ] Pi benchmark and 24 h soak run, needs Anton's go-ahead and the Pi
-- [ ] First milestone after approval: I-1a "schema only" (`INTEGRATION-PLAN.md` §6, §9)
+- [ ] Then I-1a "schema only" (`INTEGRATION-PLAN.md` §6, §9)
 
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.

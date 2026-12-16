@@ -46,16 +46,23 @@ runs on the Pi.
 Integration plan: [proposals/INTEGRATION-PLAN.md](proposals/INTEGRATION-PLAN.md). Pins: `main` @ `df415a5`,
 original `pi-display-ui` @ `0700ccc`.
 
+**Product model (Zach, 2026-12-16):** FamilyFrame is one shared household appliance: one screen, one
+backend, one database, one shared website, the same content for everyone. Phones reach it through
+Tailscale from anywhere; Wi-Fi is set up on the touchscreen. Checklist and reasoning:
+[proposals/FAMILYFRAME-REVIEW.md](proposals/FAMILYFRAME-REVIEW.md).
+
 **Essential (needed to start integration)**
 
 | ID | Proposal | Recommendation | Status |
 |---|---|---|---|
+| A1 | Household access through Tailscale: a second Caddy site `https://famdash.<tailnet>.ts.net` (certificate from tailscaled, Tailscale addresses only, `X-Dashboard-Via: tailnet`). A phone arriving that way is signed in automatically as the shared non-login "Household" person (normal session, CSRF and Secure cookie kept). Parents get the machine shared to their own Tailscale accounts; the tailnet policy allows them port 443 only. `/admin`, SSH and root actions stay Anton's. **Reverses the approved 2026-12-15 "Parents use the home LAN; Tailscale-for-all rejected"**; the LAN site and its CA stay as a fallback until A1 has run for a while, then retiring them is a separate decision. Staged and tested in `integration/access/` | Approve | Proposed 2026-12-16 |
+| A2 | Wi-Fi on the touchscreen: reuse the original's hardware layer, network service (status, scan, connect with rollback, saved networks, automatic retry) and Wi-Fi panel with on-screen keyboard. Changes allowed from the kiosk (`is_local()`) and Anton only; phones see status. **No sudo and no root helper:** the app (user `dashboard`, `NoNewPrivileges` kept) talks to NetworkManager, allowed by a polkit rule for that one user; Wi-Fi passwords never on a command line. The setup hotspot stays off by default (recovery only) | Approve | Proposed 2026-12-16 |
 | I1 | One backend and one database: `app.main` hosts the original FamilyFrame's API modules (adapted under `app/ff/` to production's column names); the live DB moves forward with **additive** migrations 009-013 (new tables + added columns only; no existing value, id or password hash changes; v0.10 still runs on the result). Staged and tested in `integration/` | Approve | Proposed 2026-12-16, revised same day |
 | I2 | Frontend: the original's Svelte display and phone app, built on a workstation, built files committed or released; no Node on the Pi. **Amends the core stack and CLAUDE.md's "no SPA, no build step"** | Approve | Proposed 2026-12-16 |
 | I3 | Gate: the Svelte display replaces `/display` only after the Pi benchmark (like for like) and a 24 h soak pass; unit memory limits set from the results | Approve | Proposed 2026-12-16 |
 | I4 | The Svelte phone app replaces the Jinja form pages once it has reminder parity and the parents used both for a week. **Amends "phone pages use plain HTML forms"** | Approve | Proposed 2026-12-16 |
 | I5 | New runtime dependencies: `python-dateutil`, `segno` (pure Python; Pillow already approved) | Approve | Proposed 2026-12-16 |
-| I6 | Accounts: the original's roles, sessions, QR pairing and SSE live sync inside production's network model (127.0.0.1 + Caddy + `is_local()` + Tailscale admin); the original's loopback trust fixed first | Approve | Proposed 2026-12-16 |
+| I6 | **Revised for A1:** no individual accounts, registration, QR pairing, FamilyFrame login screens, account management or extra roles. Kept: production's sessions and CSRF, the admin password for Anton, the people list (names and colours for "for whom"), and the original's live sync (SSE). The S1 fix still applies to any ported code | Approve | Proposed 2026-12-16, revised same day |
 
 **Dev tooling (branch only, no effect on the Pi)**
 
@@ -65,9 +72,9 @@ original `pi-display-ui` @ `0700ccc`.
 | D2 | Workstation-only browser tests: Playwright + axe (`requirements-e2e.txt`) | Approve | In use on `familyframe-dev` |
 | D3 | Reference instance of the original (127.0.0.1:8100) and a copy with the proposed visual fixes (8101); git-ignored, pinned; Node on the workstation only; removed after integration | Approve | In use on `familyframe-dev` |
 
-**Optional, later:** O1 HEIC uploads · O2 brightness and screen power (no sudo) · O3 Wi-Fi setup and hotspot ·
-O4 restore from file in the admin page · O5 iPhone notifications · O6 Tailscale for parents · O7 "FamilyFrame" name
-in the UI · O8 visual direction. Details in the review.
+**Optional, later:** O1 HEIC uploads · O2 brightness and screen power (no sudo) · O4 restore from file in the
+admin page · O5 iPhone notifications · O7 "FamilyFrame" name in the UI · O8 visual direction. (O3 → A2,
+O6 → A1.) Details in the review.
 
 **Superseded (2026-12-16):** P1-P3 → D1-D3; P5, P6, P9 → I1, I6; P7 → I2, I3; P8 → I5 (Pillow approved for M6);
 P11 → O2, O3; P12 → covered by the approved `deploy.sh`. **Withdrawn:** P4 (dev server on the LAN) and P10

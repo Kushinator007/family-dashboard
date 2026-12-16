@@ -29,12 +29,13 @@ switch.** The original's design system supports exactly that (themes are colour 
 Strengths worth keeping: the night clock (dim, warm, legible), the analog clock, the 1080p month view, the phone's
 Frame page (64 px targets, plain words: "Back to usual", "Show now"), and photo screens with captions.
 
-## Proposed fixes (V1-V6)
+## Proposed fixes (V1-V7)
 
 These are targeted fixes, not a redesign:
 
 - **Patch:** [patches/familyframe-visual-fixes.patch](patches/familyframe-visual-fixes.patch), against `0700ccc`. It
-  changes 8 Svelte files, CSS only plus one class toggle.
+  changes 12 Svelte files: CSS plus one class toggle for V1-V6; V7 adds markup for the network states.
+  The Tailscale state comes from `/api/status`, which the dev wrapper previews (the integrated backend adds it).
 - **Where it is applied:** only in the git-ignored copy `.reference/familyframe-fixes`. The original repository is
   untouched.
 - **How to review:** `python scripts/reference.py prepare-fixes`, then in the studio choose **Compare original /
@@ -51,6 +52,7 @@ demo data and workstation fonts.
 | V3 | Small month text (3) | Event chips at least 14 px; fewer per day on short screens, with "+N" | 10 → 14 px |
 | V4 | Small photo-overlay clock (4) | Overlay clock `max(3.5rem, 17vmin)` | 66 → 102 px (1024×600) |
 | V5 | Weak contrast over light photos (5) | Stronger text shadow + soft radial scrim behind the clock | 800×480: 53 → 82 px and readable over sky |
+| V7 | Touchscreen network (A2) | Badge for "No internet" and "Phones can't connect" next to "Offline"; Wi-Fi panel shows internet and Tailscale state and the Tailscale address; the panel's buttons no longer fall off a 600 px screen (sheet body scrolls, Connect beside the field, Back beside the heading, shorter list) | Back/Connect and "Set up from a phone" were cut off → fully visible; `v7-*.jpg` |
 | V6 | Secondary labels at 9-11 px (agenda headings and times, month weekday row, AM/PM, checklist counts, note authors, widget times, weather lows) | Minimum 12-13 px for these labels only; layout unchanged | Smallest text 9 → 12 px; nothing newly clipped (sweep of every scene) |
 
 Findings 6 (direction B) and 7 (phone carousel) are design choices and are left for the direction decision (O8).
