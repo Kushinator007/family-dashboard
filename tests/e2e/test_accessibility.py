@@ -3,7 +3,7 @@ import pytest
 
 axe_mod = pytest.importorskip("axe_playwright_python.sync_playwright", reason="pip install -r requirements-e2e.txt")
 
-PAGES = ["/display", "/dev", "/dev/simulator", "/dev/phone", "/dev/gallery"]
+PAGES = ["/display", "/dev", "/dev/simulator", "/dev/phone", "/dev/gallery", "/dev/studio"]
 
 
 @pytest.mark.parametrize("path", PAGES)

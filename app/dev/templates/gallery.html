@@ -2,8 +2,10 @@
 {% block title %}Gallery{% endblock %}
 {% block content %}
 <h1>Interface gallery</h1>
-<p class="lede">Each tile is the real route rendered in a frame at its native size, then scaled down.
-Dashed tiles are views that don't exist yet; they're listed so the gaps stay visible.</p>
+<p class="lede">Each tile is a real route of the production app with the dev demo data, rendered at its native
+size and scaled down. Phone tiles sign in as a demo user first. Dashed tiles explain views that are reached another
+way. The original FamilyFrame's screens are in the <a href="/dev/studio">Studio</a> and
+<a href="/dev/directions">Design directions</a>.</p>
 {% for group, items in groups.items() %}
 <h2>{{ group }}</h2>
 <div class="gallery">
@@ -11,9 +13,9 @@ Dashed tiles are views that don't exist yet; they're listed so the gaps stay vis
   {% if item.url %}
   <figure class="tile">
     <div class="thumb" data-w="{{ item.w }}" data-h="{{ item.h }}">
-      <iframe src="{{ item.url }}" width="{{ item.w }}" height="{{ item.h }}" title="{{ item.title }}" loading="lazy" tabindex="-1"></iframe>
+      <iframe src="{{ item.src }}" width="{{ item.w }}" height="{{ item.h }}" title="{{ item.title }}" loading="lazy" tabindex="-1"></iframe>
     </div>
-    <figcaption><a href="{{ item.url }}" target="_blank" rel="noopener">{{ item.title }}</a>
+    <figcaption><a href="{{ item.src }}" target="_blank" rel="noopener">{{ item.title }}</a>
       <span class="muted">{{ item.w }} × {{ item.h }}</span>
       {% if item.note %}<br><span class="muted">{{ item.note }}</span>{% endif %}</figcaption>
   </figure>

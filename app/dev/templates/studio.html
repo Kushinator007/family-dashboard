@@ -2,30 +2,19 @@
 {% block title %}Studio{% endblock %}
 {% block body_class %}studio{% endblock %}
 {% block content %}
-<div class="toolbar" role="toolbar" aria-label="Studio controls">
-  <div class="tgroup">
-    <label>Touchscreen shows
-      <select id="screensrc">
-        <option value="prod">Production: clock (/display)</option>
-        <option value="proposal">Proposal: scalable clock</option>
-        <option value="ref">Reference: original FamilyFrame</option>
-      </select>
-    </label>
-    <label>Phone shows
-      <select id="phonesrc">
-        <option value="prod">Production: / (no phone app yet)</option>
-        <option value="ref">Reference: original phone app</option>
-      </select>
-    </label>
-  </div>
-  <div class="tgroup" id="refcontrols">
-    <span class="tlabel">Direction</span>
-    <span id="directions" class="row"></span>
-    <label>Screen <select id="scene"></select></label>
-    <button type="button" id="back">Back to usual</button>
-  </div>
-  <div class="tgroup">
-    <label>Resolution
+<h1 class="visually-hidden">Studio</h1>
+<div class="studio-wrap">
+<aside class="sidebar" aria-label="Studio controls">
+
+  <section class="sb" aria-labelledby="sb-screen">
+    <h2 id="sb-screen">Touchscreen</h2>
+    <div class="seg" role="radiogroup" aria-label="Touchscreen shows">
+      <label><input type="radio" name="screensrc" value="prod"> Production</label>
+      <label><input type="radio" name="screensrc" value="proposal"> Proposal</label>
+      <label><input type="radio" name="screensrc" value="ref"> Original</label>
+    </div>
+    <p class="hint" id="screenhint"></p>
+    <label class="field">Size
       <select id="preset">
         {% for p in display_presets %}<option value="{{ p.w }}x{{ p.h }}">{{ p.label }}</option>{% endfor %}
       </select>
@@ -33,30 +22,84 @@
     <span class="row" role="group" aria-label="Orientation">
       <button type="button" data-orient="landscape" aria-pressed="true">Landscape</button>
       <button type="button" data-orient="portrait" aria-pressed="false">Portrait</button>
+      <button type="button" id="reloadscreen" title="Reload the touchscreen frame">Reload</button>
     </span>
-    <label>Phone
+  </section>
+
+  <section class="sb" id="prodsection" aria-labelledby="sb-prod">
+    <h2 id="sb-prod">Production: show</h2>
+    <p class="hint">Forces a state in the demo data, whatever the time of day. Night mode starts <b>off</b>.</p>
+    <div class="btns" id="prodstates"></div>
+    <div class="row"><button type="button" id="prodreset" class="warn">Reset demo data</button></div>
+    <p class="hint">Tap a reminder on the screen for its detail card; tap the circle to tick it off.</p>
+  </section>
+
+  <section class="sb" id="refsection" aria-labelledby="sb-ref">
+    <h2 id="sb-ref">Original: screen</h2>
+    <p class="nowline" id="refnow"></p>
+    <label class="field">Show
+      <select id="scene"></select>
+    </label>
+    <div class="row">
+      <button type="button" id="prev" title="Previous screen">◀ Prev</button>
+      <button type="button" id="next" title="Next screen">Next ▶</button>
+      <button type="button" id="back" title="Stop forcing a screen; schedules and night mode apply again">Back to schedule</button>
+    </div>
+    <p class="hint">A screen you pick here stays until you change it; schedules and night mode can't replace it.</p>
+    <h3>Appearance</h3>
+    <div class="row wrap" id="directions"></div>
+    <div id="appearance" class="grid2"></div>
+    <h3>Events <span class="simbadge">SIMULATED</span></h3>
+    <div class="btns">
+      <button type="button" data-msg="banner">Message (banner)</button>
+      <button type="button" data-msg="fullscreen">Message (full screen)</button>
+      <button type="button" data-mock="reminder">Event reminder</button>
+      <button type="button" data-mock="wifi-down">Wi-Fi down</button>
+      <button type="button" data-mock="wifi-up">Wi-Fi back</button>
+      <button type="button" data-mock="time-unsynced">Clock unsynced</button>
+      <button type="button" data-mock="time-synced">Clock synced</button>
+    </div>
+    <div class="row"><button type="button" id="refreset" class="warn">Restore defaults</button></div>
+    <p class="hint">Restore defaults: usual schedule, direction A, no messages. For brand-new demo data run
+      <code>python scripts/dev.py --stop</code> then <code>python scripts/dev.py --reference --reset-demo</code>.</p>
+  </section>
+  <section class="sb" id="refmissing" hidden>
+    <h2>Original FamilyFrame</h2>
+    <p>Not running. Start the environment with <code>python scripts/dev.py --reference</code>
+      (first time: <code>python scripts/reference.py prepare --source &lt;path-or-git-url&gt;</code>).</p>
+  </section>
+
+  <section class="sb" aria-labelledby="sb-phone">
+    <h2 id="sb-phone">Phone</h2>
+    <div class="seg" role="radiogroup" aria-label="Phone shows">
+      <label><input type="radio" name="phonesrc" value="prod"> Production</label>
+      <label><input type="radio" name="phonesrc" value="ref"> Original</label>
+    </div>
+    <label class="field">Page <select id="phonepage"></select></label>
+    <label class="field">Device
       <select id="phonepreset">
         {% for p in phone_presets %}<option value="{{ p.w }}x{{ p.h }}">{{ p.label }}</option>{% endfor %}
       </select>
     </label>
-  </div>
-  <div class="tgroup" id="conditions">
-    <span class="tlabel">Simulate <span class="simbadge">SIMULATED</span></span>
-    <span class="row" id="refmock">
-      <button type="button" data-mock="wifi-down">Wi-Fi down</button>
-      <button type="button" data-mock="wifi-up">Wi-Fi back</button>
-      <button type="button" data-mock="message">Message</button>
-      <button type="button" data-mock="reminder">Reminder</button>
-      <button type="button" data-mock="time-unsynced">Clock unsynced</button>
-      <button type="button" data-mock="time-synced">Clock synced</button>
-    </span>
-    <span class="muted" id="prodmock">Production has no hardware-driven UI yet. Use the <a href="/dev/simulator">simulator</a>.</span>
-  </div>
-</div>
-<p class="refnote" id="refnote" hidden></p>
+    <p class="hint" id="phonehint"></p>
+  </section>
+
+  <section class="sb">
+    <h2>Hardware <span class="simbadge">SIMULATED</span></h2>
+    <p class="hint">Brightness, sleep, Wi-Fi, storage, temperature and power are in the
+      <a href="/dev/simulator">touchscreen simulator</a>. Nothing here touches real hardware.</p>
+  </section>
+
+  <p class="legend">
+    <span class="kind prod">PRODUCTION</span> runs on the Pi today ·
+    <span class="kind proposal">PROPOSAL</span> dev-only, not deployed ·
+    <span class="kind ref">ORIGINAL</span> pi-display-ui (pinned commit) beside this repo, not approved ·
+    <span class="simbadge">SIMULATED</span> fake hardware or events
+  </p>
+</aside>
 
 <div class="studio-body">
-  <section class="spane" id="screenpane" aria-label="Touchscreen">
+  <section class="spane" aria-label="Touchscreen">
     <div class="panehead"><span class="kind" id="screenkind"></span><span class="muted" id="screeninfo"></span>
       <a id="screenopen" target="_blank" rel="noopener">open ↗</a></div>
     <div class="spane-stage" id="screenstage">
@@ -69,11 +112,7 @@
     <div class="phone" id="phone"><iframe id="pframe" title="Phone"></iframe></div>
   </section>
 </div>
-<p class="legend">
-  <span class="kind prod">PRODUCTION</span> runs on the Pi today ·
-  <span class="kind proposal">PROPOSAL</span> dev-only design proposal in this repo, not deployed ·
-  <span class="kind ref">REFERENCE</span> the original FamilyFrame implementation running beside this repo for comparison; not part of this repo and not approved ·
-  <span class="simbadge">SIMULATED</span> fake hardware or events.
-</p>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 {% endblock %}
 {% block scripts %}<script src="/dev/static/studio.js"></script>{% endblock %}

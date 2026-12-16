@@ -1,9 +1,9 @@
-"""Development-only routes: landing page, touchscreen simulator, phone preview,
-interface gallery and the simulated-hardware API.
+"""Development-only routes: landing page, studio, touchscreen simulator, phone preview,
+interface gallery, demo data controls and the simulated-hardware API.
 
-Mounted by app.main only when FAMILY_DASHBOARD_DEV=1. Never enabled on the Pi.
-Every page here wraps the *real* app routes in iframes; nothing here is a
-second copy of the interface.
+Mounted by app.dev.server (the dev wrapper around the production app), never by app.main,
+so the Pi can't serve any of it. Every page here wraps the *real* app routes in iframes;
+nothing here is a second copy of the interface.
 """
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Body, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.dev import reference
+from app.dev import demo, reference
 from app.hardware import SimulatedHardware
 
 DEV_DIR = Path(__file__).resolve().parent
@@ -34,25 +34,34 @@ PHONE_PRESETS = [
     {"label": "Desktop (1280 × 800)", "w": 1280, "h": 800},
 ]
 
-# Everything the gallery can show. "url" entries are real routes; entries
-# without one are listed so the gap is visible, not faked.
+# Everything the gallery can show: real routes of the production app (demo data, signed in as a
+# demo user where needed). Entries without a url are listed so the gap is visible, not faked.
+K = "Display (kiosk)"
+P = "Phone (family view)"
 GALLERY = [
-    {"group": "Display (kiosk)", "title": "Clock + date", "url": "/display", "w": 1024, "h": 600},
-    {"group": "Display (kiosk)", "title": "Clock + date, 800 × 480", "url": "/display", "w": 800, "h": 480},
-    {"group": "Display (kiosk)", "title": "Clock + date, 1920 × 1080", "url": "/display", "w": 1920, "h": 1080},
-    {"group": "Display (kiosk)", "title": "Clock + date, portrait", "url": "/display", "w": 600, "h": 1024},
-    {"group": "Display (kiosk)", "title": "Photo slideshow", "missing": "Not implemented (no milestone yet; wallpaper is M2)"},
-    {"group": "Display (kiosk)", "title": "Calendar", "missing": "Not implemented (Milestone 3)"},
-    {"group": "Display (kiosk)", "title": "Reminders / checklist", "missing": "Not implemented (Milestone 2)"},
-    {"group": "Display (kiosk)", "title": "Night mode, themes", "missing": "Not implemented (not on roadmap)"},
-    {"group": "Phone (family view)", "title": "Family view at /", "url": "/", "w": 390, "h": 844,
-     "note": "Today / redirects to /display: the family view is Milestone 2."},
-    {"group": "Phone (family view)", "title": "Login / pairing", "missing": "Not implemented (Milestone 2)"},
-    {"group": "Phone (family view)", "title": "Settings", "missing": "Not implemented"},
-    {"group": "States", "title": "Empty, loading, error, offline", "missing":
-     "No data-driven views exist yet, so there are no such states. "
-     "The clock keeps running offline (covered by tests/e2e)."},
+    {"group": K, "title": "Dashboard: clock, weather, events, reminders, photo", "url": "/display", "w": 1024, "h": 600},
+    {"group": K, "title": "Dashboard, 800 × 480", "url": "/display", "w": 800, "h": 480},
+    {"group": K, "title": "Dashboard, 1280 × 720", "url": "/display", "w": 1280, "h": 720},
+    {"group": K, "title": "Dashboard, portrait 600 × 1024", "url": "/display", "w": 600, "h": 1024},
+    {"group": K, "title": "Night mode, timed-reminder pop-up, empty and busy states",
+     "missing": "Forced from the Studio (Production → Show), so they don't depend on the time of day."},
+    {"group": P, "title": "Sign in", "url": "/login", "w": 390, "h": 844, "login": False},
+    {"group": P, "title": "Reminders", "url": "/tasks", "w": 390, "h": 844},
+    {"group": P, "title": "Calendar", "url": "/calendar", "w": 390, "h": 844},
+    {"group": P, "title": "Photos", "url": "/photos", "w": 390, "h": 844},
+    {"group": P, "title": "Settings", "url": "/settings", "w": 390, "h": 844},
+    {"group": "Admin (Tailscale only on the Pi)", "title": "Status page", "url": "/admin", "w": 1024, "h": 768,
+     "as": "Admin"},
 ]
+for _g in GALLERY:
+    if "url" in _g and _g.get("login", True) and not _g["url"].startswith("/display"):
+        _g["src"] = f"/dev/login/{_g.get('as', 'Alex')}?next={_g['url']}"
+    elif "url" in _g:
+        _g["src"] = _g["url"]
+
+# Phone pages of the production app, for the studio's page picker.
+PRODUCTION_PHONE_PAGES = [("/login", "Sign in"), ("/tasks", "Reminders"), ("/calendar", "Calendar"),
+                          ("/photos", "Photos"), ("/settings", "Settings"), ("/admin", "Admin status (as Admin)")]
 
 sim = SimulatedHardware()
 router = APIRouter(prefix="/dev", include_in_schema=False)
@@ -96,10 +105,23 @@ def directions(request: Request) -> HTMLResponse:
     return _page(request, "directions.html", sets=_screenshot_sets())
 
 
-@router.get("/proposals/clock", response_class=HTMLResponse)
-def proposal_clock(request: Request) -> HTMLResponse:
-    from app.main import VERSION
-    return templates.TemplateResponse(request, "proposals/clock.html", {"version": VERSION})
+@router.get("/proposals/display", response_class=HTMLResponse)
+def proposal_display(request: Request) -> HTMLResponse:
+    """The production kiosk page (template, data, scripts unchanged) plus one proposed stylesheet."""
+    from app import db
+    from app.main import VERSION, _display_context
+    from app.main import templates as production_templates
+    with db.get_conn() as conn:
+        ctx = _display_context(conn)
+    html = production_templates.get_template("display.html").render({"request": request, "version": VERSION, **ctx})
+    html = html.replace("</head>", '  <!-- PROPOSAL (dev only): responsive sizes, see the stylesheet header -->\n'
+                        '  <link rel="stylesheet" href="/dev/static/proposals/display-responsive.css">\n</head>', 1)
+    return HTMLResponse(html)
+
+
+@router.get("/proposals/clock", include_in_schema=False)
+def proposal_clock_moved() -> RedirectResponse:
+    return RedirectResponse("/dev/proposals/display", status_code=301)
 
 
 @router.get("/api/hardware")
@@ -132,6 +154,42 @@ def hardware_power(action: str) -> dict:
         return sim.power_action(action)
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+# ---------- production demo data and review states ----------
+
+@router.get("/api/production")
+def production_status() -> dict:
+    return {"states": demo.STATES, "people": [p[0] for p in demo.PEOPLE], "password": demo.DEMO_PASSWORD,
+            "phone_pages": [{"url": u, "label": label} for u, label in PRODUCTION_PHONE_PAGES]}
+
+
+@router.post("/api/production/reset")
+def production_reset() -> dict:
+    return demo.seed()
+
+
+@router.post("/api/production/state/{name}")
+def production_state(name: str) -> dict:
+    try:
+        return demo.apply_state(name)
+    except KeyError as exc:
+        raise HTTPException(404, "unknown state") from exc
+
+
+@router.get("/login/{name}")
+def dev_login(name: str, next: str = "/tasks") -> RedirectResponse:
+    """Sign the browser in as a demo user (dev database only), then open `next`."""
+    from app import auth
+    if not next.startswith("/") or next.startswith("//"):
+        next = "/tasks"
+    try:
+        token = demo.login_token(name)
+    except KeyError as exc:
+        raise HTTPException(404, "no such demo user; reset the demo data") from exc
+    response = RedirectResponse(next, status_code=303)
+    response.set_cookie(auth.COOKIE_NAME, token, httponly=True, samesite="lax")
+    return response
 
 
 SHOTS_DIR = DEV_DIR.parents[1] / "docs" / "screenshots"

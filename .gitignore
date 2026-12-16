@@ -18,3 +18,4 @@ secrets.env
 .reference/
 # Dev-only generated screenshots (scripts/reference_shots.py)
 .devoutput/
+.devdata/

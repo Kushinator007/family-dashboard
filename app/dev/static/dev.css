@@ -72,7 +72,7 @@ body.clean .exitclean:hover, body.clean .exitclean:focus { opacity: 1; }
 .split { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .pane { min-width: 0; }
 .phone { resize: both; overflow: hidden; border: 12px solid #0b0c0e; border-radius: 28px; background: #000; min-width: 280px; min-height: 400px; }
-.phone iframe { width: 100%; height: 100%; border: 0; display: block; }
+.phone iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; } /* pages that rely on the default canvas */
 .minidisplay { width: 512px; height: 300px; overflow: hidden; border: 8px solid #0b0c0e; border-radius: 10px; box-sizing: content-box; }
 .minidisplay iframe { border: 0; transform: scale(.5); transform-origin: 0 0; }
 
@@ -93,14 +93,28 @@ body.clean .exitclean:hover, body.clean .exitclean:focus { opacity: 1; }
 .kind.ref { background: #eadcff; color: #4b2380; }
 
 /* ---- studio ---- */
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 body.studio { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
 body.studio .devmain { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 8px 14px; background: #fff; border-bottom: 1px solid #d5dbe3; }
-.tgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.tgroup.disabled { opacity: .4; pointer-events: none; }
-.tlabel { font-weight: 600; }
-.refnote { margin: 0; padding: 6px 14px; background: #f3ecff; border-bottom: 1px solid #d9c8f5; }
-.studio-body { flex: 1; display: flex; gap: 14px; padding: 12px 14px; min-height: 0; background: #2a2f36; }
+.studio-wrap { flex: 1; display: flex; min-height: 0; }
+.sidebar { flex: none; width: 310px; overflow-y: auto; background: #fff; border-right: 1px solid #d5dbe3; font-size: 13.5px; }
+.sb { padding: 10px 14px 12px; border-bottom: 1px solid #e3e8ee; }
+.sb h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; margin: 0 0 8px; color: #29313b; }
+.sb h3 { font-size: 12.5px; margin: 12px 0 6px; color: #29313b; }
+.sb .hint { margin: 6px 0; color: #4f5966; font-size: 12.5px; line-height: 1.4; }
+.sb .field { display: flex; flex-direction: column; gap: 3px; margin: 6px 0; font-size: 12.5px; color: #3a434f; }
+.sb .field select { font-size: 13.5px; padding: 3px; }
+.sb .row { display: flex; gap: 6px; margin: 6px 0; }
+.sb .row.wrap, .btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.sb button { font-size: 12.5px; padding: 4px 8px; }
+.sb button.warn { border-color: #b4532a; color: #8a3b17; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.seg { display: flex; gap: 12px; flex-wrap: wrap; }
+.nowline { margin: 4px 0 8px; padding: 6px 8px; background: #f3ecff; border-radius: 6px; color: #3a2463; }
+.toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: #1f2630; color: #fff;
+  padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 70vw; }
+.toast.on { opacity: 1; }
+.studio-body { flex: 1; display: flex; gap: 14px; padding: 12px 14px; min-height: 0; min-width: 0; background: #2a2f36; }
 .spane { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .spane-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .ppane { flex: none; display: flex; flex-direction: column; max-height: 100%; overflow: auto; }
@@ -108,7 +122,7 @@ body.studio .devmain { flex: 1; display: flex; flex-direction: column; min-heigh
 .panehead a { color: #cfe3ff; margin-left: auto; }
 .panehead .muted { color: #aab3bf; }
 .ppane .phone { resize: none; flex: none; }
-.legend { margin: 0; padding: 6px 14px; font-size: 12.5px; background: #fff; border-top: 1px solid #d5dbe3; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.legend { margin: 0; padding: 10px 14px; font-size: 12px; line-height: 2; color: #3a434f; }
 
 /* ---- design directions ---- */
 .matrix { border-collapse: collapse; width: 100%; }

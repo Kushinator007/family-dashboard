@@ -5,7 +5,8 @@ Development only (workstation, never the Pi). Nothing from the reference is part
 it is cloned into ./.reference/ (git-ignored), built there, and run on 127.0.0.1 with simulated
 hardware and generated demo content. The source repository is never modified.
 
-    python scripts/reference.py prepare --source <path-or-git-url>   # clone/update + build (needs Node 20+)
+    python scripts/reference.py prepare --source <path-or-git-url>   # clone + build the pinned commit (needs Node 20+)
+    python scripts/reference.py prepare --commit <sha>                # build another commit (default: PINNED)
     python scripts/reference.py run                                   # 127.0.0.1:8100, Ctrl+C stops
     python scripts/reference.py reset                                 # delete its demo data
 
@@ -30,6 +31,9 @@ SRC = REF / "familyframe"
 DATA = REF / "data"
 CREDS = REF / "demo-admin.json"
 BRANCH = "familyframe"
+# The original FamilyFrame commit that the reference, the screenshots and docs/proposals/INTEGRATION-PLAN.md
+# are based on. Change it deliberately (and re-run prepare) when the original moves on.
+PINNED = "0700ccc032497e554f7903369c1ce158342f6b51"
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("FF_REFERENCE_PORT", "8100"))
 WINDOWS = os.name == "nt"
@@ -54,17 +58,21 @@ def run(cmd: list[str], cwd: Path | None = None) -> None:
         fail(f"command failed: {' '.join(cmd)}")
 
 
-def prepare(source: str) -> None:
+def head() -> str:
+    out = subprocess.run(["git", "-C", str(SRC), "rev-parse", "HEAD"], capture_output=True, text=True)
+    return out.stdout.strip()
+
+
+def prepare(source: str, commit: str = PINNED) -> None:
     REF.mkdir(exist_ok=True)
     if (SRC / ".git").exists():
         say(f"Updating {SRC} from its origin ({source} at clone time)")
         run(["git", "-C", str(SRC), "fetch", "-q", "origin", BRANCH])
-        run(["git", "-C", str(SRC), "checkout", "-q", "--detach", f"origin/{BRANCH}"])
     else:
         say(f"Cloning {source} (branch {BRANCH}) into {SRC}")
         run(["git", "clone", "-q", "--branch", BRANCH, source, str(SRC)])
-    rev = subprocess.run(["git", "-C", str(SRC), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
-    say(f"Reference at commit {rev.stdout.strip()}")
+    run(["git", "-C", str(SRC), "checkout", "-q", "--detach", commit])
+    say(f"Reference at commit {head()[:12]}" + (" (pinned)" if head() == PINNED else " (NOT the pinned commit)"))
     if not VPY.exists():
         run([sys.executable, "-m", "venv", str(SRC / ".venv")])
     say("Installing its backend requirements into its own venv")
@@ -98,6 +106,9 @@ def ensure_demo_admin() -> None:
 def start(quiet: bool = False) -> subprocess.Popen:
     if not VPY.exists() or not (SRC / "frontend" / "dist" / "display.html").exists():
         fail("Not prepared. Run: python scripts/reference.py prepare --source <path-or-git-url>")
+    if head() != PINNED:
+        say(f"WARNING: reference is at {head()[:12]}, not the pinned {PINNED[:12]}. "
+            "Run: python scripts/reference.py prepare")
     DATA.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, FF_ENV="dev", FF_DEMO="1", FF_HARDWARE="mock", FF_HOST=HOST, FF_PORT=str(PORT),
                FF_DATA_DIR=str(DATA), PYTHONPATH=str(SRC / "backend"), PYTHONUNBUFFERED="1")
@@ -132,22 +143,27 @@ def stop_proc(proc: subprocess.Popen) -> None:
             proc.wait(10)
 
 
+def reset() -> None:
+    shutil.rmtree(DATA, ignore_errors=True)
+    CREDS.unlink(missing_ok=True)
+    say("Reference demo data deleted; it is regenerated on the next run.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prepare")
     p.add_argument("--source", help="path or git URL of the original repository (needed for the first clone)")
+    p.add_argument("--commit", default=PINNED, help=f"commit to build (default: the pinned {PINNED[:7]})")
     sub.add_parser("run")
     sub.add_parser("reset")
     args = ap.parse_args()
     if args.cmd == "prepare":
         if not args.source and not (SRC / ".git").exists():
             fail("First time: pass --source <path-or-git-url> of the original FamilyFrame repository.")
-        prepare(args.source or "existing clone")
+        prepare(args.source or "existing clone", args.commit)
     elif args.cmd == "reset":
-        shutil.rmtree(DATA, ignore_errors=True)
-        CREDS.unlink(missing_ok=True)
-        say("Reference demo data deleted; it is regenerated on the next run.")
+        reset()
     else:
         proc = start()
         try:

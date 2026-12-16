@@ -13,7 +13,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Body, HTTPException
+from fastapi.responses import RedirectResponse
 
 ROOT = Path(__file__).resolve().parents[2]
 CREDS = ROOT / ".reference" / "demo-admin.json"
@@ -31,6 +32,52 @@ DIRECTIONS: dict[str, dict[str, Any]] = {
                                                           "show_captions": True}},
 }
 MOCK_ACTIONS = {"wifi-down", "wifi-up", "time-unsynced", "time-synced", "reminder", "message", "hotspot-watchdog"}
+
+# Appearance settings the studio can change, with the values the original accepts (services/settings.py).
+APPEARANCE: dict[str, list] = {
+    "theme": ["cream", "light", "dark", "auto"],
+    "accent": ["terracotta", "sage", "ocean", "plum", "sand"],
+    "font": ["serif", "sans"],
+    "photo_fit": ["fill", "fit", "crop"],
+    "ui_scale": [0.8, 0.9, 1.0, 1.1, 1.25],
+    "clock_24h": [False, True],
+    "photo_clock_overlay": [True, False],
+    "show_captions": [True, False],
+}
+DEFAULT_APPEARANCE = {"theme": "cream", "accent": "terracotta", "font": "serif", "photo_fit": "fill", "ui_scale": 1.0,
+                      "clock_24h": False, "photo_clock_overlay": True, "show_captions": True}
+
+# Extra scenes created in the reference's demo data so every layout and widget can be reviewed
+# (the built-in set leaves out the noticeboard layout and several widgets). Names start with
+# REVIEW so they're easy to tell apart and to remove.
+REVIEW = "Review · "
+REVIEW_SCENES: list[tuple[str, str, dict]] = [
+    ("Layout: Photo with clock", "dashboard", {"layout": "photo-clock"}),
+    ("Layout: Photo & household", "dashboard", {"layout": "split"}),
+    ("Layout: Calendar focus", "dashboard", {"layout": "calendar-focus"}),
+    ("Layout: Clock & events", "dashboard", {"layout": "clock-agenda"}),
+    ("Layout: Family noticeboard", "dashboard", {"layout": "noticeboard"}),
+    ("Layout: Everything", "dashboard", {"layout": "multi"}),
+    ("Widgets 1: clock, photo, agenda, list, notes, month", "dashboard", {"layout": "multi", "widgets": {
+        "a": {"type": "clock", "config": {"style": "compact"}}, "b": {"type": "photo"},
+        "c": {"type": "agenda", "config": {"days": 5}}, "d": {"type": "checklist"}, "e": {"type": "notes"},
+        "f": {"type": "month"}}}),
+    ("Widgets 2: date, message, text, countdown, dates", "dashboard", {"layout": "multi", "widgets": {
+        "a": {"type": "date"}, "b": {"type": "message"}, "c": {"type": "text", "config": {"text": "Welcome home"}},
+        "d": {"type": "countdown"}, "e": {"type": "birthdays"}, "f": {"type": "clock", "config": {"style": "analog"}}}}),
+    ("Clock: date", "clock", {"style": "date"}),
+    ("Clock: over photo", "clock", {"style": "photo"}),
+    ("Calendar: agenda", "calendar", {"view": "agenda"}),
+]
+PHONE_PAGES = [
+    ("", "Home"), ("photos", "Photos"), ("photos/album/all", "Photos: all"), ("photos/album/favorites", "Photos: favourites"),
+    ("calendar", "Calendar"), ("calendar/new", "Calendar: new event"), ("lists", "Lists"), ("frame", "Frame"),
+    ("frame/appearance", "Frame: appearance"), ("frame/slideshow", "Frame: slideshow"),
+    ("frame/schedule", "Frame: schedules"), ("frame/scene/new", "Frame: new screen"), ("settings", "Settings"),
+    ("settings/people", "Settings: people"), ("settings/wifi", "Settings: Wi-Fi"),
+    ("settings/storage", "Settings: storage"), ("settings/backup", "Settings: backup"),
+    ("settings/system", "Settings: system"),
+]
 
 router = APIRouter(prefix="/dev/api/reference", include_in_schema=False)
 
@@ -82,21 +129,79 @@ class Reference:
 ref = Reference()
 
 
+def ensure_review_scenes() -> int:
+    """Create the REVIEW scenes that are missing. Returns how many were created."""
+    scenes = ref.call("GET", "/api/scenes")
+    have = {s["name"] for s in scenes}
+    wanted = {REVIEW + name for name, _, _ in REVIEW_SCENES}
+    made = 0
+    for name, kind, config in REVIEW_SCENES:
+        if REVIEW + name not in have:
+            ref.call("POST", "/api/scenes", {"name": REVIEW + name, "type": kind, "config": config})
+            made += 1
+    seen: set[str] = set()
+    for s in scenes:   # tidy up duplicates and review scenes this version no longer defines
+        if s["name"].startswith(REVIEW) and (s["name"] in seen or s["name"] not in wanted):
+            ref.call("DELETE", f"/api/scenes/{s['id']}")
+        seen.add(s["name"])
+    return made
+
+
+def _group(s: dict) -> str:
+    if s["name"].startswith(REVIEW):
+        return "Review: layouts" if "Layout:" in s["name"] else "Review: widgets and styles"
+    return "Built-in screens" if s.get("builtin") else "Screens added on the phone"
+
+
 @router.get("")
 def status() -> dict:
     c = ref.creds()
     if not c:
         return {"running": False}
     try:
+        ensure_review_scenes()
         scenes = ref.call("GET", "/api/scenes")
         program = ref.call("GET", "/api/program")
         settings = ref.call("GET", "/api/settings")
     except HTTPException as e:
         return {"running": False, "error": e.detail}
+    prog = program.get("program", program) if isinstance(program, dict) else {}
     return {"running": True, "base": ref.base(), "username": c["username"], "password": c["password"],
-            "scenes": [{"id": s["id"], "type": s["type"], "name": s["name"]} for s in scenes],
-            "program": program, "directions": {k: v["label"] for k, v in DIRECTIONS.items()},
-            "appearance": {k: settings.get(k) for k in ("theme", "font", "accent", "photo_fit")}}
+            "scenes": [{"id": s["id"], "type": s["type"], "name": s["name"], "group": _group(s)} for s in scenes],
+            "program": program, "now": {"source": prog.get("source"), "label": prog.get("label"),
+                                        "night": prog.get("night")},
+            "directions": {k: v["label"] for k, v in DIRECTIONS.items()},
+            "appearance": {k: settings.get(k) for k in APPEARANCE}, "appearance_options": APPEARANCE,
+            "phone_pages": [{"hash": h, "label": label} for h, label in PHONE_PAGES]}
+
+
+@router.post("/appearance")
+def appearance(body: dict = Body(...)) -> dict:
+    """Change one or more appearance settings (only the keys and values listed in APPEARANCE)."""
+    patch = {k: v for k, v in body.items() if k in APPEARANCE and v in APPEARANCE[k]}
+    if not patch or len(patch) != len(body):
+        raise HTTPException(422, "unknown appearance setting or value")
+    ref.call("PATCH", "/api/settings", patch)
+    return {"ok": True, **patch}
+
+
+@router.post("/restore-defaults")
+def restore_defaults() -> dict:
+    """Back to the representative demo state: usual schedule, direction A, no messages, review scenes present."""
+    ref.call("DELETE", "/api/program/override")
+    ref.call("PATCH", "/api/settings", DEFAULT_APPEARANCE)
+    cleared = clear_messages()["dismissed"]
+    made = ensure_review_scenes()
+    return {"ok": True, "messages_dismissed": cleared, "review_scenes_created": made}
+
+
+@router.post("/message/{style}")
+def send_message(style: str) -> dict:
+    """A sample family message on the frame: banner or full screen."""
+    if style not in ("banner", "fullscreen"):
+        raise HTTPException(404, "unknown style")
+    text = "Dinner's at 7 tonight. See you there!" if style == "banner" else "Happy birthday, Robin! 🎂"
+    return ref.call("POST", "/api/messages", {"text": text, "style": style, "minutes": 60})
 
 
 @router.post("/show/{scene_id}")
@@ -132,3 +237,29 @@ def mock(action: str) -> dict:
     if action not in MOCK_ACTIONS:
         raise HTTPException(404, "unknown action")
     return ref.call("POST", f"/dev/mock/{action}", auth=False)
+
+
+@router.get("/phone-login")
+def phone_login(page: str = "") -> RedirectResponse:
+    """Open the original's phone app signed in as the demo admin.
+
+    Signs in server-side with a fresh session and hands the browser that session's cookie
+    (cookies are per host, not per port, so 127.0.0.1:8100 receives it). Its name, ff_session,
+    differs from production's fd_session, so the two never mix. Local demo data only."""
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    c = ref.creds() or {}
+    req = urllib.request.Request(ref.base() + "/api/auth/login", method="POST",
+                                 data=json.dumps({"username": c.get("username"), "password": c.get("password")}).encode(),
+                                 headers={"Content-Type": "application/json"})
+    try:
+        opener.open(req, timeout=5).read()
+    except (urllib.error.URLError, OSError) as e:
+        raise HTTPException(503, f"Reference not reachable: {e}") from e
+    token = next((ck.value for ck in jar if ck.name == "ff_session"), None)
+    if not token:
+        raise HTTPException(502, "Reference sign-in returned no session")
+    page = page if all(ch.isalnum() or ch in "/-_" for ch in page) else ""
+    response = RedirectResponse(f"{ref.base()}/app/#/{page}", status_code=303)
+    response.set_cookie("ff_session", token, httponly=True, samesite="lax", path="/")
+    return response

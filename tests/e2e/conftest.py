@@ -1,5 +1,5 @@
-"""Browser tests: start the real app (dev mode) on a free localhost port and
-drive it with Playwright. Skipped when requirements-e2e.txt isn't installed.
+"""Browser tests: start the dev server (production app + dev tools, demo data in a
+throwaway database) on a free localhost port and drive it with Playwright. Skipped when requirements-e2e.txt isn't installed.
 
 Browser: Playwright's own Chromium if installed, else Chrome, else Edge.
 Force one with FF_BROWSER_CHANNEL=chrome|msedge|chromium.
@@ -28,8 +28,10 @@ def _free_port() -> int:
 @pytest.fixture(scope="session")
 def base_url():
     port = _free_port()
-    env = dict(os.environ, FAMILY_DASHBOARD_DEV="1")
-    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
+    import tempfile
+    data = tempfile.mkdtemp(prefix="fd-e2e-")
+    env = dict(os.environ, DASHBOARD_DB=os.path.join(data, "dashboard.db"))
+    proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.dev.server:app", "--host", "127.0.0.1",
                              "--port", str(port)], cwd=ROOT, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     url = f"http://127.0.0.1:{port}"

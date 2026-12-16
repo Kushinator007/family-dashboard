@@ -4,10 +4,12 @@
     python scripts/dev.py --open     # also open the dev landing page
     python scripts/dev.py --stop     # stop one started in another terminal
     python scripts/dev.py --reference  # also run the original FamilyFrame for comparison
+    python scripts/dev.py --reset-demo # start from fresh demo data
 
 What it does: checks Python, creates ./.venv and installs requirements-dev.txt
-if needed (nothing global), starts the real app with FAMILY_DASHBOARD_DEV=1 on
-127.0.0.1 with auto-reload, waits for /healthz, prints the URLs. Standard
+if needed (nothing global), starts the dev wrapper (app.dev.server: the production
+app plus /dev tools) on 127.0.0.1 with auto-reload, using the demo database in
+.devdata/ (seeded on first start), waits for /healthz, prints the URLs. Standard
 library only. Never use this on the Pi.
 """
 from __future__ import annotations
@@ -103,6 +105,7 @@ def main() -> None:
     ap.add_argument("--stop", action="store_true", help="stop a dev server started by this script")
     ap.add_argument("--reference", action="store_true",
                     help="also run the original FamilyFrame (scripts/reference.py) on 127.0.0.1:8100")
+    ap.add_argument("--reset-demo", action="store_true", help="replace the dev database with fresh demo data")
     ap.add_argument("--lan", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
@@ -118,8 +121,18 @@ def main() -> None:
              f"'python scripts/dev.py --stop', or pick another port with --port.")
 
     url = f"http://{HOST}:{args.port}"
-    env = dict(os.environ, FAMILY_DASHBOARD_DEV="1", PYTHONUNBUFFERED="1")
-    cmd = [str(VPY), "-m", "uvicorn", "app.main:app", "--host", HOST, "--port", str(args.port)]
+    devdata = ROOT / ".devdata"
+    if args.reset_demo:
+        for f in devdata.glob("dashboard.db*"):
+            f.unlink()
+        for sub in ("photos", "thumbs"):
+            for f in (devdata / sub).glob("*"):
+                f.unlink()
+        print("[dev] Demo data removed; it is re-created on start.")
+    # The dev database, never the Pi's. app.dev.demo refuses to seed anything outside .devdata/.
+    env = dict(os.environ, DASHBOARD_DB=str(devdata / "dashboard.db"), PYTHONUNBUFFERED="1")
+    env.pop("DASHBOARD_PHOTOS", None)
+    cmd = [str(VPY), "-m", "uvicorn", "app.dev.server:app", "--host", HOST, "--port", str(args.port)]
     if not args.no_reload:
         cmd += ["--reload", "--reload-dir", "app"]
     log = open(LOGFILE, "w")
@@ -138,22 +151,30 @@ def main() -> None:
         sys.path.insert(0, str(ROOT / "scripts"))
         import reference  # noqa: PLC0415 - dev-only helper next to this script
 
+        if args.reset_demo:
+            reference.reset()
         ref_proc = reference.start(quiet=True)
         PIDFILE.write_text(f"{proc.pid} {ref_proc.pid}")
     ref_lines = (f"      Reference app       http://{HOST}:{reference.PORT}/display  and  /app/"
                  f"  (sign in: {reference.DEMO_ADMIN['username']} / {reference.DEMO_ADMIN['password']})\n"
                  if ref_proc else "")
+    from importlib import import_module  # noqa: PLC0415
+    sys.path.insert(0, str(ROOT))
+    try:
+        demo_pw = import_module("app.dev.demo").DEMO_PASSWORD
+    except Exception:  # noqa: BLE001 - only for the banner
+        demo_pw = "(see docs/DEVELOPMENT.md)"
     print(f"""
-[dev] Family Dashboard is running (development mode, simulated hardware)
+[dev] Family Dashboard is running (development mode, demo data, simulated hardware)
+      Studio              {url}/dev/studio      <- start here
       Dev home            {url}/dev
-      Studio              {url}/dev/studio
       Design directions   {url}/dev/directions
-      Frame display       {url}/display
-      Touchscreen sim     {url}/dev/simulator
-      Phone + display     {url}/dev/phone
       Interface gallery   {url}/dev/gallery
-      Phone app           {url}/   (not built yet: redirects to /display)
+      Touchscreen sim     {url}/dev/simulator
+      Kiosk display       {url}/display
+      Phone pages         {url}/dev/login/Alex?next=/tasks   (demo users Alex, Sam, Robin, Admin; password {demo_pw})
 {ref_lines}      Log file            {LOGFILE}
+      Demo database       {devdata / "dashboard.db"}
 [dev] Bound to {HOST} only. Press Ctrl+C to stop.
 """, flush=True)
     if args.open:

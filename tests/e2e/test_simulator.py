@@ -125,11 +125,13 @@ def test_phone_preview_sizes(page, base_url):
     assert size() == 820 - 24
 
 
-def test_gallery_renders_every_existing_view(page, base_url):
+def test_gallery_renders_every_production_view(page, base_url):
     page.goto(base_url + "/dev/gallery")
-    tiles = page.locator(".tile:not(.missing) iframe")
-    assert tiles.count() == 5
-    for i in range(tiles.count()):
-        tiles.nth(i).scroll_into_view_if_needed()
-        assert page.frame_locator(".tile:not(.missing) iframe").nth(i).locator("#clock").count() == 1
-    assert page.locator(".tile.missing").count() >= 6
+    frames = page.locator(".tile:not(.missing) iframe")
+    assert frames.count() == 10
+    expect = ["#clock"] * 4 + ["form[action='/login']", "#tasks, main", "main", "main", "main", "main"]
+    for i, sel in enumerate(expect):
+        frames.nth(i).scroll_into_view_if_needed()
+        page.frame_locator(".tile:not(.missing) iframe").nth(i).locator(sel).first.wait_for(timeout=10000)
+    titles = page.locator(".tile:not(.missing) figcaption a").all_inner_texts()
+    assert "Reminders" in titles and "Status page" in titles

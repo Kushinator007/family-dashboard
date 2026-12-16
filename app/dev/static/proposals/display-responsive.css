@@ -1,0 +1,39 @@
+/* PROPOSAL (dev only, not deployed): make the production kiosk page scale with the screen.
+ *
+ * Loaded after app/static/display.css by /dev/proposals/display, which renders the production
+ * template, data and scripts unchanged. Every fixed pixel size in display.css is re-expressed as
+ * N × --u, where --u is one design pixel at 1024 × 600 (the ROADOM panel). So at 1024 × 600 the
+ * page is pixel-identical to production; on other screens everything scales together and nothing
+ * is pushed off the top. Portrait stacks the two columns.
+ *
+ * To adopt: append these rules to app/static/display.css (or replace the px values in place).
+ */
+:root { --u: min(100vw / 1024, 100vh / 600); }
+
+.display { gap: calc(24 * var(--u)); padding: 0 calc(32 * var(--u)); }
+.clock { font-size: calc(130 * var(--u)); }
+.date { font-size: calc(38 * var(--u)); margin-top: calc(14 * var(--u)); }
+.weather { font-size: calc(26 * var(--u)); margin-top: calc(10 * var(--u)); }
+.weather .now { font-size: calc(34 * var(--u)); }
+.weather .hl { font-size: calc(20 * var(--u)); margin-top: calc(2 * var(--u)); }
+.events { margin: calc(26 * var(--u)) auto 0; max-width: calc(470 * var(--u)); }
+.event { gap: calc(10 * var(--u)); font-size: calc(22 * var(--u)); padding: calc(5 * var(--u)) calc(12 * var(--u));
+         margin-bottom: calc(4 * var(--u)); border-radius: calc(12 * var(--u)); }
+.event .dot { width: calc(12 * var(--u)); height: calc(12 * var(--u)); }
+.event .when { font-size: calc(19 * var(--u)); }
+.tasks { margin: calc(32 * var(--u)) 0; padding: calc(18 * var(--u)) calc(22 * var(--u)); border-radius: calc(20 * var(--u)); }
+.tasks h2 { margin: 0 0 calc(10 * var(--u)); font-size: calc(26 * var(--u)); }
+.tasks li { gap: calc(12 * var(--u)); padding: calc(7 * var(--u)) 0; font-size: calc(25 * var(--u)); }
+.check { width: calc(44 * var(--u)); height: calc(44 * var(--u)); border-width: max(2px, calc(3 * var(--u)));
+         font-size: calc(26 * var(--u)); }
+.who { font-size: calc(15 * var(--u)); padding: calc(2 * var(--u)) calc(8 * var(--u)); border-radius: calc(10 * var(--u)); }
+.due { font-size: calc(17 * var(--u)); }
+.empty { font-size: calc(22 * var(--u)); }
+
+/* Portrait (e.g. the panel mounted upright): clock on top, reminders below, scaled to 600 × 1024. */
+@media (orientation: portrait) {
+  :root { --u: min(100vw / 600, 100vh / 1024); }
+  .display { flex-direction: column; justify-content: center; padding: calc(28 * var(--u)) calc(24 * var(--u)); }
+  .time { flex: none; }
+  .tasks { flex: 1; align-self: stretch; margin: 0; min-height: 0; }
+}

@@ -2,9 +2,9 @@
 {% block title %}Phone + display{% endblock %}
 {% block content %}
 <div class="note">
-  <strong>No phone app exists yet.</strong> The family view at <code>/</code> is planned for Milestone 2. Until then
-  <code>/</code> redirects to <code>/display</code>, which is what the phone frame shows. When the family view lands,
-  this page shows it with no changes needed.
+  The phone frame opens the production family pages signed in as the demo user <code>Alex</code>
+  (<code>/dev/login/Alex?next=/tasks</code>). Type another path, e.g. <code>/calendar</code>, <code>/photos</code>,
+  <code>/settings</code> or <code>/login</code>. On the Pi, phones reach these pages through Caddy over HTTPS.
 </div>
 <div class="split">
   <section class="pane">
@@ -14,12 +14,12 @@
           {% for p in phone_presets %}<option value="{{ p.w }}x{{ p.h }}">{{ p.label }}</option>{% endfor %}
         </select>
       </label>
-      <label>Path <input id="phoneurl" value="/" size="14"></label>
+      <label>Path <input id="phoneurl" value="/tasks" size="14"></label>
       <button type="button" id="phonego">Load</button>
     </div>
     <p class="muted">Drag the frame's bottom-right corner to resize it freely.</p>
     <div class="phone" id="phone">
-      <iframe id="phoneframe" src="/" title="Phone app preview"></iframe>
+      <iframe id="phoneframe" src="/dev/login/Alex?next=/tasks" title="Phone app preview"></iframe>
     </div>
     <p class="muted" id="phonesize"></p>
   </section>

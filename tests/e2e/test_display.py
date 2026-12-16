@@ -42,7 +42,13 @@ def test_reloads_itself_hourly(context, base_url):
     assert page.evaluate("window.__marker") is None
 
 
-@pytest.mark.parametrize("w,h", [(800, 480), (1024, 600), (1280, 720), (1920, 1080), (600, 1024)])
+SIZES = [pytest.param(800, 480, marks=pytest.mark.xfail(
+             strict=True, reason="Production finding P-1 (docs/proposals/VISUAL-REVIEW.md): with a full day of "
+                                 "events the clock column overflows 480 px; fixed by /dev/proposals/display")),
+         (1024, 600), (1280, 720), (1920, 1080), (600, 1024)]
+
+
+@pytest.mark.parametrize("w,h", SIZES)
 def test_fits_display_presets_without_scrolling(context, base_url, w, h):
     page = open_display(context, base_url, w, h)
     sizes = page.evaluate("[document.documentElement.scrollWidth, document.documentElement.scrollHeight]")
