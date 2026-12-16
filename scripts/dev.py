@@ -1,0 +1,162 @@
+"""Start the local development environment (Mac, Windows or Linux workstation).
+
+    python scripts/dev.py            # start, Ctrl+C to stop
+    python scripts/dev.py --open     # also open the dev landing page
+    python scripts/dev.py --stop     # stop one started in another terminal
+
+What it does: checks Python, creates ./.venv and installs requirements-dev.txt
+if needed (nothing global), starts the real app with FAMILY_DASHBOARD_DEV=1 on
+127.0.0.1 with auto-reload, waits for /healthz, prints the URLs. Standard
+library only. Never use this on the Pi.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+import webbrowser
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+VENV = ROOT / ".venv"
+WINDOWS = os.name == "nt"
+VPY = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
+PIDFILE = VENV / "dev-server.pid"
+LOGFILE = VENV / "dev-server.log"
+HOST = "127.0.0.1"
+
+
+def fail(msg: str) -> None:
+    print(f"\n[dev] ERROR: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def ensure_venv() -> None:
+    if sys.version_info < (3, 10):
+        fail(f"Python 3.10+ needed, found {sys.version.split()[0]}.")
+    if not VPY.exists():
+        print("[dev] Creating .venv ...")
+        subprocess.run([sys.executable, "-m", "venv", str(VENV)], check=True)
+    reqs = b"".join((ROOT / f).read_bytes() for f in ("requirements.txt", "requirements-dev.txt"))
+    digest = hashlib.sha256(reqs).hexdigest()
+    stamp = VENV / ".dev-requirements.sha256"
+    if not stamp.exists() or stamp.read_text().strip() != digest:
+        print("[dev] Installing requirements-dev.txt into .venv ...")
+        r = subprocess.run([str(VPY), "-m", "pip", "install", "-q", "-r", str(ROOT / "requirements-dev.txt")])
+        if r.returncode:
+            fail("pip install failed (see output above).")
+        stamp.write_text(digest)
+
+
+def port_in_use(port: int) -> bool:
+    with socket.socket() as s:
+        return s.connect_ex((HOST, port)) == 0
+
+
+def wait_healthy(url: str, proc: subprocess.Popen, timeout: float = 30) -> bool:
+    end = time.time() + timeout
+    while time.time() < end:
+        if proc.poll() is not None:
+            return False
+        try:
+            with urllib.request.urlopen(url + "/healthz", timeout=1) as r:
+                if r.status == 200:
+                    return True
+        except OSError:
+            time.sleep(0.3)
+    return False
+
+
+def kill_tree(pid: int) -> None:
+    if WINDOWS:  # uvicorn --reload runs a child worker; take the whole tree
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+
+def stop() -> None:
+    if not PIDFILE.exists():
+        print("[dev] No running dev server recorded.")
+        return
+    pid = int(PIDFILE.read_text())
+    kill_tree(pid)
+    PIDFILE.unlink(missing_ok=True)
+    print(f"[dev] Stopped dev server (pid {pid}).")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Family Dashboard development environment")
+    ap.add_argument("--port", type=int, default=8000)
+    ap.add_argument("--open", action="store_true", help="open the dev landing page in a browser")
+    ap.add_argument("--no-reload", action="store_true", help="don't restart on code changes")
+    ap.add_argument("--stop", action="store_true", help="stop a dev server started by this script")
+    ap.add_argument("--lan", action="store_true", help=argparse.SUPPRESS)
+    args = ap.parse_args()
+
+    if args.stop:
+        return stop()
+    if args.lan:
+        fail("LAN access is not enabled. CLAUDE.md forbids running a dev server on a network interface;\n"
+             "a proposal is in docs/DECISIONS.md and needs Anton's approval first.")
+
+    ensure_venv()
+    if port_in_use(args.port):
+        fail(f"Port {args.port} on {HOST} is already in use. Stop that process, run "
+             f"'python scripts/dev.py --stop', or pick another port with --port.")
+
+    url = f"http://{HOST}:{args.port}"
+    env = dict(os.environ, FAMILY_DASHBOARD_DEV="1", PYTHONUNBUFFERED="1")
+    cmd = [str(VPY), "-m", "uvicorn", "app.main:app", "--host", HOST, "--port", str(args.port)]
+    if not args.no_reload:
+        cmd += ["--reload", "--reload-dir", "app"]
+    log = open(LOGFILE, "w")
+    proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+                            start_new_session=not WINDOWS)
+    PIDFILE.write_text(str(proc.pid))
+
+    if not wait_healthy(url, proc):
+        kill_tree(proc.pid)
+        PIDFILE.unlink(missing_ok=True)
+        log.close()
+        fail("The app did not start. Last log lines:\n" + "\n".join(LOGFILE.read_text().splitlines()[-20:]))
+
+    print(f"""
+[dev] Family Dashboard is running (development mode, simulated hardware)
+      Dev home            {url}/dev
+      Frame display       {url}/display
+      Touchscreen sim     {url}/dev/simulator
+      Phone + display     {url}/dev/phone
+      Interface gallery   {url}/dev/gallery
+      Phone app           {url}/   (not built yet: redirects to /display)
+      Log file            {LOGFILE}
+[dev] Bound to {HOST} only. Press Ctrl+C to stop.
+""", flush=True)
+    if args.open:
+        webbrowser.open(url + "/dev")
+    try:
+        while proc.poll() is None:
+            time.sleep(0.5)
+        if not PIDFILE.exists():
+            print("[dev] Stopped from another terminal (--stop).")
+            return
+        fail(f"The app exited with code {proc.returncode}. See {LOGFILE}.")
+    except KeyboardInterrupt:
+        print("\n[dev] Stopping ...")
+    finally:
+        if proc.poll() is None:
+            kill_tree(proc.pid)
+        PIDFILE.unlink(missing_ok=True)
+        log.close()
+
+
+if __name__ == "__main__":
+    main()

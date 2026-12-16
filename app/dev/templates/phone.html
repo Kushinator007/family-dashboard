@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Phone + display{% endblock %}
+{% block content %}
+<div class="note">
+  <strong>No phone app exists yet.</strong> The family view at <code>/</code> is planned for Milestone 2. Until then
+  <code>/</code> redirects to <code>/display</code>, which is what the phone frame shows. When the family view lands,
+  this page shows it with no changes needed.
+</div>
+<div class="split">
+  <section class="pane">
+    <div class="row">
+      <label>Device
+        <select id="phonepreset">
+          {% for p in phone_presets %}<option value="{{ p.w }}x{{ p.h }}">{{ p.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Path <input id="phoneurl" value="/" size="14"></label>
+      <button type="button" id="phonego">Load</button>
+    </div>
+    <p class="muted">Drag the frame's bottom-right corner to resize it freely.</p>
+    <div class="phone" id="phone">
+      <iframe id="phoneframe" src="/" title="Phone app preview"></iframe>
+    </div>
+    <p class="muted" id="phonesize"></p>
+  </section>
+  <section class="pane">
+    <div class="row"><strong>Display, 1024 × 600 at 50%</strong>
+      <a href="/dev/simulator">Open in simulator</a></div>
+    <div class="minidisplay"><iframe src="/display" title="Display preview" width="1024" height="600"></iframe></div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const phone = document.getElementById("phone"), frame = document.getElementById("phoneframe");
+  const preset = document.getElementById("phonepreset"), url = document.getElementById("phoneurl");
+  const info = document.getElementById("phonesize");
+  function apply() {
+    const [w, h] = preset.value.split("x").map(Number);
+    phone.style.width = w + "px"; phone.style.height = h + "px";
+  }
+  preset.addEventListener("change", apply);
+  document.getElementById("phonego").addEventListener("click", () => { frame.src = url.value || "/"; });
+  new ResizeObserver(() => { info.textContent = `Viewport ${phone.clientWidth} × ${phone.clientHeight}`; }).observe(phone);
+  apply();
+})();
+</script>
+{% endblock %}
