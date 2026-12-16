@@ -24,6 +24,7 @@ flowchart LR
 | Kiosk view `/display` | Glanceable, touch-friendly screen at 1024x600. Tick tasks; no settings. |
 | Family view `/` (M2+) | Mobile pages for parents: reminders, local calendar events, wallpaper. |
 | Admin view `/admin` (later) | Users, calendar sources, health, backups. Tailscale only. |
+| Kiosk watchdog | `deploy/kiosk/kiosk.sh`: clears stale Chromium locks, relaunches on exit, restarts Chromium if `/display` stops pinging `/api/v1/display/ping` for 120 s. |
 | Calendar sync (M3) | Reads 1-2 Google calendars via secret iCal URLs into a cache table, read-only. |
 | Local calendar (M3) | Events created and edited in the app itself. |
 | Backups (M4) | Nightly SQLite `.backup` + media; admin Mac pulls over Tailscale. |

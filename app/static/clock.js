@@ -11,6 +11,10 @@
   }
   tick();
   setInterval(tick, 1000);
+  // Tell the app the screen is alive; the kiosk watchdog restarts Chromium if this stops.
+  function ping() { fetch("/api/v1/display/ping", { method: "POST" }).catch(() => {}); }
+  ping();
+  setInterval(ping, 30 * 1000);
   // Reload hourly so a deployed update shows without touching the Pi.
   setTimeout(() => location.reload(), 60 * 60 * 1000);
 })();
