@@ -6,7 +6,11 @@
   <form method="post" action="/tasks/{{ task.id }}">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
     <label>Reminder <input name="title" value="{{ task.title }}" required maxlength="200"></label>
-    <label>Due date <input type="date" name="due_date" value="{{ task.due_date or '' }}"></label>
+    <div class="row2">
+      <label>Due date <input type="date" name="due_date" value="{{ task.due_date or '' }}"></label>
+      <label>Time <input type="time" name="due_time" value="{{ task.due_time or '' }}"></label>
+    </div>
+    <p class="hint">With a time, the screen pops up and chimes at that time until someone taps Done.</p>
     <label>Repeats
       <select name="repeat">
         {% for k, label in REPEATS.items() %}<option value="{{ k }}" {% if k == task.repeat %}selected{% endif %}>{{ label }}</option>{% endfor %}

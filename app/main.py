@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from app import admin, auth, calendar, db, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.8.2"
+VERSION = "0.9.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -36,6 +36,17 @@ app = FastAPI(title="Family Dashboard", version=VERSION, docs_url=None, redoc_ur
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.globals["REPEATS"] = tasks.REPEATS
+
+
+def _hm12(hhmm: str | None) -> str:
+    """'08:30' -> '8:30 AM' (US-style for the family)."""
+    if not hhmm:
+        return ""
+    h, m = int(hhmm[:2]), hhmm[3:5]
+    return f"{(h % 12) or 12}:{m} {'AM' if h < 12 else 'PM'}"
+
+
+templates.env.filters["hm12"] = _hm12
 
 STARTED_AT = time.monotonic()
 # Last time the kiosk page checked in. The kiosk watchdog (deploy/kiosk/kiosk.sh)
@@ -194,6 +205,37 @@ def display_photos(request: Request) -> JSONResponse:
     with db.get_conn() as conn:
         items = [{"url": f"/media/photos/{p['filename']}", "fit": p["fit"]} for p in photos.all_photos(conn)]
     return JSONResponse({"photos": items})
+
+
+@app.get("/display/alerts", response_class=HTMLResponse)
+def display_alerts(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        items = tasks.alerts(conn)
+    return templates.TemplateResponse(request, "_display_alerts.html", {"alerts": items[:3]})
+
+
+@app.post("/display/alerts/{task_id}/done", response_class=HTMLResponse)
+def display_alert_done(request: Request, task_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        row = conn.execute("SELECT completed_at FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is not None and row["completed_at"] is None:   # never un-tick from the pop-up
+            tasks.toggle(conn, task_id, None)
+            tasks.audit(conn, None, "kiosk", "alert-done", task_id)
+        items = tasks.alerts(conn)
+    return templates.TemplateResponse(request, "_display_alerts.html", {"alerts": items[:3]},
+                                      headers={"HX-Trigger": "tasks-changed"})
+
+
+@app.post("/display/alerts/{task_id}/snooze", response_class=HTMLResponse)
+def display_alert_snooze(request: Request, task_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        tasks.snooze(conn, task_id, 10)
+        tasks.audit(conn, None, "kiosk", "alert-snooze", task_id)
+        items = tasks.alerts(conn)
+    return templates.TemplateResponse(request, "_display_alerts.html", {"alerts": items[:3]})
 
 
 @app.get("/display/config.json")
@@ -500,7 +542,7 @@ def tasks_page(request: Request) -> HTMLResponse:
 @app.post("/tasks")
 def add_task(request: Request, title: str = Form(...), due_date: str = Form(""),
              assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
-             csrf_token: str = Form("")) -> RedirectResponse:
+             due_time: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
@@ -508,7 +550,7 @@ def add_task(request: Request, title: str = Form(...), due_date: str = Form(""),
         if title:
             task_id = tasks.create(conn, title, notes, tasks.valid_due(due_date),
                                    assignee_or_none(conn, assignee), session["user_id"],
-                                   tasks.valid_repeat(repeat))
+                                   tasks.valid_repeat(repeat), tasks.valid_time(due_time))
             tasks.audit(conn, session["user_id"], "phone", "create", task_id)
     return RedirectResponse("/tasks", status_code=303)
 
@@ -538,14 +580,15 @@ def edit_form(request: Request, task_id: int) -> Response:
 @app.post("/tasks/{task_id}")
 def save_task(request: Request, task_id: int, title: str = Form(...), due_date: str = Form(""),
               assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
-              csrf_token: str = Form("")) -> RedirectResponse:
+              due_time: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         title, notes = tasks.clean(title, notes)
         if title:
             tasks.update(conn, task_id, title, notes, tasks.valid_due(due_date),
-                         assignee_or_none(conn, assignee), tasks.valid_repeat(repeat))
+                         assignee_or_none(conn, assignee), tasks.valid_repeat(repeat),
+                         tasks.valid_time(due_time))
             tasks.audit(conn, session["user_id"], "phone", "update", task_id)
     return RedirectResponse("/tasks", status_code=303)
 

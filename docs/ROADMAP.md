@@ -78,8 +78,12 @@
 - [x] 51 automated tests
 - [x] Installed on the Pi; opened from the phone over Tailscale (v0.8.2 fixed a login loop)
 
-## Parked
-- Timed reminders with an on-screen pop-up: started on branch `wip/timed-reminders` (backend only)
+## Milestone 9: timed reminders (built, installing)
+- [x] Optional time on a reminder (phone add/edit); shown as 8:30 AM style
+- [x] At that time the screen shows a big pop-up with Done / In 10 minutes, above night mode, with a soft chime (if the monitor has speakers)
+- [x] Repeating reminders keep their time; Done ticks it everywhere
+- [x] 61 automated tests
+- [ ] Installed on the Pi; pop-up and chime checked
 
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.

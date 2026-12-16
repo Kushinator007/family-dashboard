@@ -1,0 +1,17 @@
+{% if alerts %}
+<div class="alert-overlay" data-ids="{{ alerts | map(attribute='id') | join(',') }}">
+  <div class="alert-box">
+    <div class="alert-head">Reminder</div>
+    {% for a in alerts %}
+    <div class="alert-item">
+      <div class="alert-title">{{ a.title }}</div>
+      <div class="alert-meta">{{ a.due_time | hm12 }}{% if a.assignee_name %} · {{ a.assignee_name }}{% endif %}</div>
+      <div class="alert-buttons">
+        <button class="alert-done" hx-post="/display/alerts/{{ a.id }}/done" hx-target="#alerts" hx-swap="innerHTML">Done ✓</button>
+        <button class="alert-later" hx-post="/display/alerts/{{ a.id }}/snooze" hx-target="#alerts" hx-swap="innerHTML">In 10 minutes</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

@@ -21,14 +21,16 @@
       </div>
     </section>
     <section class="tasks" id="tasks"
-             hx-get="/display/tasks" hx-trigger="every 30s" hx-swap="innerHTML">
+             hx-get="/display/tasks" hx-trigger="every 30s, tasks-changed from:body" hx-swap="innerHTML">
       {% include "_display_tasks.html" %}
     </section>
   </main>
   <div class="night" id="night" hidden></div>
+  <div id="alerts" hx-get="/display/alerts" hx-trigger="load, every 20s" hx-swap="innerHTML"></div>
   <footer class="version">v{{ version }}</footer>
   <script src="/static/clock.js"></script>
   <script src="/static/wallpaper.js"></script>
   <script src="/static/night.js"></script>
+  <script src="/static/alerts.js"></script>
 </body>
 </html>

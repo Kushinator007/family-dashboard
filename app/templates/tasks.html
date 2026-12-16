@@ -16,9 +16,13 @@
       </select>
       <button class="primary" type="submit">Add</button>
     </div>
-    <select name="repeat" aria-label="Repeats">
-      {% for k, label in REPEATS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
-    </select>
+    <div class="row">
+      <input type="time" name="due_time" aria-label="Time (optional, shows a pop-up on the screen)">
+      <select name="repeat" aria-label="Repeats">
+        {% for k, label in REPEATS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+      </select>
+    </div>
+    <p class="hint">Add a time to make the screen pop up and chime then.</p>
   </form>
 
   <ul class="list">
@@ -33,7 +37,7 @@
         <span class="meta">
           {% if t.repeat %}<span class="repeat" title="{{ REPEATS[t.repeat] }}">↻ {{ REPEATS[t.repeat] | lower }}</span>{% endif %}
           {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
-          {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{{ "Today" if t.due_date == today else t.due_date }}</span>{% endif %}
+          {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{{ "Today" if t.due_date == today else t.due_date }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}</span>{% endif %}
         </span>
       </a>
     </li>

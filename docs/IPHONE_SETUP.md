@@ -14,6 +14,8 @@ security certificate, so the connection is encrypted and Safari shows no warning
 
 **Photos:** in the app, tap **Photos** → **Choose photos** → pick a few → **Upload**. They take turns as the screen's background, changing every 5 minutes. Each preview shows how it will look on the screen. Under a photo, tap **Fill screen** to fill the screen (trims the edges) or **Show whole photo** to see all of it (dark edges), and **Delete** to remove it.
 
+**Timed reminders:** add a time to a reminder and the screen pops up (with a chime) at that time until someone taps **Done** or **In 10 minutes**.
+
 **Settings:** set the night hours (the screen dims then; tap it once to brighten for a minute) and your town for the weather.
 
 The login lasts a year on that phone. If the Pi's SD card is ever re-flashed, repeat steps 1–3

@@ -51,3 +51,16 @@ body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 /* Night mode (night.js): a dark layer over everything; one tap lifts it for a minute. */
 .night { position: fixed; inset: 0; z-index: 10; background: #000; opacity: .82; transition: opacity 1.5s ease; }
 .night[hidden] { display: block; opacity: 0; pointer-events: none; }
+/* Timed-reminder pop-up (alerts.js); sits above night mode so it's seen at any hour. */
+.alert-overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .55); }
+.alert-box { background: #fdfaf3; color: #1d2b3a; border-radius: 24px; padding: 26px 34px; width: 760px; max-width: 92vw;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+.alert-head { font-size: 22px; letter-spacing: .08em; text-transform: uppercase; color: #b26b00; font-weight: 700; }
+.alert-item + .alert-item { border-top: 1px solid #e3ddd0; margin-top: 14px; padding-top: 14px; }
+.alert-title { font-size: 46px; font-weight: 600; margin: 6px 0 2px; }
+.alert-meta { font-size: 22px; opacity: .7; }
+.alert-buttons { display: flex; gap: 16px; margin-top: 16px; }
+.alert-buttons button { font-size: 28px; padding: 16px 28px; border-radius: 16px; border: 0; }
+.alert-done { background: #2e8b57; color: #fff; flex: 1; }
+.alert-later { background: #e3ddd0; color: #1d2b3a; }

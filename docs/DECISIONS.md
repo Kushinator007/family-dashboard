@@ -4,6 +4,7 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
+| 2026-12-16 | Timed reminders alert on the screen only (pop-up + WebAudio chime; Chromium `--autoplay-policy=no-user-gesture-required`) | Implemented (M9) | Works without phones, accounts or Apple push. iPhone notifications remain a possible later step. |
 | 2026-12-16 | Admin status page on Caddy port 8090, plain HTTP, Tailscale addresses only; admin role required | Implemented (M8, Anton chose this next) | Tailscale already encrypts traffic, so no second certificate to manage. Two locks: Caddy 403s non-Tailscale addresses and the app checks the admin login. Actions that need root (update, backup, reboot) stay on SSH. |
 | 2026-12-16 | Weather from Open-Meteo (free, no API key), fetched by a 30-min systemd timer; town and settings stored in SQLite | Implemented (M7) | No account or secret to manage. Only the town's coordinates leave the house. The place is personal, so it lives in the database, not Git. |
 | 2026-12-16 | Night mode dims with a black overlay in the page (not by turning HDMI off) | Implemented (M7) | Works on any monitor and keeps touch-to-wake simple. Turning the panel off with `wlr-randr` can be added later if the dimmed glow is still too bright. |

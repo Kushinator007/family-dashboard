@@ -37,7 +37,6 @@ details { margin-top: 20px; } summary { opacity: .7; padding: 8px 0; }
 .agenda .day { font-weight: 700; padding-top: 18px; border-bottom: 0; }
 .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .repeat { color: #6a6f76; font-size: 13px; }
-form.add > select[name="repeat"] { margin-top: 8px; width: 100%; }
 .ok { color: #2e8b57; }
 .upload input[type=file] { padding: 10px; }
 .grid { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
