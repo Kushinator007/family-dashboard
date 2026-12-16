@@ -29,12 +29,13 @@ switch.** The original's design system supports exactly that (themes are colour 
 Strengths worth keeping: the night clock (dim, warm, legible), the analog clock, the 1080p month view, the phone's
 Frame page (64 px targets, plain words: "Back to usual", "Show now"), and photo screens with captions.
 
-## Proposed fixes (V1-V7)
+## Proposed fixes (V1-V8)
 
 These are targeted fixes, not a redesign:
 
-- **Patch:** [patches/familyframe-visual-fixes.patch](patches/familyframe-visual-fixes.patch), against `0700ccc`. It
-  changes 12 Svelte files: CSS plus one class toggle for V1-V6; V7 adds markup for the network states.
+- **Patch:** [patches/familyframe-product.patch](patches/familyframe-product.patch), against `0700ccc`. It
+  changes 12 Svelte files: CSS plus one class toggle for V1-V6; V7 adds markup for the network states. The same patch
+  now also carries the product additions listed under "Product additions" below.
   The Tailscale state comes from `/api/status`, which the dev wrapper previews (the integrated backend adds it).
 - **Where it is applied:** only in the git-ignored copy `.reference/familyframe-fixes`. The original repository is
   untouched.
@@ -54,6 +55,20 @@ demo data and workstation fonts.
 | V5 | Weak contrast over light photos (5) | Stronger text shadow + soft radial scrim behind the clock | 800×480: 53 → 82 px and readable over sky |
 | V7 | Touchscreen network (A2) | Badge for "No internet" and "Phones can't connect" next to "Offline"; Wi-Fi panel shows internet and Tailscale state and the Tailscale address; the panel's buttons no longer fall off a 600 px screen (sheet body scrolls, Connect beside the field, Back beside the heading, shorter list) | Back/Connect and "Set up from a phone" were cut off → fully visible; `v7-*.jpg` |
 | V6 | Secondary labels at 9-11 px (agenda headings and times, month weekday row, AM/PM, checklist counts, note authors, widget times, weather lows) | Minimum 12-13 px for these labels only; layout unchanged | Smallest text 9 → 12 px; nothing newly clipped (sweep of every scene) |
+
+| V8 | Widgets, found in a 1024×600 sweep of every scene (2026-12-16) | "Emma's birthday**turns 10**" lost its space; the countdown said "1 days" and counted down to bin day (a repeating event); its caption was 12 px | Space restored; "1 day" / "Today"; the default target is the next birthday, anniversary or one-off all-day event, falling back to the next holiday; caption ≥ 15 px |
+
+### Product additions (same patch, same copy)
+
+Screenshots: `docs/screenshots/product/`.
+
+| Addition | What it does |
+|---|---|
+| **Phone preview** | `display?preview`: the real display, scaled into the phone app. It uses the phone's own session and is read-only (no heartbeat, commands or touch). It appears on Home and Frame, following what the frame reports. The screen editor shows the unsaved draft live, kept in view while you scroll. |
+| **Widget appearance** | Each dashboard tile gets a look (Card, Plain, Colour) and a text size (Small, Normal, Large). Both are validated by the backend. Changing a tile's widget keeps its look. |
+| **New widgets** | **Weather**: matches production's weather fields (`/api/weather`). **On this day**: photos from earlier years ±3 days (`/api/photos/memories`). The countdown can target the next holiday or a chosen date. Weather and memories are fetched only while such a widget is on screen. |
+| **Touchscreen Wi-Fi** | Saved networks reconnect without retyping the password. Forget, and "Disconnect and forget" for the current network, work on the touchscreen (A2: touchscreen or admin only; phones get 403). |
+| **Shared household** | Family phones no longer see "This phone", "Change password", "Sign out" or "People & phones"; only the admin does (A1, I6 revised). |
 
 Findings 6 (direction B) and 7 (phone carousel) are design choices and are left for the direction decision (O8).
 The fixes go into `frontend/` with milestone I-3 (Svelte display).

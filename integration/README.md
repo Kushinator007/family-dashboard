@@ -11,6 +11,8 @@ This folder holds FamilyFrame integration work that is waiting for Anton's appro
 | `access/household.py` | A1: a phone arriving through Caddy from a Tailscale address is signed in as the shared "Household" person (normal session and CSRF) | `app/main.py` `login_form` (milestone A-1) |
 | `access/household-site.caddy` | A1: the Tailscale HTTPS site, Tailscale addresses only | `deploy/caddy/Caddyfile` |
 | `access/tailnet-policy.example.hujson` | A1: example tailnet policy (parents: port 443 only) | Anton's Tailscale admin console |
+| `build_frontend.py` | Reproducible build of the Svelte frontend from its lockfile, with a manifest and a byte-for-byte rebuild check; `--check` verifies a `dist/` without Node | Release process (I2) |
+| `ci/linux-validation.yml` | **Not active, not yet run.** CI on Debian Trixie, x86-64 and arm64: tests, migration rehearsal, `systemd-analyze verify`, `caddy validate`, shellcheck, app start | `.github/workflows/`, if Anton approves a CI service |
 | `rehearsal.py` | Builds a synthetic v8 database, migrates a copy, and compares every value before and after | Stays a dev tool |
 
 Run (on the workstation, not the Pi):

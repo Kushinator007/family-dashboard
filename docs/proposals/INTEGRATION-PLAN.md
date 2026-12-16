@@ -167,7 +167,7 @@ Complexity: S < 1 day, M 1-3 days, L > 3 days (one person, with tests).
 | F10 | Scenes, schedules, program, overrides | O `services/program.py`, `routers/display.py`, `services/seed.py` | `app/ff/program.py`, routes | F4, F6 | Night schedule uses production's night hours on first migration | n/a | O `test_program_sync` | Forced scene survives a schedule boundary | I1 | S | 3 |
 | F11 | Reminders API for Svelte | n/a (production logic exists) | `app/ff/routers/reminders.py` over `app/tasks.py` | F4, F5 | JSON wrappers for create, edit, toggle, snooze, alerts; SSE "tasks" topic | Two UIs editing the same rows during transition | P `test_repeat`, `test_alerts`, `test_show_options` (23) | JSON and form routes give identical results | I1 | M | 3 |
 | F12 | Weather API | n/a | `app/ff/routers/weather.py` over `app/weather.py` | F4 | n/a | n/a | P `test_settings_weather` | n/a | I1 | S | 3 |
-| F13 | Display frontend | OF `src/display/**`, `src/lib/**` | `frontend/` (source) + built `frontend/dist` | F4-F12 | Add a reminders card and timed-alert pop-up with chime (port `alerts.js` behaviour); weather widget; keep the 30 s heartbeat. Apply [visual fixes](patches/familyframe-visual-fixes.patch) | Pi memory and CPU (I3 gate) | O e2e `sync.spec` (5) → Python Playwright | 1024×600 screenshots per scene; no half rows; watchdog contract in the browser | I2, I3 | L | 4 |
+| F13 | Display frontend | OF `src/display/**`, `src/lib/**` | `frontend/` (source) + built `frontend/dist` | F4-F12 | Add a reminders card and timed-alert pop-up with chime (port `alerts.js` behaviour); weather widget; keep the 30 s heartbeat. Apply [visual fixes](patches/familyframe-product.patch) | Pi memory and CPU (I3 gate) | O e2e `sync.spec` (5) → Python Playwright | 1024×600 screenshots per scene; no half rows; watchdog contract in the browser | I2, I3 | L | 4 |
 | F14 | Phone frontend | OF `src/app/**` | same build | F5-F12 | Reminder editor (time, repeat, show-from, important, assignee); weather and night settings; hide Wi-Fi pages until O3 | iPhone PWA over Caddy's local CA (service worker needs HTTPS: Caddy already provides it) | O e2e | Phone → frame round trip over HTTPS through Caddy (staging on the Pi) | I2 | L | 5 |
 | F15 | Serving the build | O `main.py` (`page()`, manifest, sw.js, `/assets`) | `app/main.py` | F13 | `/static/ff/` for its icons (C4); `Cache-Control` as the original | n/a | n/a | Every built file served; CSP clean (axe + console) | I2 | S | 4 |
 | F16 | Retire Jinja pages | n/a | remove `app/templates/{tasks,calendar,photos,settings,edit,event_edit,login}.html` and routes | F14 accepted by parents | n/a | Muscle memory: keep redirects from old paths | P `test_app` parts move to JSON-route tests | Old URLs redirect into `/app/#/...` | I4 | S | 6 |
@@ -238,9 +238,20 @@ admin page · O5 iPhone push notifications. (O3 and O6 became A2 and A1.) See
 | ✅ Studio: Wi-Fi, internet and Tailscale failures; touchscreen Wi-Fi panel fixes (V7) | A2: touchscreen Wi-Fi, polkit instead of sudo | polkit + `nmcli` on Trixie, password hand-over, hotspot on the Pi 3B+ radio | | I-1 deploy + rollback drill | |
 | ✅ Real-Caddy proxy check (`scripts/proxy_check.py`, 23 checks) | I5: `python-dateutil`, `segno` | Benchmark I-0 / 24 h soak ([PI-BENCHMARK.md](PI-BENCHMARK.md)) | |
 | ✅ Production workflow browser tests (parity baseline) | I2: Svelte build in the repo | Touch latency, Chromium memory, temperature | |
-| ✅ Visual fixes V1-V6 for the original (patch) | I3: gate for the Svelte display | | |
+| ✅ Visual fixes V1-V8 and product additions for the original (one patch, [VISUAL-REVIEW.md](VISUAL-REVIEW.md)): phone preview, widget looks and sizes, weather and "on this day" widgets, touchscreen Wi-Fi forget, household-only settings | I3: gate for the Svelte display | | |
+| ✅ Product browser tests (13), workstation soak harness, reproducible frontend build (`integration/build_frontend.py`) | D4: CI service for Linux validation (`integration/ci/`, staged, not active); I7: CSP for the phone preview | | |
 | ✅ Two small fixes to production code, for Anton to take or drop: atomic migrations (`4aa686a`), test connections closed (`8a8393e`) | I4: phone app replaces the Jinja pages | | |
 | Next without approval: adapt the original's settings, notes/lists and program services to production column names **as staged code with tests** under `integration/`, run against a migrated fixture DB | | | |
+
+Contracts the product copy now relies on, for the port:
+
+- `GET /api/weather` returns production's `weather.current()` fields `{temp, code, high, low, rain, text}` plus
+  `units`. The copy only has demo data. In the unified app it is a few lines over `app/weather.py` (F12).
+- `GET /api/photos/memories` returns photos from earlier years within ±3 days. It reads only `photos.taken_at`.
+- The phone preview loads `/display?preview` in an iframe, so the unified app's CSP needs `frame-ancestors 'self'`
+  (as the original has; production has `'none'`, C15). Requests with a `?preview` Referer use the phone's session,
+  never the kiosk's, so in the unified app the kiosk rule (`is_local()` without the Caddy header) stays as it is.
+- `POST /api/network/forget` is allowed from the touchscreen as well as by the admin, the same rule as connect (A2).
 
 Small, reviewable steps after approval, each its own PR into `main`, each deployable and revertible:
 

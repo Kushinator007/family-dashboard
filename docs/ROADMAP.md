@@ -114,6 +114,12 @@
       finding P-2 (kiosk shows 8 reminders, no "+N more")
 - [x] Product model simplified (one shared appliance): Tailscale household access staged (A1, `integration/access/`),
       touchscreen Wi-Fi reuse planned (A2); studio simulates Wi-Fi, internet and Tailscale failures; V7 Wi-Fi panel fixes
+- [x] Pre-hardware product work on the original + patch (`familyframe-product.patch`): phone preview of the frame
+      (Home, Frame, live while editing), widget look and text size, weather and "on this day" widgets, holiday
+      countdowns, V8 widget fixes, touchscreen Wi-Fi forget and saved reconnect, account pages hidden from family phones
+- [x] Product browser tests (13: shared content, uploads, calendar, dashboards, schedules, offline, restart,
+      backup/restore, Wi-Fi, access), workstation soak harness, reproducible frontend build; Linux CI staged (inactive)
+- [x] Hardware-readiness checklist: `docs/HARDWARE-READINESS.md`
 - [ ] Anton decides A1, A2 and I1-I6: checklist in `docs/proposals/FAMILYFRAME-REVIEW.md`
 - [ ] First milestone after approval: A-1 Tailscale household access (small; works on v0.10)
 - [ ] Pi benchmark and 24 h soak run, needs Anton's go-ahead and the Pi

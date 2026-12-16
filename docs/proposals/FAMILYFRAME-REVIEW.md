@@ -22,6 +22,10 @@ password. Wi-Fi is set up on the touchscreen. The frame works fully offline.
 | ☐ | **I2** The original's Svelte display and phone app, **built on a workstation**, built files committed; no Node on the Pi. Amends "no SPA, no build step" | Approve | About 6,500 lines of tested UI exist; rewriting them in Jinja would take months | I-3, I-4 |
 | ☐ | **I3** The Svelte display goes live only after the Pi benchmark and a 24 h soak ([PI-BENCHMARK.md](PI-BENCHMARK.md)); a failure means fixing the bottleneck, not rewriting | Approve | Only Pi numbers can settle the 1 GB question | I-3 |
 | ☐ | **I4** The Svelte phone app replaces your phone pages only after the [parity checklist](INTEGRATION-PLAN.md#10-feature-parity-checklist-before-the-svelte-phone-app-replaces-the-jinja-pages-i4) is complete and the parents have used both for a week | Approve | Your pages stay the fallback until then | I-4, I-5 |
+| ☐ | **I7 (small, with I2/I3)** CSP `frame-ancestors 'self'` instead of `'none'`, so the phone app can show a live preview of the frame (same origin only) | Approve | The preview embeds `/display?preview`; no other site can frame the app | Phone preview |
+| ☐ | **D4 (optional)** a GitHub Actions workflow that checks the app on Debian Trixie, x86-64 and arm64 (`integration/ci/linux-validation.yml`, staged, inactive) | Your call | No Linux on Zach's workstation; catches dependency, systemd and Caddy problems before the Pi | Linux checks before deploys |
+
+What is already built and tested, and what still needs the Pi: [HARDWARE-READINESS.md](../HARDWARE-READINESS.md).
 
 Dev tooling D1-D3 (dev wrapper, browser tests, reference copies) runs only on workstations. Optional ideas O1-O8 can
 wait. Both are listed in [DECISIONS.md](../DECISIONS.md).

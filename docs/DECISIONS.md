@@ -63,6 +63,7 @@ Tailscale from anywhere; Wi-Fi is set up on the touchscreen. Checklist and reaso
 | I4 | The Svelte phone app replaces the Jinja form pages once it has reminder parity and the parents used both for a week. **Amends "phone pages use plain HTML forms"** | Approve | Proposed 2026-12-16 |
 | I5 | New runtime dependencies: `python-dateutil`, `segno` (pure Python; Pillow already approved) | Approve | Proposed 2026-12-16 |
 | I6 | **Revised for A1:** no individual accounts, registration, QR pairing, FamilyFrame login screens, account management or extra roles. Kept: production's sessions and CSRF, the admin password for Anton, the people list (names and colours for "for whom"), and the original's live sync (SSE). The S1 fix still applies to any ported code | Approve | Proposed 2026-12-16, revised same day |
+| I7 | With I2/I3: CSP `frame-ancestors 'self'` instead of `'none'`, so the phone app can show the live preview of the frame (`/display?preview`, same origin only; read-only, uses the phone's session) | Approve | Proposed 2026-12-16 |
 
 **Dev tooling (branch only, no effect on the Pi)**
 
@@ -70,7 +71,8 @@ Tailscale from anywhere; Wi-Fi is set up on the touchscreen. Checklist and reaso
 |---|---|---|---|
 | D1 | Dev wrapper `app.dev.server` (studio, simulator, demo data, review states) around the unchanged production app, plus `app/hardware.py`; production never imports it (tested) | Approve | In use on `familyframe-dev` |
 | D2 | Workstation-only browser tests: Playwright + axe (`requirements-e2e.txt`) | Approve | In use on `familyframe-dev` |
-| D3 | Reference instance of the original (127.0.0.1:8100) and a copy with the proposed visual fixes (8101); git-ignored, pinned; Node on the workstation only; removed after integration | Approve | In use on `familyframe-dev` |
+| D3 | Reference instance of the original (127.0.0.1:8100) and a copy with the proposed fixes and product additions (8101, own backend copy); git-ignored, pinned; Node on the workstation only; removed after integration | Approve | In use on `familyframe-dev` |
+| D4 | Optional CI: GitHub Actions on Debian Trixie, x86-64 and arm64 (tests, migration rehearsal, `systemd-analyze verify`, `caddy validate`, shellcheck). Staged at `integration/ci/linux-validation.yml`, inactive until approved | Anton's call | Proposed 2026-12-16 |
 
 **Optional, later:** O1 HEIC uploads · O2 brightness and screen power (no sudo) · O4 restore from file in the
 admin page · O5 iPhone notifications · O7 "FamilyFrame" name in the UI · O8 visual direction. (O3 → A2,

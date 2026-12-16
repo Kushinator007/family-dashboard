@@ -42,9 +42,9 @@ WINDOWS = os.name == "nt"
 VPY = SRC / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
 # Local, throwaway demo login for the reference instance's generated data. Not a real account.
 # A second, isolated copy of the same commit with the proposed visual fixes applied
-# (docs/proposals/patches/familyframe-visual-fixes.patch). Backend unchanged; own demo data.
+# (docs/proposals/patches/familyframe-product.patch). Own backend copy and demo data.
 FIXES_SRC = REF / "familyframe-fixes"
-PATCH = ROOT / "docs" / "proposals" / "patches" / "familyframe-visual-fixes.patch"
+PATCH = ROOT / "docs" / "proposals" / "patches" / "familyframe-product.patch"
 VARIANTS = {
     "ref": {"src": SRC, "port": PORT, "data": DATA, "creds": CREDS, "log": REF / "reference.log"},
     "fixes": {"src": FIXES_SRC, "port": PORT + 1, "data": REF / "data-fixes", "creds": REF / "demo-admin-fixes.json",
@@ -147,13 +147,14 @@ def start(quiet: bool = False, variant: str = "ref") -> subprocess.Popen:
         say(f"WARNING: reference is at {head()[:12]}, not the pinned {PINNED[:12]}. "
             "Run: python scripts/reference.py prepare")
     v["data"].mkdir(parents=True, exist_ok=True)
-    # The backend always comes from the pinned clone (the fixes touch only the frontend).
+    # Each variant runs its own backend: the fixes copy also changes a few backend files (preview session, memories,
+    # weather contract, widget validation). Both use the pinned clone's venv.
     env = dict(os.environ, FF_ENV="dev", FF_DEMO="1", FF_HARDWARE="mock", FF_HOST=HOST, FF_PORT=str(v["port"]),
                FF_DATA_DIR=str(v["data"]), FF_FRONTEND_DIR=str(v["src"] / "frontend" / "dist"),
-               PYTHONPATH=str(SRC / "backend"), PYTHONUNBUFFERED="1")
+               PYTHONPATH=str(v["src"] / "backend"), PYTHONUNBUFFERED="1")
     log = open(v["log"], "w")
     # reference_serve.py = `python -m familyframe` + allow framing by the dev studio (see that file)
-    proc = subprocess.Popen([str(VPY), str(ROOT / "scripts" / "reference_serve.py")], cwd=SRC / "backend", env=env,
+    proc = subprocess.Popen([str(VPY), str(ROOT / "scripts" / "reference_serve.py")], cwd=v["src"] / "backend", env=env,
                             stdout=log, stderr=subprocess.STDOUT, start_new_session=not WINDOWS)
     for _ in range(150):
         if proc.poll() is not None:

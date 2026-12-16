@@ -126,8 +126,11 @@ repo or the Pi, and its repository is only read.
   - clones into `.reference/familyframe` (git-ignored);
   - installs its Python requirements into its own venv;
   - builds its frontend.
-- **Visual fixes copy:** `python scripts/reference.py prepare-fixes`. It creates a worktree
-  `.reference/familyframe-fixes`, applies `docs/proposals/patches/familyframe-visual-fixes.patch` and builds it.
+- **Product copy ("fixes"):** `python scripts/reference.py prepare-fixes`. It creates a worktree
+  `.reference/familyframe-fixes`, applies `docs/proposals/patches/familyframe-product.patch` and builds it. The
+  patch holds the proposed visual fixes and product work (phone preview, widget appearance, new widgets, touchscreen
+  Wi-Fi forget). It changes a few backend files too, so this copy runs its own backend. After editing the copy,
+  regenerate the patch: `git -C .reference/familyframe-fixes add -N . && git -C .reference/familyframe-fixes diff 0700ccc > docs/proposals/patches/familyframe-product.patch`.
 - **Run:** `python scripts/dev.py --reference` starts both copies:
   - the original on 127.0.0.1:8100;
   - the fixes copy on 127.0.0.1:8101, if prepared.
@@ -144,6 +147,36 @@ repo or the Pi, and its repository is only read.
   other cookie on the way in, so no instance can read or overwrite another's session.
 - **Bridge:** `app/dev/reference.py` is a loopback-only bridge for the studio's controls. Every call takes
   `?target=ref|fixes`.
+
+## Product candidate: tests, soak, build
+
+These run against the product copy (`.reference/familyframe-fixes`). Each starts its own throwaway instance on a
+free 127.0.0.1 port, so the studio's instances are not touched. The network failures are simulated by the
+instance's mock hardware.
+
+- **Browser tests:** `python -m pytest tests/e2e/familyframe`. They cover:
+  - two phones and the display sharing a list live;
+  - a photo upload reaching the slideshow;
+  - a calendar event showing on the frame;
+  - building a dashboard with live preview;
+  - the preview being read-only;
+  - rotation, schedules and night mode;
+  - Wi-Fi, internet and Tailscale failures with recovery;
+  - the backend restarting with no browser error page;
+  - backup and restore;
+  - touchscreen Wi-Fi flows;
+  - access restrictions.
+
+  They are skipped if the copy isn't prepared.
+- **Its own unit tests:** `cd .reference/familyframe-fixes/backend && ../../familyframe/.venv/Scripts/python -m pytest`
+  (`bin/python` on Mac).
+- **Soak:** `python scripts/soak_familyframe.py --minutes 30`. It rotates every screen at 1024×600 and keeps a
+  simulated phone busy (list, notes, messages, uploads, network failures). It samples the display's JS heap, DOM
+  nodes and listeners, the backend's memory and the data folder, then compares the first and last quarter. This is
+  for finding leaks only: it says nothing about Pi performance.
+- **Reproducible frontend build (decision I2):** `python -m integration.build_frontend --verify` builds twice from
+  the lockfile and compares the two builds byte for byte. It writes `dist/MANIFEST.json`.
+  `--check <dist>` verifies a copy without Node, for example on the Pi.
 
 ## Design directions (`/dev/directions`)
 
