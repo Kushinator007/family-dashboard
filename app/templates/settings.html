@@ -17,7 +17,15 @@
       <label>From <input type="time" name="night_start" value="{{ s.night_start }}" required></label>
       <label>Until <input type="time" name="night_end" value="{{ s.night_end }}" required></label>
     </div>
+    <label>How dark
+      <select name="night_dim">{% for k, label in NIGHT_DIM.items() %}<option value="{{ k }}" {% if k == s.night_dim %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
     <p class="hint">While dimmed, tap the screen once to brighten it for a minute.</p>
+
+    <h2>Photos</h2>
+    <label>Change the photo
+      <select name="photo_minutes">{% for k, label in PHOTO_MINUTES.items() %}<option value="{{ k }}" {% if k == s.photo_minutes %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
 
     <h2>Weather</h2>
     <label>Town <input name="place" value="{{ s.weather_place }}" placeholder="e.g. Brooklyn, New York" maxlength="100" autocomplete="off"></label>

@@ -4,11 +4,11 @@
 {% endif %}
 <ul>
   {% for t in open %}
-  <li>
+  <li{% if t.important %} class="important"{% endif %}>
     <button class="check" hx-post="/display/tasks/{{ t.id }}/toggle" hx-target="#tasks" aria-label="Mark done"></button>
-    <span class="title">{{ t.title }}{% if t.repeat %} <span class="repeat" aria-label="repeats">↻</span>{% endif %}</span>
+    <span class="title" hx-get="/display/tasks/{{ t.id }}" hx-target="#detail" hx-swap="innerHTML">{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}{% if t.repeat %} <span class="repeat" aria-label="repeats">↻</span>{% endif %}{% if t.notes %} <span class="has-notes" aria-label="has notes">…</span>{% endif %}</span>
     {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
-    {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{% if t.due_date == today %}{{ (t.due_time | hm12) or "today" }}{% else %}{{ t.due_date[5:] }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}{% endif %}</span>{% endif %}
+    {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{% if t.due_date == today %}{{ (t.due_time | hm12) or "today" }}{% else %}{{ t.due_date | short_date }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}{% endif %}</span>{% endif %}
   </li>
   {% endfor %}
   {% for t in done_today %}

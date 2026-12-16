@@ -85,6 +85,16 @@
 - [x] 61 automated tests
 - [ ] Installed on the Pi; pop-up and chime checked
 
+## Update 0.10: more control (built, installing)
+- [x] Per reminder "Show on the screen": always / from its day / 1, 3 or 7 days before (automatic default keeps old behaviour)
+- [x] "Important" reminders: highlighted, listed first
+- [x] Phone: "Coming up, not on the screen yet" list
+- [x] Screen: tap a reminder for its notes, date, time; Done / Close (closes itself after 45 s)
+- [x] Settings: photo interval (1 min to daily), night darkness (a little dim / dim / nearly off)
+- [x] Friendlier dates ("tomorrow", "Sat", "Dec 20")
+- [x] 70 automated tests
+- [ ] Installed on the Pi and tested
+
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
 

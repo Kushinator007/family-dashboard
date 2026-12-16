@@ -38,6 +38,11 @@
     show(list[index]);
   }
 
+  // Interval comes from Settings (night.js loads /display/config.json and announces it).
+  let timer = setInterval(next, EVERY_MS), everyMs = EVERY_MS;
+  document.addEventListener("dashboard-config", (e) => {
+    const ms = (e.detail.photo_minutes || 5) * 60 * 1000;
+    if (ms !== everyMs) { everyMs = ms; clearInterval(timer); timer = setInterval(next, everyMs); }
+  });
   next();
-  setInterval(next, EVERY_MS);
 })();

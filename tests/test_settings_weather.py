@@ -42,8 +42,9 @@ def test_settings_save_geocodes_and_fetches(users, monkeypatch):
         page = c.get("/settings").text
         assert "Brooklyn, New York, United States" in page and "Now: 41°F Cloudy" in page
     with kiosk_client() as k:
-        assert k.get("/display/config.json").json() == {"night_enabled": True, "night_start": "21:30",
-                                                        "night_end": "07:00"}
+        cfg = k.get("/display/config.json").json()
+        assert cfg["night_enabled"] and cfg["night_start"] == "21:30" and cfg["night_end"] == "07:00"
+        assert cfg["photo_minutes"] == 5 and cfg["night_dim"] == 82
         html = k.get("/display/weather").text
         assert "41°" in html and "H 45°" in html and "60% rain" in html
         assert "41°" in k.get("/display").text
@@ -96,3 +97,20 @@ def test_kiosk_endpoints_refuse_lan(users):
         login(c)
         assert c.get("/display/config.json", follow_redirects=False).status_code == 303
         assert c.get("/display/weather", follow_redirects=False).status_code == 303
+
+
+def test_photo_interval_and_night_dim(users):
+    with phone_client() as c:
+        login(c)
+        c.post("/settings", data={"csrf_token": csrf(c), "night_start": "22:00", "night_end": "06:30",
+                                  "photo_minutes": "60", "night_dim": "95"})
+    with kiosk_client() as k:
+        cfg = k.get("/display/config.json").json()
+    assert cfg["photo_minutes"] == 60 and cfg["night_dim"] == 95
+    with phone_client() as c:
+        login(c)
+        c.post("/settings", data={"csrf_token": csrf(c), "night_start": "22:00", "night_end": "06:30",
+                                  "photo_minutes": "7", "night_dim": "100"})
+    with kiosk_client() as k:
+        cfg = k.get("/display/config.json").json()
+    assert cfg["photo_minutes"] == 5 and cfg["night_dim"] == 82   # bad values fall back to defaults

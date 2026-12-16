@@ -4,6 +4,8 @@ from datetime import date, datetime, timedelta, timezone
 
 MAX_TITLE = 200
 MAX_NOTES = 2000
+SHOW_OPTIONS = {"always": "Always", "0": "From its day", "1": "From the day before",
+                "3": "3 days before", "7": "A week before"}
 REPEATS = {"": "Doesn't repeat", "daily": "Every day", "weekdays": "Every weekday (Mon-Fri)",
            "weekly": "Every week", "monthly": "Every month"}
 
@@ -21,15 +23,40 @@ def local_midnight_utc(days_ago: int = 0) -> str:
 _SELECT = """SELECT t.*, u.name AS assignee_name, u.color AS assignee_color
              FROM tasks t LEFT JOIN users u ON u.id = t.assignee_user_id
              WHERE t.deleted_at IS NULL"""
-_ORDER = " ORDER BY t.due_date IS NULL, t.due_date, t.due_time IS NULL, t.due_time, t.created_at"
+_ORDER = " ORDER BY t.important DESC, t.due_date IS NULL, t.due_date, t.due_time IS NULL, t.due_time, t.created_at"
+
+
+# On screen when its "show from" window has started, except the next copy of a repeating reminder
+# that was just ticked off: the ticked one stays on screen (ticked) until the next one is due.
+_WINDOW = ("(t.show_from IS NULL OR t.due_date IS NULL"
+           " OR date(t.due_date, '-' || t.show_from || ' days') <= :today)")
+_WAITING_NEXT = ("(t.due_date > :today AND EXISTS (SELECT 1 FROM tasks p WHERE p.next_id = t.id"
+                 " AND p.completed_at IS NOT NULL AND p.deleted_at IS NULL))")
+_VISIBLE = f"({_WINDOW} AND NOT {_WAITING_NEXT})"
 
 
 def open_tasks(conn: sqlite3.Connection, today: str | None = None) -> list[sqlite3.Row]:
-    """Open reminders. With `today`, repeating ones due later are hidden until their day."""
+    """Open reminders. With `today`, only those whose "show on screen" window has started."""
     if today is None:
         return conn.execute(_SELECT + " AND t.completed_at IS NULL" + _ORDER).fetchall()
-    return conn.execute(_SELECT + " AND t.completed_at IS NULL AND (t.repeat = '' OR t.due_date IS NULL"
-                        " OR t.due_date <= ?)" + _ORDER, (today,)).fetchall()
+    return conn.execute(_SELECT + " AND t.completed_at IS NULL AND " + _VISIBLE + _ORDER,
+                        {"today": today}).fetchall()
+
+
+def upcoming(conn: sqlite3.Connection, today: str) -> list[sqlite3.Row]:
+    """Open reminders not on the screen yet (their window starts later)."""
+    # The next copy of a just-ticked repeating reminder isn't listed: the ticked one shows "next ...".
+    return conn.execute(_SELECT + f" AND t.completed_at IS NULL AND NOT {_WINDOW} AND NOT {_WAITING_NEXT}"
+                        + _ORDER, {"today": today}).fetchall()
+
+
+def parse_show(value: str | None, repeat: str) -> int | None:
+    """Form value -> show_from. '' / 'auto' = one-offs always, repeating from their day."""
+    if value == "always":
+        return None
+    if value in ("0", "1", "3", "7"):
+        return int(value)
+    return 0 if repeat else None
 
 
 def completed_since(conn: sqlite3.Connection, since_utc: str) -> list[sqlite3.Row]:
@@ -133,25 +160,39 @@ def _month_day(y: int, m: int, day: int) -> date:
     raise ValueError((y, m, day))
 
 
-def create(conn, title, notes, due, assignee_id, user_id, repeat: str = "", due_time: str | None = None) -> int:
+_AUTO = object()
+
+
+def create(conn, title, notes, due, assignee_id, user_id, repeat: str = "", due_time: str | None = None,
+           show_from=_AUTO, important: bool = False) -> int:
     if (repeat or due_time) and not due:
         due = date.today().isoformat()
+    if show_from is _AUTO:
+        show_from = 0 if repeat else None
     cur = conn.execute(
-        "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat, due_time) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (title, notes, due, assignee_id, user_id, repeat, due_time),
+        "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat, due_time, show_from, important) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (title, notes, due, assignee_id, user_id, repeat, due_time, show_from, int(bool(important))),
     )
     return cur.lastrowid
 
 
-def update(conn, task_id, title, notes, due, assignee_id, repeat: str = "", due_time: str | None = None) -> None:
+def update(conn, task_id, title, notes, due, assignee_id, repeat: str = "", due_time: str | None = None,
+           show_from=_AUTO, important: bool = False) -> None:
     if (repeat or due_time) and not due:
         due = date.today().isoformat()
+    if show_from is _AUTO:
+        show_from = 0 if repeat else None
     conn.execute(
         "UPDATE tasks SET title = ?, notes = ?, due_date = ?, assignee_user_id = ?, repeat = ?, due_time = ?, "
-        "snooze_until = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
-        (title, notes, due, assignee_id, repeat, due_time, now_utc(), task_id),
+        "show_from = ?, important = ?, snooze_until = NULL, updated_at = ? WHERE id = ? AND deleted_at IS NULL",
+        (title, notes, due, assignee_id, repeat, due_time, show_from, int(bool(important)), now_utc(), task_id),
     )
+    # Keep an already-created next occurrence of a repeating reminder in step with the edit.
+    conn.execute(
+        "UPDATE tasks SET title = ?, notes = ?, assignee_user_id = ?, due_time = ?, show_from = ?, important = ? "
+        "WHERE id = (SELECT next_id FROM tasks WHERE id = ?) AND completed_at IS NULL AND deleted_at IS NULL",
+        (title, notes, assignee_id, due_time, show_from, int(bool(important)), task_id))
 
 
 def toggle(conn, task_id, user_id) -> None:
@@ -169,10 +210,10 @@ def toggle(conn, task_id, user_id) -> None:
     next_id = None
     if row["repeat"]:
         cur = conn.execute(
-            "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat, due_time) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tasks (title, notes, due_date, assignee_user_id, created_by, repeat, due_time, "
+            "show_from, important) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (row["title"], row["notes"], next_due(row["due_date"], row["repeat"]), row["assignee_user_id"],
-             row["created_by"], row["repeat"], row["due_time"]))
+             row["created_by"], row["repeat"], row["due_time"], row["show_from"], row["important"]))
         next_id = cur.lastrowid
     conn.execute("UPDATE tasks SET completed_at = ?, completed_by = ?, next_id = ?, updated_at = ? WHERE id = ?",
                  (now_utc(), user_id, next_id, now_utc(), task_id))

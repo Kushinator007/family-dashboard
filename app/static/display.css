@@ -64,3 +64,13 @@ body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 .alert-buttons button { font-size: 28px; padding: 16px 28px; border-radius: 16px; border: 0; }
 .alert-done { background: #2e8b57; color: #fff; flex: 1; }
 .alert-later { background: #e3ddd0; color: #1d2b3a; }
+/* Important reminders and the tap-for-details card. */
+.tasks li.important .title { font-weight: 700; color: #ffd166; }
+.imp { color: #ff8a80; font-weight: 800; }
+.has-notes { opacity: .6; }
+.detail-overlay { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .55); }
+.detail-box { background: #fdfaf3; color: #1d2b3a; border-radius: 24px; padding: 26px 34px; width: 760px; max-width: 92vw; }
+.detail-title { font-size: 40px; font-weight: 600; }
+.detail-meta { font-size: 22px; opacity: .7; margin-top: 4px; }
+.detail-notes { font-size: 26px; margin-top: 14px; white-space: pre-wrap; max-height: 240px; overflow: hidden; }

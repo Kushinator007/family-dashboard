@@ -4,6 +4,7 @@ Newest first. Only entries marked **Approved** are binding.
 
 | Date | Decision | Status | Why / alternatives rejected |
 |---|---|---|---|
+| 2026-12-16 | Per-reminder `show_from` (NULL = always, N = days before due) replaces "repeating ones hide until their day"; a ticked repeating reminder stays shown (ticked) until its next copy is due | Implemented (0.10, Anton asked) | One rule covers pinning, early warnings and repeats. Existing repeating reminders migrated to "from its day", so nothing changes until someone picks another option. |
 | 2026-12-16 | Timed reminders alert on the screen only (pop-up + WebAudio chime; Chromium `--autoplay-policy=no-user-gesture-required`) | Implemented (M9) | Works without phones, accounts or Apple push. iPhone notifications remain a possible later step. |
 | 2026-12-16 | Admin status page on Caddy port 8090, plain HTTP, Tailscale addresses only; admin role required | Implemented (M8, Anton chose this next) | Tailscale already encrypts traffic, so no second certificate to manage. Two locks: Caddy 403s non-Tailscale addresses and the app checks the admin login. Actions that need root (update, backup, reboot) stay on SSH. |
 | 2026-12-16 | Weather from Open-Meteo (free, no API key), fetched by a 30-min systemd timer; town and settings stored in SQLite | Implemented (M7) | No account or secret to manage. Only the town's coordinates leave the house. The place is personal, so it lives in the database, not Git. |

@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from app import admin, auth, calendar, db, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -36,6 +36,7 @@ app = FastAPI(title="Family Dashboard", version=VERSION, docs_url=None, redoc_ur
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.globals["REPEATS"] = tasks.REPEATS
+templates.env.globals["SHOW_OPTIONS"] = tasks.SHOW_OPTIONS
 
 
 def _hm12(hhmm: str | None) -> str:
@@ -47,6 +48,22 @@ def _hm12(hhmm: str | None) -> str:
 
 
 templates.env.filters["hm12"] = _hm12
+
+
+def _short_date(iso: str | None) -> str:
+    """'2026-12-19' -> 'Sat' within the next 6 days, else 'Dec 19'."""
+    if not iso:
+        return ""
+    d = date.fromisoformat(iso)
+    days = (d - date.today()).days
+    if days == 1:
+        return "tomorrow"
+    if 1 < days <= 6:
+        return d.strftime("%a")
+    return f"{d.strftime('%b')} {d.day}"
+
+
+templates.env.filters["short_date"] = _short_date
 
 STARTED_AT = time.monotonic()
 # Last time the kiosk page checked in. The kiosk watchdog (deploy/kiosk/kiosk.sh)
@@ -181,6 +198,34 @@ def display_events(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "_display_events.html", ctx)
 
 
+@app.get("/display/tasks/{task_id}", response_class=HTMLResponse)
+def display_task_detail(request: Request, task_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        task = tasks.get_task(conn, task_id)
+    if task is None:
+        return HTMLResponse("")
+    return templates.TemplateResponse(request, "_display_detail.html", {"t": task})
+
+
+@app.get("/display/blank", response_class=HTMLResponse)
+def display_blank(request: Request) -> HTMLResponse:
+    require_local(request)
+    return HTMLResponse("")
+
+
+@app.post("/display/tasks/{task_id}/done", response_class=HTMLResponse)
+def display_detail_done(request: Request, task_id: int) -> HTMLResponse:
+    """Tick off from the detail card (never un-ticks), then close the card."""
+    require_local(request)
+    with db.get_conn() as conn:
+        row = conn.execute("SELECT completed_at FROM tasks WHERE id = ? AND deleted_at IS NULL", (task_id,)).fetchone()
+        if row is not None and row["completed_at"] is None:
+            tasks.toggle(conn, task_id, None)
+            tasks.audit(conn, None, "kiosk", "toggle", task_id)
+    return HTMLResponse("", headers={"HX-Trigger": "tasks-changed"})
+
+
 @app.post("/display/tasks/{task_id}/toggle", response_class=HTMLResponse)
 def display_toggle(request: Request, task_id: int) -> HTMLResponse:
     require_local(request)
@@ -245,7 +290,8 @@ def display_config(request: Request) -> JSONResponse:
     with db.get_conn() as conn:
         s = settings.get_all(conn)
     return JSONResponse({"night_enabled": s["night_enabled"] == "1",
-                         "night_start": s["night_start"], "night_end": s["night_end"]})
+                         "night_start": s["night_start"], "night_end": s["night_end"],
+                         "night_dim": int(s["night_dim"]), "photo_minutes": int(s["photo_minutes"])})
 
 
 @app.get("/display/weather", response_class=HTMLResponse)
@@ -266,6 +312,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResp
         wx = weather.current(conn)
         wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
     return templates.TemplateResponse(request, "settings.html", {
+        "PHOTO_MINUTES": settings.PHOTO_MINUTES, "NIGHT_DIM": settings.NIGHT_DIM,
         "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
         "saved": saved, "error": error[:200]})
 
@@ -273,13 +320,16 @@ def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResp
 @app.post("/settings")
 def save_settings(request: Request, night_enabled: str = Form(""), night_start: str = Form(""),
                   night_end: str = Form(""), place: str = Form(""), units: str = Form("F"),
+                  photo_minutes: str = Form("5"), night_dim: str = Form("82"),
                   csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         old = settings.get_all(conn)
     error = ""
-    values = {"night_enabled": "1" if night_enabled else "0", "units": "C" if units == "C" else "F"}
+    values = {"night_enabled": "1" if night_enabled else "0", "units": "C" if units == "C" else "F",
+              "photo_minutes": photo_minutes if photo_minutes in settings.PHOTO_MINUTES else "5",
+              "night_dim": night_dim if night_dim in settings.NIGHT_DIM else "82"}
     start, end = settings.valid_hhmm(night_start), settings.valid_hhmm(night_end)
     if start and end:
         values.update(night_start=start, night_end=end)
@@ -529,6 +579,7 @@ def tasks_page(request: Request) -> HTMLResponse:
         ctx = {
             "session": session,
             "open": tasks.open_tasks(conn, today),
+            "upcoming": tasks.upcoming(conn, today),
             "checked": checked,
             "done": [t for t in tasks.completed_since(conn, tasks.local_midnight_utc(days_ago=7))
                      if t["id"] not in shown],
@@ -542,7 +593,8 @@ def tasks_page(request: Request) -> HTMLResponse:
 @app.post("/tasks")
 def add_task(request: Request, title: str = Form(...), due_date: str = Form(""),
              assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
-             due_time: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+             due_time: str = Form(""), show: str = Form(""), important: str = Form(""),
+             csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
@@ -550,7 +602,8 @@ def add_task(request: Request, title: str = Form(...), due_date: str = Form(""),
         if title:
             task_id = tasks.create(conn, title, notes, tasks.valid_due(due_date),
                                    assignee_or_none(conn, assignee), session["user_id"],
-                                   tasks.valid_repeat(repeat), tasks.valid_time(due_time))
+                                   tasks.valid_repeat(repeat), tasks.valid_time(due_time),
+                                   tasks.parse_show(show, tasks.valid_repeat(repeat)), bool(important))
             tasks.audit(conn, session["user_id"], "phone", "create", task_id)
     return RedirectResponse("/tasks", status_code=303)
 
@@ -580,7 +633,8 @@ def edit_form(request: Request, task_id: int) -> Response:
 @app.post("/tasks/{task_id}")
 def save_task(request: Request, task_id: int, title: str = Form(...), due_date: str = Form(""),
               assignee: str = Form(""), notes: str = Form(""), repeat: str = Form(""),
-              due_time: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+              due_time: str = Form(""), show: str = Form(""), important: str = Form(""),
+              csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
@@ -588,7 +642,8 @@ def save_task(request: Request, task_id: int, title: str = Form(...), due_date: 
         if title:
             tasks.update(conn, task_id, title, notes, tasks.valid_due(due_date),
                          assignee_or_none(conn, assignee), tasks.valid_repeat(repeat),
-                         tasks.valid_time(due_time))
+                         tasks.valid_time(due_time), tasks.parse_show(show, tasks.valid_repeat(repeat)),
+                         bool(important))
             tasks.audit(conn, session["user_id"], "phone", "update", task_id)
     return RedirectResponse("/tasks", status_code=303)
 

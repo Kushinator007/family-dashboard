@@ -26,6 +26,7 @@
     </section>
   </main>
   <div class="night" id="night" hidden></div>
+  <div id="detail"></div>
   <div id="alerts" hx-get="/display/alerts" hx-trigger="load, every 20s" hx-swap="innerHTML"></div>
   <footer class="version">v{{ version }}</footer>
   <script src="/static/clock.js"></script>

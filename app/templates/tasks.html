@@ -22,6 +22,17 @@
         {% for k, label in REPEATS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
       </select>
     </div>
+    <details class="more">
+      <summary>More options</summary>
+      <label>Show on the screen
+        <select name="show">
+          <option value="auto" selected>Automatic (repeating: from its day; others: always)</option>
+          {% for k, label in SHOW_OPTIONS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="inline"><input type="checkbox" name="important" value="1"> Important (highlighted, listed first)</label>
+      <label>Notes <textarea name="notes" rows="2" maxlength="2000" placeholder="Shown when the reminder is tapped on the screen"></textarea></label>
+    </details>
     <p class="hint">Add a time to make the screen pop up and chime then.</p>
   </form>
 
@@ -33,11 +44,11 @@
         <button class="check" type="submit" aria-label="Mark done"></button>
       </form>
       <a class="item" href="/tasks/{{ t.id }}/edit">
-        <span class="title">{{ t.title }}</span>
+        <span class="title">{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}</span>
         <span class="meta">
           {% if t.repeat %}<span class="repeat" title="{{ REPEATS[t.repeat] }}">↻ {{ REPEATS[t.repeat] | lower }}</span>{% endif %}
           {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
-          {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{{ "Today" if t.due_date == today else t.due_date }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}</span>{% endif %}
+          {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{{ "Today" if t.due_date == today else (t.due_date | short_date) }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}</span>{% endif %}
         </span>
       </a>
     </li>
@@ -59,6 +70,26 @@
     {% endfor %}
     {% if not open and not checked %}<li class="empty">Nothing to do.</li>{% endif %}
   </ul>
+
+  {% if upcoming %}
+  <details>
+    <summary>Coming up, not on the screen yet ({{ upcoming|length }})</summary>
+    <ul class="list">
+      {% for t in upcoming %}
+      <li>
+        <a class="item" href="/tasks/{{ t.id }}/edit">
+          <span class="title">{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}</span>
+          <span class="meta">
+            <span class="due">{{ t.due_date | short_date }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}</span>
+            <span class="repeat">on screen {% if t.show_from == 0 %}that day{% else %}{{ t.show_from }} day{{ "s" if t.show_from != 1 }} before{% endif %}</span>
+            {% if t.repeat %}<span class="repeat">↻ {{ REPEATS[t.repeat] | lower }}</span>{% endif %}
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 
   {% if done %}
   <details>

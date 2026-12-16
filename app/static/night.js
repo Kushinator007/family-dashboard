@@ -15,12 +15,20 @@
     return s < e ? now >= s && now < e : now >= s || now < e;
   }
 
-  function apply() { layer.hidden = !(isNight() && Date.now() > awakeUntil); }
+  function apply() {
+    layer.style.opacity = "";
+    layer.hidden = !(isNight() && Date.now() > awakeUntil);
+    if (!layer.hidden && cfg.night_dim) layer.style.opacity = String(cfg.night_dim / 100);
+  }
 
   async function load() {
     try {
       const r = await fetch("/display/config.json", { cache: "no-store" });
-      if (r.ok) cfg = await r.json();
+      if (r.ok) {
+        cfg = await r.json();
+        window.dashboardConfig = cfg;
+        document.dispatchEvent(new CustomEvent("dashboard-config", { detail: cfg }));
+      }
     } catch (e) { /* keep last settings */ }
     apply();
   }

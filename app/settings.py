@@ -11,7 +11,12 @@ DEFAULTS = {
     "weather_lat": "",
     "weather_lon": "",
     "units": "F",            # F or C
+    "photo_minutes": "5",    # how often the wallpaper changes
+    "night_dim": "82",       # night-mode darkness in % (60 = dim, 95 = nearly off)
 }
+PHOTO_MINUTES = {"1": "Every minute", "5": "Every 5 minutes", "15": "Every 15 minutes",
+                 "60": "Every hour", "1440": "Once a day"}
+NIGHT_DIM = {"60": "A little dim", "82": "Dim", "95": "Nearly off"}
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
