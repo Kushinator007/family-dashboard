@@ -32,12 +32,17 @@ flowchart LR
 | Backups (M4) | Nightly SQLite `.backup` + media; admin Mac pulls over Tailscale. |
 
 ## Development-only components (proposed, see DECISIONS)
-Not deployed behaviour: `app/dev/` mounts `/dev/*` pages (touchscreen simulator, phone preview, gallery) and a
-simulated-hardware API only when `FAMILY_DASHBOARD_DEV=1`, which the systemd unit never sets.
+Not deployed behaviour: `app/dev/server.py` is a separate ASGI app for workstations that wraps the unchanged
+production app and adds `/dev/*` pages (studio, simulator, phone preview, gallery), demo data and a
+simulated-hardware API. The systemd unit runs `app.main:app`, which never imports `app.dev` (tested).
 `app/hardware.py` gives one interface for system readings: read-only on the device, in-memory when simulated.
 `scripts/reference.py` can run the original FamilyFrame implementation beside it for comparison (dev only).
-A proposed integration with that implementation is in `docs/proposals/FAMILYFRAME-REVIEW.md` (not approved).
 Details: `docs/DEVELOPMENT.md`.
+
+## Proposed: one product with the original FamilyFrame (not approved)
+The proposed target is one `app.main` process and one SQLite DB, migrated forward. It reuses the original's API
+modules and its prebuilt Svelte display and phone app, inside this deployment, network model, watchdog and backups.
+Plan, conflicts and milestones: `docs/proposals/INTEGRATION-PLAN.md`. Decisions I1-I6: `docs/DECISIONS.md`.
 
 ## Hardware and OS
 - Raspberry Pi 3B+, 1 GB RAM, 128 GB microSD.

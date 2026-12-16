@@ -43,17 +43,32 @@ Full reasoning, options and evidence: [proposals/FAMILYFRAME-REVIEW.md](proposal
 "In use on `familyframe-dev`" means dev-only tooling already on the branch; nothing proposed here
 runs on the Pi.
 
+Integration plan: [proposals/INTEGRATION-PLAN.md](proposals/INTEGRATION-PLAN.md). Pins: `main` @ `df415a5`,
+original `pi-display-ui` @ `0700ccc`.
+
+**Essential (needed to start integration)**
+
 | ID | Proposal | Recommendation | Status |
 |---|---|---|---|
-| P1 | Dev-only module `app/dev` (simulator, studio, previews, simulated-hardware API) mounted only when `FAMILY_DASHBOARD_DEV=1`, plus `app/hardware.py` | Approve | Proposed 2026-12-15, in use on `familyframe-dev` |
-| P2 | Workstation-only browser tests: Playwright + axe (`requirements-e2e.txt`) | Approve | Proposed 2026-12-15, in use on `familyframe-dev` |
-| P3 | Dev-only reference instance of the original FamilyFrame (`scripts/reference.py`): git-ignored clone, run on 127.0.0.1:8100; needs Node on the workstation only, to build it | Approve | Proposed 2026-12-16, in use on `familyframe-dev` |
-| P4 | Opt-in LAN mode for the **dev** server (`scripts/dev.py --lan`) to test on a real phone | Approve for Phase 1 | Proposed 2026-12-15, **not implemented** (conflicts with the CLAUDE.md dev-server rule until approved) |
-| P5 | Product scope: adopt the FamilyFrame feature set as the target, delivered in the phased roadmap | Approve phased scope | Proposed 2026-12-16 |
-| P6 | Reuse the original FamilyFrame backend (FastAPI + stdlib SQLite, already the approved stack) and its tests as the basis of this repo's app | Approve | Proposed 2026-12-16 |
-| P7 | Frontend: ship the original's Svelte 5 frontend, prebuilt on a workstation (Node never on the Pi), instead of rewriting it in Jinja + htmx. **Amends the approved core stack** | Approve, gated on a Pi measurement (P7-gate) | Proposed 2026-12-16 |
-| P8 | New runtime dependencies: Pillow, python-dateutil, segno; pi-heif optional | Approve | Proposed 2026-12-16 |
-| P9 | Live updates over Server-Sent Events; auth with admin/member/display roles, scrypt sessions, CSRF tokens, on-screen setup code and QR pairing | Approve | Proposed 2026-12-16 |
-| P10 | LAN listener for phones: bind `0.0.0.0:8000` (no extra capability), phones join by QR code; kiosk keeps using 127.0.0.1. **Changes the 127.0.0.1-only rule** | Approve option (b) | Proposed 2026-12-16 |
-| P11 | Root helper for privileged actions, phased: reboot, restart kiosk, screen power, brightness, time zone first; Wi-Fi and setup hotspot only after Pi validation | Approve phase 1 verbs only | Proposed 2026-12-16 |
-| P12 | Deployment: keep the verified desktop-Trixie kiosk and `git pull` updates; commit the built frontend until release/rollback (M4) replaces that with release archives | Approve | Proposed 2026-12-16 |
+| I1 | One backend and one database: `app.main` hosts the original FamilyFrame's API modules (adapted under `app/ff/`); the live DB moves forward with migrations 009-013 (table rebuilds with data copy, lossless password-hash conversion) | Approve | Proposed 2026-12-16 |
+| I2 | Frontend: the original's Svelte display and phone app, built on a workstation, built files committed or released; no Node on the Pi. **Amends the core stack and CLAUDE.md's "no SPA, no build step"** | Approve | Proposed 2026-12-16 |
+| I3 | Gate: the Svelte display replaces `/display` only after the Pi benchmark (like for like) and a 24 h soak pass; unit memory limits set from the results | Approve | Proposed 2026-12-16 |
+| I4 | The Svelte phone app replaces the Jinja form pages once it has reminder parity and the parents used both for a week. **Amends "phone pages use plain HTML forms"** | Approve | Proposed 2026-12-16 |
+| I5 | New runtime dependencies: `python-dateutil`, `segno` (pure Python; Pillow already approved) | Approve | Proposed 2026-12-16 |
+| I6 | Accounts: the original's roles, sessions, QR pairing and SSE live sync inside production's network model (127.0.0.1 + Caddy + `is_local()` + Tailscale admin); the original's loopback trust fixed first | Approve | Proposed 2026-12-16 |
+
+**Dev tooling (branch only, no effect on the Pi)**
+
+| ID | Proposal | Recommendation | Status |
+|---|---|---|---|
+| D1 | Dev wrapper `app.dev.server` (studio, simulator, demo data, review states) around the unchanged production app, plus `app/hardware.py`; production never imports it (tested) | Approve | In use on `familyframe-dev` |
+| D2 | Workstation-only browser tests: Playwright + axe (`requirements-e2e.txt`) | Approve | In use on `familyframe-dev` |
+| D3 | Reference instance of the original (127.0.0.1:8100) and a copy with the proposed visual fixes (8101); git-ignored, pinned; Node on the workstation only; removed after integration | Approve | In use on `familyframe-dev` |
+
+**Optional, later:** O1 HEIC uploads · O2 brightness and screen power (no sudo) · O3 Wi-Fi setup and hotspot ·
+O4 restore from file in the admin page · O5 iPhone notifications · O6 Tailscale for parents · O7 "FamilyFrame" name
+in the UI · O8 visual direction. Details in the review.
+
+**Superseded (2026-12-16):** P1-P3 → D1-D3; P5, P6, P9 → I1, I6; P7 → I2, I3; P8 → I5 (Pillow approved for M6);
+P11 → O2, O3; P12 → covered by the approved `deploy.sh`. **Withdrawn:** P4 (dev server on the LAN) and P10
+(`0.0.0.0:8000`); Caddy already gives phones HTTPS access.

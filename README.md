@@ -26,7 +26,7 @@ DASHBOARD_DB=/tmp/dev.db .venv/bin/uvicorn app.main:app --reload   # http://127.
 
 ### Without a Pi (Mac or Windows)
 
-`python scripts/dev.py --open` starts the app with a touchscreen simulator, phone preview and interface gallery at
+`python scripts/dev.py --open` starts the app with demo data, a review studio, touchscreen simulator and phone preview at
 http://127.0.0.1:8000/dev. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Install / update on the Pi
@@ -44,5 +44,5 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 | [docs/SECURITY.md](docs/SECURITY.md) | Access control, secrets, data handling |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Workstation dev environment, simulator, tests, screenshots, branches |
 | [docs/BASELINE.md](docs/BASELINE.md) | Feature inventory, interface assessment, Pi compatibility |
-| [docs/proposals/](docs/proposals/) | Proposals awaiting approval: FamilyFrame review, code reuse, visual review |
+| [docs/proposals/](docs/proposals/) | Proposals awaiting approval: FamilyFrame review and integration plan, Pi benchmark, security, code reuse, visual review |
 | [CLAUDE.md](CLAUDE.md) | Working rules for Claude Code |

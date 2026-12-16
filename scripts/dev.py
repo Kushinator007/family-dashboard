@@ -112,8 +112,8 @@ def main() -> None:
     if args.stop:
         return stop()
     if args.lan:
-        fail("LAN access is not enabled. CLAUDE.md forbids running a dev server on a network interface;\n"
-             "a proposal is in docs/DECISIONS.md and needs Anton's approval first.")
+        fail("LAN access is not available. CLAUDE.md forbids running a dev server on a network interface.\n"
+             "Test on a real phone against the Pi (Caddy HTTPS); see docs/proposals/SECURITY-REVIEW.md.")
 
     ensure_venv()
     if port_in_use(args.port):

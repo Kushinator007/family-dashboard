@@ -29,15 +29,41 @@ switch.** The original's design system supports exactly that (themes are colour 
 Strengths worth keeping: the night clock (dim, warm, legible), the analog clock, the 1080p month view, the phone's
 Frame page (64 px targets, plain words: "Back to usual", "Show now"), and photo screens with captions.
 
-## Production clock (this repo)
+## Proposed fixes (V1-V5)
 
-Unchanged until a direction is chosen. Proposal ready at `/dev/proposals/clock` (`app/dev/static/proposals/clock.css`):
+These are targeted fixes, not a redesign:
 
-- Identical at 1024×600 (180 px clock, 44 px date; tested).
-- Font sizes follow the viewport: `min(calc(100vh * 180 / 600), 26vw)`. One line in portrait and on phones
-  (tested at 7 sizes); fills a 1080p screen.
-- The clock becomes the page's `<h1>`, fixing the only axe finding. Text is always centred.
-- Screenshots: `docs/screenshots/proposal-clock/`.
+- **Patch:** [patches/familyframe-visual-fixes.patch](patches/familyframe-visual-fixes.patch), against `0700ccc`. It
+  changes 6 Svelte files, CSS only plus one class toggle.
+- **Where it is applied:** only in the git-ignored copy `.reference/familyframe-fixes`. The original repository is
+  untouched.
+- **How to review:** `python scripts/reference.py prepare-fixes`, then studio source "Original + fixes" (port 8101).
+  Toggle the source between "Original" and "Original + fixes" on the same scene.
+- **Checks:** `svelte-check` reports 0 errors.
 
-Adopting it is a one-file CSS change plus the `<h1>`. It's worth doing only if the Svelte frontend (P7) is rejected,
-since otherwise the original's clock scenes replace this page.
+Before/after screenshots are in `docs/screenshots/visual-fixes/`. They were taken at 1024×600 unless noted, with
+demo data and workstation fonts.
+
+| # | Issue (finding) | Fix | Before → after |
+|---|---|---|---|
+| V1 | Checklist rows cut in half (1) | Checklist cards show whole rows only (wrapping flex column); the header count ("5 left") tells how many | Half rows: noticeboard 2, split 1 → 0 |
+| V2 | Portrait dashboard clipping (2) | Agenda wraps by day; sticky notes clamp to 4 (or 2) lines with an ellipsis; compact clock scales with its card | Half rows 1 → 0; compact clock 32 → 49 px. The clock card still has spare space |
+| V3 | Small month text (3) | Event chips at least 14 px; fewer per day on short screens, with "+N" | 10 → 14 px |
+| V4 | Small photo-overlay clock (4) | Overlay clock `max(3.5rem, 17vmin)` | 66 → 102 px (1024×600) |
+| V5 | Weak contrast over light photos (5) | Stronger text shadow + soft radial scrim behind the clock | 800×480: 53 → 82 px and readable over sky |
+
+Findings 6 (direction B) and 7 (phone carousel) are design choices and are left for the direction decision (O8).
+The fixes go into `frontend/` with milestone I-3 (Svelte display).
+
+## Production display (this repo)
+
+- **Finding P-1:** at 800×480, a busy day's events push the clock 113 px off the top of `/display`. On the
+  1024×600 panel it fits. `tests/e2e/test_display.py` records it as a strict expected failure, so it is flagged as
+  soon as it is fixed.
+- **Proposal:** `/dev/proposals/display` renders the real production template with one extra stylesheet
+  ([display-responsive.css](../../app/dev/static/proposals/display-responsive.css)). It scales every size from the
+  1024×600 design and stacks the columns in portrait. At 1024×600 it is identical to production, element by element
+  (tested), and it fits at 800×480, 1280×720, 1920×1080 and portrait (tested). This replaces the earlier clock-only
+  proposal.
+- **Adopting it:** paste it into `app/static/display.css`. That is worth doing only if the Svelte display is not
+  adopted (I2/I3) or is delayed.

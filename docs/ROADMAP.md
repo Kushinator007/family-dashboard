@@ -101,8 +101,12 @@
 - [x] Original FamilyFrame (pi-display-ui) inspected, tests re-run (84 + 5 pass); reference instance + studio
 - [x] Branch synchronised with `main` up to 0.10 (2026-12-16); dev tools now wrap the production app without changing it
 - [x] Integration plan for Anton: `docs/proposals/INTEGRATION-PLAN.md`; decisions in `docs/DECISIONS.md` (Proposed)
+- [x] Studio: production states with demo data, every screen of the original, appearance controls, phone pages; demo reset (`dev.py --reset-demo`)
+- [x] Proposed visual fixes V1-V5 for the original (patch + before/after); responsive production display proposal; finding P-1 (800×480)
+- [x] Pi benchmark/soak plan and security review written (`docs/proposals/PI-BENCHMARK.md`, `SECURITY-REVIEW.md`)
 - [ ] Anton decides the essential integration decisions (I1-I6)
-- [ ] Pi benchmark and 24 h soak (`docs/proposals/PI-BENCHMARK.md`), needs Anton's go-ahead and the Pi
+- [ ] Pi benchmark and 24 h soak run, needs Anton's go-ahead and the Pi
+- [ ] First milestone after approval: I-1 "One database" (`INTEGRATION-PLAN.md` §6)
 
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
