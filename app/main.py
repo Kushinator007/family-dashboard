@@ -4,6 +4,7 @@ Audiences (docs/ARCHITECTURE.md):
 - Kiosk: Chromium on the Pi itself. Recognised by a localhost client address; no login.
 - Family: parents' phones on the home Wi-Fi. Log in once; session cookie + CSRF token.
 """
+import ipaddress
 import time
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
@@ -17,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from app import admin, auth, calendar, db, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -74,10 +75,22 @@ def is_local(request: Request) -> bool:
             and LAN_HEADER not in request.headers)
 
 
+_TAILNET_NETS = [ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48")]
+
+
 def via_tailnet(request: Request) -> bool:
-    """Set by Caddy's admin site, which only answers Tailscale addresses (deploy/caddy/Caddyfile)."""
-    return (request.client is not None and request.client.host in LOCAL_HOSTS
-            and request.headers.get(LAN_HEADER) == "tailnet")
+    """Set by Caddy's admin site, which only answers Tailscale addresses (deploy/caddy/Caddyfile).
+    Uvicorn trusts Caddy's X-Forwarded-For, so request.client is the real Tailscale address."""
+    if request.headers.get(LAN_HEADER) != "tailnet" or request.client is None:
+        return False
+    host = request.client.host
+    if host in LOCAL_HOSTS:
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return any(ip in net for net in _TAILNET_NETS)
 
 
 def via_https(request: Request) -> bool:

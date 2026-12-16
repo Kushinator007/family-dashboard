@@ -91,3 +91,12 @@ def test_set_role_cli(users, capsys):
     assert manage.main(["set-role", "Mom", "admin"]) == 0
     with db.get_conn() as conn:
         assert conn.execute("SELECT role FROM users WHERE name = 'Mom'").fetchone()[0] == "admin"
+
+
+def test_admin_works_with_forwarded_tailscale_address(users, monkeypatch):
+    # In production uvicorn rewrites the client to Caddy's X-Forwarded-For (the phone's 100.x address).
+    add_admin()
+    monkeypatch.setattr(admin, "summary", fake_summary)
+    with TestClient(app, client=("100.101.102.103", 5), headers=TAILNET) as c:
+        login(c, "Anton", "adminpass1")
+        assert "Restart screen browser" in c.get("/admin").text
