@@ -9,6 +9,8 @@ hardware and generated demo content. The source repository is never modified.
     python scripts/reference.py prepare --commit <sha>                # build another commit (default: PINNED)
     python scripts/reference.py run                                   # 127.0.0.1:8100, Ctrl+C stops
     python scripts/reference.py reset                                 # delete its demo data
+    python scripts/reference.py prepare-fixes                         # + a copy with the proposed visual fixes
+    python scripts/reference.py run --fixes                           # that copy, on 127.0.0.1:8101
 
 `scripts/dev.py --reference` runs it together with the dev server.
 """
@@ -39,6 +41,15 @@ PORT = int(os.environ.get("FF_REFERENCE_PORT", "8100"))
 WINDOWS = os.name == "nt"
 VPY = SRC / ".venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
 # Local, throwaway demo login for the reference instance's generated data. Not a real account.
+# A second, isolated copy of the same commit with the proposed visual fixes applied
+# (docs/proposals/patches/familyframe-visual-fixes.patch). Backend unchanged; own demo data.
+FIXES_SRC = REF / "familyframe-fixes"
+PATCH = ROOT / "docs" / "proposals" / "patches" / "familyframe-visual-fixes.patch"
+VARIANTS = {
+    "ref": {"src": SRC, "port": PORT, "data": DATA, "creds": CREDS, "log": REF / "reference.log"},
+    "fixes": {"src": FIXES_SRC, "port": PORT + 1, "data": REF / "data-fixes", "creds": REF / "demo-admin-fixes.json",
+              "log": REF / "reference-fixes.log"},
+}
 DEMO_ADMIN = {"username": "demo", "password": "demo-frame-2026", "display_name": "Demo Admin"}
 
 
@@ -85,51 +96,74 @@ def prepare(source: str, commit: str = PINNED) -> None:
     say("Ready. Start it with: python scripts/reference.py run")
 
 
-def _req(method: str, path: str, body: dict | None = None, headers: dict | None = None) -> dict:
-    req = urllib.request.Request(f"http://{HOST}:{PORT}{path}", method=method,
+def _req(method: str, path: str, body: dict | None = None, headers: dict | None = None, port: int = PORT) -> dict:
+    req = urllib.request.Request(f"http://{HOST}:{port}{path}", method=method,
                                  data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Content-Type": "application/json", **(headers or {})})
     with urllib.request.urlopen(req, timeout=5) as r:
         return json.loads(r.read() or b"{}")
 
 
-def ensure_demo_admin() -> None:
+def ensure_demo_admin(v: dict = VARIANTS["ref"]) -> None:
     """Complete first-time setup with a local demo admin so the phone app can sign in."""
-    status = _req("GET", "/api/setup/status")
+    status = _req("GET", "/api/setup/status", port=v["port"])
     if not status.get("has_admin"):
-        code = _req("GET", "/dev/display-token")["setup_code"]
-        _req("POST", "/api/setup/admin", {"setup_code": code, **DEMO_ADMIN})
+        code = _req("GET", "/dev/display-token", port=v["port"])["setup_code"]
+        _req("POST", "/api/setup/admin", {"setup_code": code, **DEMO_ADMIN}, port=v["port"])
         say("Created the demo admin for the reference instance")
-    CREDS.write_text(json.dumps({"port": PORT, **DEMO_ADMIN}))
+    v["creds"].write_text(json.dumps({"port": v["port"], **DEMO_ADMIN}))
 
 
-def start(quiet: bool = False) -> subprocess.Popen:
-    if not VPY.exists() or not (SRC / "frontend" / "dist" / "display.html").exists():
-        fail("Not prepared. Run: python scripts/reference.py prepare --source <path-or-git-url>")
+def fixes_prepared() -> bool:
+    return (FIXES_SRC / "frontend" / "dist" / "display.html").exists()
+
+
+def prepare_fixes() -> None:
+    """Second worktree of the clone at the pinned commit, with the visual-fixes patch applied and built."""
+    if not (SRC / ".git").exists():
+        fail("Prepare the reference first: python scripts/reference.py prepare --source <path-or-git-url>")
+    if not FIXES_SRC.exists():
+        run(["git", "-C", str(SRC), "worktree", "add", "-q", "--detach", str(FIXES_SRC), PINNED])
+    else:
+        run(["git", "-C", str(FIXES_SRC), "checkout", "-q", "--force", "--detach", PINNED])
+    run(["git", "-C", str(FIXES_SRC), "apply", str(PATCH)])
+    say("Building the patched frontend (npm ci + vite build)")
+    run(["npm", "ci", "--no-audit", "--no-fund", "--silent"], cwd=FIXES_SRC / "frontend")
+    run(["npm", "run", "build", "--silent"], cwd=FIXES_SRC / "frontend")
+    say("Ready. python scripts/dev.py --reference now also runs it on port " + str(VARIANTS["fixes"]["port"]))
+
+
+def start(quiet: bool = False, variant: str = "ref") -> subprocess.Popen:
+    v = VARIANTS[variant]
+    if not VPY.exists() or not (v["src"] / "frontend" / "dist" / "display.html").exists():
+        fail("Not prepared. Run: python scripts/reference.py prepare --source <path-or-git-url>"
+             + (" then: python scripts/reference.py prepare-fixes" if variant == "fixes" else ""))
     if head() != PINNED:
         say(f"WARNING: reference is at {head()[:12]}, not the pinned {PINNED[:12]}. "
             "Run: python scripts/reference.py prepare")
-    DATA.mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, FF_ENV="dev", FF_DEMO="1", FF_HARDWARE="mock", FF_HOST=HOST, FF_PORT=str(PORT),
-               FF_DATA_DIR=str(DATA), PYTHONPATH=str(SRC / "backend"), PYTHONUNBUFFERED="1")
-    log = open(REF / "reference.log", "w")
+    v["data"].mkdir(parents=True, exist_ok=True)
+    # The backend always comes from the pinned clone (the fixes touch only the frontend).
+    env = dict(os.environ, FF_ENV="dev", FF_DEMO="1", FF_HARDWARE="mock", FF_HOST=HOST, FF_PORT=str(v["port"]),
+               FF_DATA_DIR=str(v["data"]), FF_FRONTEND_DIR=str(v["src"] / "frontend" / "dist"),
+               PYTHONPATH=str(SRC / "backend"), PYTHONUNBUFFERED="1")
+    log = open(v["log"], "w")
     # reference_serve.py = `python -m familyframe` + allow framing by the dev studio (see that file)
     proc = subprocess.Popen([str(VPY), str(ROOT / "scripts" / "reference_serve.py")], cwd=SRC / "backend", env=env,
                             stdout=log, stderr=subprocess.STDOUT, start_new_session=not WINDOWS)
     for _ in range(150):
         if proc.poll() is not None:
-            fail(f"reference exited early; see {REF / 'reference.log'}")
+            fail(f"reference exited early; see {v['log']}")
         try:
-            _req("GET", "/api/health")
+            _req("GET", "/api/health", port=v["port"])
             break
         except (urllib.error.URLError, OSError):
             time.sleep(0.2)
     else:
         proc.kill()
         fail("reference did not answer /api/health within 30 s")
-    ensure_demo_admin()
+    ensure_demo_admin(v)
     if not quiet:
-        say(f"Running on http://{HOST}:{PORT}  (display: /display  phone: /app/)")
+        say(f"Running on http://{HOST}:{v['port']}  (display: /display  phone: /app/)")
         say(f"Demo sign-in: {DEMO_ADMIN['username']} / {DEMO_ADMIN['password']}")
     return proc
 
@@ -144,8 +178,9 @@ def stop_proc(proc: subprocess.Popen) -> None:
 
 
 def reset() -> None:
-    shutil.rmtree(DATA, ignore_errors=True)
-    CREDS.unlink(missing_ok=True)
+    for v in VARIANTS.values():
+        shutil.rmtree(v["data"], ignore_errors=True)
+        v["creds"].unlink(missing_ok=True)
     say("Reference demo data deleted; it is regenerated on the next run.")
 
 
@@ -155,8 +190,10 @@ def main() -> None:
     p = sub.add_parser("prepare")
     p.add_argument("--source", help="path or git URL of the original repository (needed for the first clone)")
     p.add_argument("--commit", default=PINNED, help=f"commit to build (default: the pinned {PINNED[:7]})")
-    sub.add_parser("run")
+    r = sub.add_parser("run")
+    r.add_argument("--fixes", action="store_true", help="run the copy with the proposed visual fixes (port 8101)")
     sub.add_parser("reset")
+    sub.add_parser("prepare-fixes")
     args = ap.parse_args()
     if args.cmd == "prepare":
         if not args.source and not (SRC / ".git").exists():
@@ -164,8 +201,10 @@ def main() -> None:
         prepare(args.source or "existing clone", args.commit)
     elif args.cmd == "reset":
         reset()
+    elif args.cmd == "prepare-fixes":
+        prepare_fixes()
     else:
-        proc = start()
+        proc = start(variant="fixes" if args.fixes else "ref")
         try:
             while proc.poll() is None:
                 time.sleep(0.5)

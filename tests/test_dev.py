@@ -121,7 +121,10 @@ def test_hardware_api_round_trip(dev):
 def test_reference_bridge_reports_not_running(dev, monkeypatch, tmp_path):
     from app.dev import reference
     monkeypatch.setattr(reference, "CREDS", tmp_path / "missing.json")
+    monkeypatch.setattr(reference, "CREDS_FIXES", tmp_path / "missing-fixes.json")
     assert dev.get("/dev/api/reference").json() == {"running": False}
+    assert dev.get("/dev/api/reference?target=fixes").json() == {"running": False}
+    assert dev.get("/dev/api/reference?target=../etc").status_code == 404
     assert dev.post("/dev/api/reference/show/1").status_code == 503
     assert dev.post("/dev/api/reference/direction/zzz").status_code == 404
     assert dev.post("/dev/api/reference/mock/rm-rf").status_code == 404

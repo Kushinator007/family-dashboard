@@ -18,6 +18,7 @@ from fastapi.responses import RedirectResponse
 
 ROOT = Path(__file__).resolve().parents[2]
 CREDS = ROOT / ".reference" / "demo-admin.json"
+CREDS_FIXES = ROOT / ".reference" / "demo-admin-fixes.json"   # the copy with proposed visual fixes (port 8101)
 
 # Design directions expressed purely as the reference's own appearance settings.
 DIRECTIONS: dict[str, dict[str, Any]] = {
@@ -83,15 +84,15 @@ router = APIRouter(prefix="/dev/api/reference", include_in_schema=False)
 
 
 class Reference:
-    def __init__(self) -> None:
+    def __init__(self, target: str = "ref") -> None:
+        self.target = target
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
         self.csrf: str | None = None
 
-    @staticmethod
-    def creds() -> dict | None:
+    def creds(self) -> dict | None:
         try:
-            return json.loads(CREDS.read_text())
+            return json.loads((CREDS if self.target == "ref" else CREDS_FIXES).read_text())
         except (OSError, ValueError):
             return None
 
@@ -126,23 +127,31 @@ class Reference:
         self.csrf = out["csrf"]
 
 
-ref = Reference()
+REFS = {"ref": Reference("ref"), "fixes": Reference("fixes")}
+ref = REFS["ref"]
 
 
-def ensure_review_scenes() -> int:
+def pick(target: str) -> Reference:
+    if target not in REFS:
+        raise HTTPException(404, "unknown target")
+    return REFS[target]
+
+
+def ensure_review_scenes(target: str = "ref") -> int:
     """Create the REVIEW scenes that are missing. Returns how many were created."""
-    scenes = ref.call("GET", "/api/scenes")
+    r = pick(target)
+    scenes = r.call("GET", "/api/scenes")
     have = {s["name"] for s in scenes}
     wanted = {REVIEW + name for name, _, _ in REVIEW_SCENES}
     made = 0
     for name, kind, config in REVIEW_SCENES:
         if REVIEW + name not in have:
-            ref.call("POST", "/api/scenes", {"name": REVIEW + name, "type": kind, "config": config})
+            r.call("POST", "/api/scenes", {"name": REVIEW + name, "type": kind, "config": config})
             made += 1
     seen: set[str] = set()
     for s in scenes:   # tidy up duplicates and review scenes this version no longer defines
         if s["name"].startswith(REVIEW) and (s["name"] in seen or s["name"] not in wanted):
-            ref.call("DELETE", f"/api/scenes/{s['id']}")
+            r.call("DELETE", f"/api/scenes/{s['id']}")
         seen.add(s["name"])
     return made
 
@@ -154,19 +163,20 @@ def _group(s: dict) -> str:
 
 
 @router.get("")
-def status() -> dict:
-    c = ref.creds()
+def status(target: str = "ref") -> dict:
+    r = pick(target)
+    c = r.creds()
     if not c:
         return {"running": False}
     try:
-        ensure_review_scenes()
-        scenes = ref.call("GET", "/api/scenes")
-        program = ref.call("GET", "/api/program")
-        settings = ref.call("GET", "/api/settings")
+        ensure_review_scenes(target)
+        scenes = r.call("GET", "/api/scenes")
+        program = r.call("GET", "/api/program")
+        settings = r.call("GET", "/api/settings")
     except HTTPException as e:
         return {"running": False, "error": e.detail}
     prog = program.get("program", program) if isinstance(program, dict) else {}
-    return {"running": True, "base": ref.base(), "username": c["username"], "password": c["password"],
+    return {"running": True, "base": r.base(), "username": c["username"], "password": c["password"],
             "scenes": [{"id": s["id"], "type": s["type"], "name": s["name"], "group": _group(s)} for s in scenes],
             "program": program, "now": {"source": prog.get("source"), "label": prog.get("label"),
                                         "night": prog.get("night")},
@@ -176,80 +186,89 @@ def status() -> dict:
 
 
 @router.post("/appearance")
-def appearance(body: dict = Body(...)) -> dict:
+def appearance(body: dict = Body(...), target: str = "ref") -> dict:
     """Change one or more appearance settings (only the keys and values listed in APPEARANCE)."""
+    r = pick(target)
     patch = {k: v for k, v in body.items() if k in APPEARANCE and v in APPEARANCE[k]}
     if not patch or len(patch) != len(body):
         raise HTTPException(422, "unknown appearance setting or value")
-    ref.call("PATCH", "/api/settings", patch)
+    r.call("PATCH", "/api/settings", patch)
     return {"ok": True, **patch}
 
 
 @router.post("/restore-defaults")
-def restore_defaults() -> dict:
+def restore_defaults(target: str = "ref") -> dict:
     """Back to the representative demo state: usual schedule, direction A, no messages, review scenes present."""
-    ref.call("DELETE", "/api/program/override")
-    ref.call("PATCH", "/api/settings", DEFAULT_APPEARANCE)
-    cleared = clear_messages()["dismissed"]
-    made = ensure_review_scenes()
+    r = pick(target)
+    r.call("DELETE", "/api/program/override")
+    r.call("PATCH", "/api/settings", DEFAULT_APPEARANCE)
+    cleared = clear_messages(target)["dismissed"]
+    made = ensure_review_scenes(target)
     return {"ok": True, "messages_dismissed": cleared, "review_scenes_created": made}
 
 
 @router.post("/message/{style}")
-def send_message(style: str) -> dict:
+def send_message(style: str, target: str = "ref") -> dict:
     """A sample family message on the frame: banner or full screen."""
+    r = pick(target)
     if style not in ("banner", "fullscreen"):
         raise HTTPException(404, "unknown style")
     text = "Dinner's at 7 tonight. See you there!" if style == "banner" else "Happy birthday, Robin! 🎂"
-    return ref.call("POST", "/api/messages", {"text": text, "style": style, "minutes": 60})
+    return r.call("POST", "/api/messages", {"text": text, "style": style, "minutes": 60})
 
 
 @router.post("/show/{scene_id}")
-def show(scene_id: int) -> dict:
-    return ref.call("POST", "/api/program/show", {"scene_id": scene_id})
+def show(scene_id: int, target: str = "ref") -> dict:
+    r = pick(target)
+    return r.call("POST", "/api/program/show", {"scene_id": scene_id})
 
 
 @router.post("/back")
-def back_to_usual() -> dict:
-    return ref.call("DELETE", "/api/program/override")
+def back_to_usual(target: str = "ref") -> dict:
+    r = pick(target)
+    return r.call("DELETE", "/api/program/override")
 
 
 @router.post("/direction/{key}")
-def direction(key: str) -> dict:
+def direction(key: str, target: str = "ref") -> dict:
+    r = pick(target)
     d = DIRECTIONS.get(key)
     if not d:
         raise HTTPException(404, "unknown direction")
-    ref.call("PATCH", "/api/settings", d["settings"])
+    r.call("PATCH", "/api/settings", d["settings"])
     return {"ok": True, "direction": d["label"]}
 
 
 @router.post("/messages/clear")
-def clear_messages() -> dict:
+def clear_messages(target: str = "ref") -> dict:
     """Dismiss every message on the frame (so one screenshot's message doesn't leak into the next)."""
-    msgs = ref.call("GET", "/api/messages") or []
+    r = pick(target)
+    msgs = r.call("GET", "/api/messages") or []
     for m in msgs:
-        ref.call("POST", f"/api/messages/{m['id']}/dismiss")
+        r.call("POST", f"/api/messages/{m['id']}/dismiss")
     return {"dismissed": len(msgs)}
 
 
 @router.post("/mock/{action}")
-def mock(action: str) -> dict:
+def mock(action: str, target: str = "ref") -> dict:
+    r = pick(target)
     if action not in MOCK_ACTIONS:
         raise HTTPException(404, "unknown action")
-    return ref.call("POST", f"/dev/mock/{action}", auth=False)
+    return r.call("POST", f"/dev/mock/{action}", auth=False)
 
 
 @router.get("/phone-login")
-def phone_login(page: str = "") -> RedirectResponse:
+def phone_login(page: str = "", target: str = "ref") -> RedirectResponse:
     """Open the original's phone app signed in as the demo admin.
 
     Signs in server-side with a fresh session and hands the browser that session's cookie
     (cookies are per host, not per port, so 127.0.0.1:8100 receives it). Its name, ff_session,
     differs from production's fd_session, so the two never mix. Local demo data only."""
+    r = pick(target)
     jar = http.cookiejar.CookieJar()
     opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
-    c = ref.creds() or {}
-    req = urllib.request.Request(ref.base() + "/api/auth/login", method="POST",
+    c = r.creds() or {}
+    req = urllib.request.Request(r.base() + "/api/auth/login", method="POST",
                                  data=json.dumps({"username": c.get("username"), "password": c.get("password")}).encode(),
                                  headers={"Content-Type": "application/json"})
     try:
@@ -260,6 +279,6 @@ def phone_login(page: str = "") -> RedirectResponse:
     if not token:
         raise HTTPException(502, "Reference sign-in returned no session")
     page = page if all(ch.isalnum() or ch in "/-_" for ch in page) else ""
-    response = RedirectResponse(f"{ref.base()}/app/#/{page}", status_code=303)
+    response = RedirectResponse(f"{r.base()}/app/#/{page}", status_code=303)
     response.set_cookie("ff_session", token, httponly=True, samesite="lax", path="/")
     return response

@@ -146,7 +146,7 @@ def main() -> None:
         log.close()
         fail("The app did not start. Last log lines:\n" + "\n".join(LOGFILE.read_text().splitlines()[-20:]))
 
-    ref_proc = None
+    ref_proc = fix_proc = None
     if args.reference:
         sys.path.insert(0, str(ROOT / "scripts"))
         import reference  # noqa: PLC0415 - dev-only helper next to this script
@@ -154,10 +154,14 @@ def main() -> None:
         if args.reset_demo:
             reference.reset()
         ref_proc = reference.start(quiet=True)
-        PIDFILE.write_text(f"{proc.pid} {ref_proc.pid}")
-    ref_lines = (f"      Reference app       http://{HOST}:{reference.PORT}/display  and  /app/"
+        if reference.fixes_prepared():
+            fix_proc = reference.start(quiet=True, variant="fixes")
+        PIDFILE.write_text(" ".join(str(p.pid) for p in (proc, ref_proc, fix_proc) if p))
+    ref_lines = (f"      Original (ref)      http://{HOST}:{reference.PORT}/display  and  /app/"
                  f"  (sign in: {reference.DEMO_ADMIN['username']} / {reference.DEMO_ADMIN['password']})\n"
                  if ref_proc else "")
+    if fix_proc:
+        ref_lines += f"      Original + fixes    http://{HOST}:{reference.PORT + 1}/display  (proposed visual fixes)\n"
     from importlib import import_module  # noqa: PLC0415
     sys.path.insert(0, str(ROOT))
     try:
@@ -191,8 +195,9 @@ def main() -> None:
     finally:
         if proc.poll() is None:
             kill_tree(proc.pid)
-        if ref_proc and ref_proc.poll() is None:
-            kill_tree(ref_proc.pid)
+        for p in (ref_proc, fix_proc):
+            if p and p.poll() is None:
+                kill_tree(p.pid)
         PIDFILE.unlink(missing_ok=True)
         log.close()
 

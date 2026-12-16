@@ -1,0 +1,117 @@
+diff --git a/frontend/src/display/scenes/PhotoScene.svelte b/frontend/src/display/scenes/PhotoScene.svelte
+index cfd0e62..16a138f 100644
+--- a/frontend/src/display/scenes/PhotoScene.svelte
++++ b/frontend/src/display/scenes/PhotoScene.svelte
+@@ -66,6 +66,9 @@
+ <style>
+   .scene { position: absolute; inset: 0; }
+   .clock-overlay { position: absolute; top: 4.5vmin; right: 5vmin; pointer-events: none; }
++  /* V5: soft scrim in the clock's corner so white text stays readable on light photos. */
++  .clock-overlay::before { content: ''; position: absolute; inset: -6vmin -6vmin -8vmin -14vmin; z-index: -1;
++    background: radial-gradient(closest-side, rgb(0 0 0 / 0.32), transparent); }
+   .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 1em; text-align: center; padding: 2em; color: var(--ink-2); background: var(--bg); }
+   .empty :global(svg) { color: var(--accent); }
+diff --git a/frontend/src/display/widgets/ChecklistCard.svelte b/frontend/src/display/widgets/ChecklistCard.svelte
+index d06272f..a4a51f5 100644
+--- a/frontend/src/display/widgets/ChecklistCard.svelte
++++ b/frontend/src/display/widgets/ChecklistCard.svelte
+@@ -57,7 +57,11 @@
+   .icon { color: var(--lc); display: grid; font-size: 1.2em; }
+   h2 { font-size: 1.35em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+   .count { font-size: 0.8em; color: var(--muted); font-weight: 600; }
+-  ul { list-style: none; padding: 0; margin: 0; overflow: hidden; min-height: 0; }
++  /* V1: rows that don't fit wrap into a second column, which is clipped, so no row is ever cut in half.
++     The header's "N left" still counts every open item. */
++  ul { list-style: none; padding: 0; margin: 0; overflow: hidden; min-height: 0; flex: 1 1 0;
++       display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; column-gap: 100%; }
++  li { width: 100%; flex: none; }
+   li + li { border-top: 1px solid var(--line); }
+   button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 0.8em; width: 100%;
+            min-height: max(var(--tap-display), 2.6em); padding: 0.15em 0; cursor: pointer; }
+diff --git a/frontend/src/display/widgets/StickyNote.svelte b/frontend/src/display/widgets/StickyNote.svelte
+index aee87ca..df72b35 100644
+--- a/frontend/src/display/widgets/StickyNote.svelte
++++ b/frontend/src/display/widgets/StickyNote.svelte
+@@ -21,6 +21,9 @@
+   h3 { font-family: var(--font-ui); font-weight: 700; font-size: 1em; }
+   p { font-family: var(--font-display); font-size: 1.15em; line-height: 1.3; white-space: pre-line; overflow: hidden;
+       display: -webkit-box; -webkit-line-clamp: 6; line-clamp: 6; -webkit-box-orient: vertical; }
++  /* V2: clamp to the space available (the dashboard widget is the size container). */
++  @container (max-height: 300px) { p { -webkit-line-clamp: 4; line-clamp: 4; } }
++  @container (max-height: 220px) { p { -webkit-line-clamp: 2; line-clamp: 2; } }
+   .by { margin-top: auto; font-size: 0.78em; opacity: 0.65; font-weight: 600; }
+   .pin { position: absolute; top: 0.55em; right: 0.6em; opacity: 0.55; }
+ </style>
+diff --git a/frontend/src/display/widgets/Widget.svelte b/frontend/src/display/widgets/Widget.svelte
+index 9d48f70..5e5ea08 100644
+--- a/frontend/src/display/widgets/Widget.svelte
++++ b/frontend/src/display/widgets/Widget.svelte
+@@ -134,7 +134,10 @@
+   .analog { height: 100%; padding: 4%; display: grid; place-items: center; }
+   .analog :global(svg) { max-height: 100%; aspect-ratio: 1; }
+   .wtitle { font-size: 1.35em; margin-bottom: 0.7em; }
+-  .scroll { height: 100%; overflow: hidden; }
++  .scroll { height: 100%; overflow: hidden; display: flex; flex-direction: column; }
++  /* V2: an agenda shows only whole days that fit (the first day always shows) instead of cutting an event in half. */
++  .scroll :global(.agenda) { flex: 1 1 0; min-height: 0; flex-wrap: wrap; align-content: flex-start; column-gap: 100%; overflow: hidden; }
++  .scroll :global(.agenda > section) { width: 100%; }
+   .month { height: 100%; display: flex; flex-direction: column; }
+   .month .grid { flex: 1; min-height: 0; }
+   .date { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+diff --git a/frontend/src/lib/components/DigitalClock.svelte b/frontend/src/lib/components/DigitalClock.svelte
+index 225aa36..946bdf9 100644
+--- a/frontend/src/lib/components/DigitalClock.svelte
++++ b/frontend/src/lib/components/DigitalClock.svelte
+@@ -40,11 +40,14 @@
+   .large .time { font-size: 24cqmin; font-weight: 350; }
+   .large .date { font-size: 6.5cqmin; margin-top: 0.7em; }
+ 
+-  .compact .time { font-size: max(2.4rem, 26cqmin); font-weight: 420; }
++  /* V2/V6: in a wide, short card (portrait dashboards) also size by height, never smaller than before. */
++  .compact .time { font-size: max(2.4rem, 26cqmin, min(42cqh, 15cqw)); font-weight: 420; }
+   .compact .date { font-size: max(0.95rem, 7.5cqmin); margin-top: 0.45em; }
+ 
+-  .overlay { color: var(--on-photo); text-shadow: 0 2px 12px rgb(0 0 0 / 0.35); }
+-  .overlay .time { font-size: max(3rem, 11vmin); font-weight: 380; }
++  /* V4: readable across a room (was 11vmin, ~66 px at 1024x600). V5: a tight dark halo plus a soft glow keeps
++     white text legible over bright skies without a visible box. */
++  .overlay { color: var(--on-photo); text-shadow: 0 1px 2px rgb(0 0 0 / 0.55), 0 2px 18px rgb(0 0 0 / 0.5); }
++  .overlay .time { font-size: max(3.5rem, 17vmin); font-weight: 380; }
+   .overlay .date { color: var(--on-photo); opacity: 0.92; font-size: max(1rem, 2.8vmin); margin-top: 0.4em; }
+ 
+   .minimal .time { font-family: var(--font-ui); font-weight: 200; letter-spacing: -0.02em; font-size: min(18vmin, 14vw); }
+diff --git a/frontend/src/lib/components/MonthGrid.svelte b/frontend/src/lib/components/MonthGrid.svelte
+index aeb2e07..31ff5cc 100644
+--- a/frontend/src/lib/components/MonthGrid.svelte
++++ b/frontend/src/lib/components/MonthGrid.svelte
+@@ -62,7 +62,8 @@
+                 {#each evs.slice(0, 3) as o}
+                   <span class="ev" class:allday={o.all_day} style:--c={o.color}>{o.title}</span>
+                 {/each}
+-                {#if evs.length > 3}<span class="more">+{evs.length - 3} more</span>{/if}
++                {#if evs.length > 3}<span class="more more3">+{evs.length - 3} more</span>{/if}
++                {#if evs.length > 2}<span class="more more2">+{evs.length - 2} more</span>{/if}
+               </span>
+             {:else if evs.length}
+               <span class="dotrow">
+@@ -93,10 +94,17 @@
+   .today .num { background: var(--accent); color: var(--accent-ink); }
+   .selected { background: var(--accent-soft); }
+   .evs { display: flex; flex-direction: column; gap: 0.18em; min-height: 0; }
+-  .ev { font-size: 0.72em; line-height: 1.25; padding: 0.12em 0.4em; border-radius: 5px; white-space: nowrap; overflow: hidden;
++  /* V3: event text was 0.72em (~10-11 px at 1024x600); now at least 14 px. Short grids show two titles + "+N". */
++  .ev { font-size: max(0.9em, 14px); line-height: 1.25; padding: 0.12em 0.4em; border-radius: 5px; white-space: nowrap; overflow: hidden;
+         text-overflow: ellipsis; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); }
+   .ev.allday { background: var(--c); color: #fff; border-left: 0; }
+-  .more { font-size: 0.68em; color: var(--muted); padding-left: 0.4em; }
++  .more { font-size: max(0.8em, 12px); color: var(--muted); padding-left: 0.4em; }
++  .more2 { display: none; }
++  @container (max-height: 520px) {
++    .ev:nth-child(3) { display: none; }
++    .more3 { display: none; }
++    .more2 { display: block; }
++  }
+   .dots .day { align-items: center; padding: 0.2em; }
+   .dotrow { display: flex; gap: 3px; }
+   .dot { width: 6px; height: 6px; border-radius: 50%; }

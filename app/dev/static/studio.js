@@ -7,16 +7,21 @@
                              phonepreset: "390x844", prodpage: "/tasks", refpage: "" },
                            JSON.parse(localStorage.getItem("ff-studio2") || "{}"));
   const save = () => localStorage.setItem("ff-studio2", JSON.stringify(ui));
-  let ref = { running: false }, prod = { states: {}, phone_pages: [] };
+  // ref = the original (port 8100); fix = the same commit with the proposed visual fixes (8101).
+  let ref = { running: false }, fix = { running: false }, prod = { states: {}, phone_pages: [] };
+  const target = () => ui.screensrc === "fixes" ? "fixes" : "ref";
+  const active = () => ui.screensrc === "fixes" ? fix : ref;
   const KIND = {
     prod: ["prod", "PRODUCTION · this repo, runs on the Pi"],
     proposal: ["proposal", "PROPOSAL · production page + responsive CSS, dev only"],
     ref: ["ref", "ORIGINAL · pi-display-ui reference instance"],
+    fixes: ["proposal", "PROPOSAL · original + visual-fixes patch, dev only"],
   };
   const HINT = {
     prod: "Anton's kiosk page (/display) with demo data.",
     proposal: "Same page, data and scripts, plus one proposed stylesheet. Identical at 1024 × 600; scales elsewhere.",
     ref: "Your original FamilyFrame display, unchanged, from the pinned commit.",
+    fixes: "The same commit with docs/proposals/patches/familyframe-visual-fixes.patch applied. Own demo data.",
   };
 
   function toast(msg) {
@@ -32,17 +37,18 @@
     if (!r.ok) throw new Error(data.detail || r.statusText);
     return data;
   }
-  const refApi = (m, p, b) => call(m, "/dev/api/reference" + p, b);
+  const refApi = (m, p, b, t) => call(m, "/dev/api/reference" + p + (p.includes("?") ? "&" : "?") + "target=" + (t || target()), b);
   const fail = e => toast("Failed: " + e.message);
 
   // ---------- frames ----------
   function urls() {
     const base = ref.running ? ref.base : null;
     return {
-      screen: { prod: "/display", proposal: "/dev/proposals/display", ref: base && base + "/display" }[ui.screensrc],
+      screen: { prod: "/display", proposal: "/dev/proposals/display", ref: base && base + "/display",
+                fixes: fix.running ? fix.base + "/display" : null }[ui.screensrc],
       phone: ui.phonesrc === "prod"
         ? (ui.prodpage === "/login" ? "/login" : `/dev/login/${ui.prodpage === "/admin" ? "Admin" : "Alex"}?next=${ui.prodpage}`)
-        : base && `/dev/api/reference/phone-login?page=${encodeURIComponent(ui.refpage)}`,
+        : base && `/dev/api/reference/phone-login?target=ref&page=${encodeURIComponent(ui.refpage)}`,
     };
   }
 
@@ -60,10 +66,13 @@
       el.className = "kind " + KIND[key][0]; el.textContent = KIND[key][1];
     }
     $("screenhint").textContent = HINT[ui.screensrc];
-    const refWanted = ui.screensrc === "ref" || ui.phonesrc === "ref";
-    $("prodsection").hidden = ui.screensrc === "ref";
-    $("refsection").hidden = !(ui.screensrc === "ref" && ref.running);
-    $("refmissing").hidden = !(refWanted && !ref.running);
+    const onRef = ui.screensrc === "ref" || ui.screensrc === "fixes";
+    $("prodsection").hidden = onRef;
+    $("refsection").hidden = !(onRef && active().running);
+    $("refmissing").hidden = !((onRef && !active().running) || (ui.phonesrc === "ref" && !ref.running));
+    $("refmissing").querySelector("p").innerHTML = ui.screensrc === "fixes" && !fix.running
+      ? "The copy with the proposed fixes isn't running. Prepare it once with <code>python scripts/reference.py prepare-fixes</code>, then restart <code>python scripts/dev.py --reference</code>."
+      : "Not running. Start the environment with <code>python scripts/dev.py --reference</code> (first time: <code>python scripts/reference.py prepare --source &lt;path-or-git-url&gt;</code>).";
     $("phonehint").innerHTML = ui.phonesrc === "prod"
       ? "Opens signed in as demo user <code>Alex</code> (Admin for the admin page). Password for every demo user: " +
         `<code>${esc(prod.password || "")}</code>.`
@@ -112,6 +121,7 @@
 
   // ---------- original (reference) ----------
   function renderRef() {
+    const ref = active();
     const dirs = $("directions");
     if (!ref.running) { dirs.innerHTML = ""; $("scene").innerHTML = ""; $("appearance").innerHTML = ""; return; }
     dirs.innerHTML = Object.entries(ref.directions).map(([k, label]) =>
@@ -124,8 +134,8 @@
     $("scene").innerHTML = Object.entries(groups).map(([g, list]) => `<optgroup label="${esc(g)}">` +
       list.map(s => `<option value="${s.id}">${esc(s.name.replace(/^Review · /, ""))}</option>`).join("") + "</optgroup>").join("");
     const prog = ref.program && ref.program.program;
-    const active = prog && prog.scenes && prog.scenes[0] && prog.scenes[0].scene && prog.scenes[0].scene.id;
-    if (active) $("scene").value = active;
+    const shownId = prog && prog.scenes && prog.scenes[0] && prog.scenes[0].scene && prog.scenes[0].scene.id;
+    if (shownId) $("scene").value = shownId;
     const now = ref.now || {};
     $("refnow").innerHTML = now.source === "override"
       ? `Showing <b>${esc($("scene").selectedOptions[0] ? $("scene").selectedOptions[0].textContent : "")}</b>, forced by you.`
@@ -149,7 +159,10 @@
   }
 
   async function refresh() {
-    try { ref = await refApi("GET", ""); } catch (e) { ref = { running: false }; }
+    try { ref = await refApi("GET", "", undefined, "ref"); } catch (e) { ref = { running: false }; }
+    if (ui.screensrc === "fixes") {
+      try { fix = await refApi("GET", "", undefined, "fixes"); } catch (e) { fix = { running: false }; }
+    }
     renderRef(); load();
   }
 
@@ -157,7 +170,7 @@
   for (const name of ["screensrc", "phonesrc"]) {
     document.querySelectorAll(`input[name=${name}]`).forEach(r => {
       r.checked = r.value === ui[name];
-      r.addEventListener("change", () => { ui[name] = r.value; save(); load(); });
+      r.addEventListener("change", () => { ui[name] = r.value; save(); load(); refresh(); });
     });
   }
   for (const id of ["preset", "phonepreset"]) {
@@ -188,5 +201,5 @@
 
   call("GET", "/dev/api/production").then(p => { prod = p; renderProd(); load(); }).catch(fail);
   refresh();
-  setInterval(() => { if (ref.running && ui.screensrc === "ref") refresh(); }, 15000);
+  setInterval(() => { if (active().running && (ui.screensrc === "ref" || ui.screensrc === "fixes")) refresh(); }, 15000);
 })();
