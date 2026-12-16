@@ -1,0 +1,22 @@
+[Unit]
+Description=Family Dashboard web app
+After=network.target
+
+[Service]
+Type=simple
+User=dashboard
+Group=dashboard
+WorkingDirectory=/opt/family-dashboard
+# Bind to localhost only. Remote access is added deliberately later (docs/SECURITY.md).
+ExecStart=/opt/family-dashboard/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/family-dashboard
+
+[Install]
+WantedBy=multi-user.target

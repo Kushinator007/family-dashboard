@@ -1,0 +1,16 @@
+/* Tuned for a 1024x600 panel viewed from across a room. */
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  cursor: none; user-select: none;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #fff;
+  background: linear-gradient(135deg, #1d2b3a, #3a4f63);
+}
+.display {
+  height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, .5);
+}
+.clock { font-size: 180px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.date { font-size: 44px; margin-top: 16px; opacity: .9; }
+.version { position: fixed; right: 10px; bottom: 6px; font-size: 12px; opacity: .35; }

@@ -1,0 +1,34 @@
+# Roadmap
+
+## Milestone 1: boots to a clock on the wall (in progress)
+- [x] Flash Raspberry Pi OS 64-bit, hostname `famdash`
+- [x] SSH key login from the Mac
+- [x] Tailscale installed; remote SSH verified from a phone hotspot
+- [x] Display runs native 1024x600 @ 60 Hz; power `throttled=0x0`
+- [ ] Touch verified on the ROADOM monitor (temporary monitor had no working touch)
+- [ ] App service + Chromium kiosk autostart (`scripts/pi-setup-m1.sh`)
+- [ ] Acceptance checks:
+  1. Power-on to full-screen clock within 90 s, no desktop or dialogs
+  2. Native 1024x600, no borders
+  3. Touch accurate at corners and centre
+  4. `vcgencmd get_throttled` = 0x0 after 30 min
+  5. Pull power 5 times: always returns to the clock
+  6. Kill Chromium or the app: back within 15 s
+  7. RAM used < 70% after 24 h
+  8. SSH over Tailscale from another network
+  9. No app port reachable from the LAN
+
+## Milestone 2: reminders from the phone
+Tasks with SQLite persistence, mobile pages, parent login on LAN, CSRF.
+
+## Milestone 3: calendar
+Local editable calendar + read-only Google iCal sync.
+
+## Milestone 4: hardening and move
+Release/rollback scheme, backups, health page, switch Wi-Fi and time zone, move to parents' home.
+
+## Later (Phases 3-4)
+Recurring reminders, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
+
+## Baseline measurements (2026-12-16, idle desktop)
+RAM 904 Mi total, 620 Mi available; swap 903 Mi; disk 108 G free; 38.6 °C.

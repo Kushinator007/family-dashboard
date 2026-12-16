@@ -1,0 +1,48 @@
+#!/bin/bash
+# Milestone 1 setup. Run ON THE PI from inside the cloned repo:
+#   cd /opt/family-dashboard && sudo scripts/pi-setup-m1.sh
+# Safe to re-run.
+set -euo pipefail
+
+APP_DIR=/opt/family-dashboard
+DATA_DIR=/var/lib/family-dashboard
+DESKTOP_USER="${SUDO_USER:-anton}"
+
+if [ "$(id -u)" -ne 0 ]; then echo "Run with sudo." >&2; exit 1; fi
+if [ "$(pwd)" != "$APP_DIR" ]; then echo "Run from $APP_DIR." >&2; exit 1; fi
+
+echo "==> Packages"
+apt-get update -q
+apt-get install -y -q python3-venv curl
+command -v chromium >/dev/null || command -v chromium-browser >/dev/null || apt-get install -y -q chromium
+
+echo "==> Service user and data directory"
+id dashboard >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin dashboard
+install -d -o dashboard -g dashboard -m 750 "$DATA_DIR"
+
+echo "==> Python environment"
+[ -d .venv ] || python3 -m venv .venv
+.venv/bin/pip install -q --upgrade pip
+.venv/bin/pip install -q -r requirements.txt
+chmod -R a+rX "$APP_DIR"
+
+echo "==> systemd service"
+install -m 644 deploy/systemd/family-dashboard.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now family-dashboard.service
+systemctl restart family-dashboard.service
+
+echo "==> Kiosk autostart for $DESKTOP_USER"
+AUTOSTART_DIR="/home/$DESKTOP_USER/.config/labwc"
+install -d -o "$DESKTOP_USER" -g "$DESKTOP_USER" "$AUTOSTART_DIR"
+echo "$APP_DIR/deploy/kiosk/kiosk.sh &" > "$AUTOSTART_DIR/autostart"
+chown "$DESKTOP_USER:$DESKTOP_USER" "$AUTOSTART_DIR/autostart"
+
+echo "==> Desktop auto-login and no screen blanking"
+raspi-config nonint do_boot_behaviour B4 || true
+raspi-config nonint do_blanking 1 || true
+
+echo "==> Health check"
+sleep 3
+curl -fs http://127.0.0.1:8000/healthz && echo
+echo "Done. Reboot to start the kiosk: sudo reboot"

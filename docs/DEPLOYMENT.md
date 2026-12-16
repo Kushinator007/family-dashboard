@@ -1,0 +1,54 @@
+# Deployment
+
+Every command is labelled **Mac** or **Pi**. Pi commands are single lines and run at an `anton@famdash` prompt
+(the Pi's own terminal, or `ssh famdash` from the Mac).
+
+## 1. Fresh Pi (done 2026-12-15)
+1. **Mac:** Raspberry Pi Imager → Raspberry Pi OS (64-bit) desktop → microSD. Customisation: hostname `famdash`, user `anton`,
+   Wi-Fi (country US), SSH with public key `~/.ssh/id_ed25519_new.pub`.
+2. Wire with power OFF: HDMI, touch USB, **monitor on its own 5V/3A adapter**, Pi power last.
+3. First boot takes ~5 min and may reboot once. **Do not cut power during first boot** (it breaks the root partition ID; fix = re-flash).
+
+## 2. Remote access (done)
+- **Pi:** `curl -fsSL https://tailscale.com/install.sh | sh` then `sudo tailscale up`
+- **Pi:** `sudo tailscale set --ssh=false` (we use OpenSSH keys, not Tailscale SSH)
+- Tailscale admin console → famdash → **Disable key expiry**.
+- **Mac** `~/.ssh/config`:
+  ```
+  Host famdash
+    HostName famdash.<tailnet>.ts.net
+    User anton
+    IdentityFile ~/.ssh/id_ed25519_new
+    IdentitiesOnly yes
+    AddKeysToAgent yes
+    UseKeychain yes
+  ```
+
+## 3. Give the Pi read access to the repo
+1. **Pi:** `ssh-keygen -t ed25519 -N "" -f ~/.ssh/github_deploy -C famdash-deploy`
+2. **Pi:** `cat ~/.ssh/github_deploy.pub` → GitHub repo → Settings → Deploy keys → Add (read-only).
+3. **Pi:** `printf 'Host github.com\n  IdentityFile ~/.ssh/github_deploy\n' >> ~/.ssh/config`
+
+## 4. Install the app and kiosk (Milestone 1)
+1. **Pi:** `sudo git clone git@github.com:Kushinator007/family-dashboard.git /opt/family-dashboard`
+   (if git asks about github.com's fingerprint, answer yes; if root can't use the deploy key, clone as anton into /tmp and `sudo mv` it)
+2. **Pi:** `cd /opt/family-dashboard && sudo scripts/pi-setup-m1.sh`
+3. **Pi:** `sudo reboot`
+
+The setup script installs packages, creates the `dashboard` service user and `/var/lib/family-dashboard`,
+builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), writes the labwc autostart that runs
+`deploy/kiosk/kiosk.sh`, enables desktop auto-login and disables screen blanking.
+
+## 5. Update (Milestone 1, manual)
+- **Pi:** `cd /opt/family-dashboard && sudo git pull && sudo scripts/pi-setup-m1.sh`
+- Kiosk page reloads itself hourly; to see changes now: `sudo systemctl restart family-dashboard` then `pkill chromium` (the kiosk relaunches it).
+- Release directories with automatic rollback come in Milestone 4.
+
+## Troubleshooting
+| Symptom | Check (Pi) |
+|---|---|
+| Blank/desktop instead of clock | `systemctl status family-dashboard` and `curl -s 127.0.0.1:8000/healthz` |
+| App errors | `journalctl -u family-dashboard -n 50` |
+| Power problems | `vcgencmd get_throttled` (want `throttled=0x0`) |
+| Leave kiosk to use the desktop | plug in a keyboard, Alt+F4 closes Chromium (it relaunches in 3 s); `ssh famdash` and `mv ~/.config/labwc/autostart ~/autostart.off` then reboot to disable |
+| Boot drops to `(initramfs)` | first boot was interrupted; re-flash the card |
