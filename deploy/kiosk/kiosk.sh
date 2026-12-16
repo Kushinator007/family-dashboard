@@ -43,6 +43,10 @@ while true; do
     sleep "${KIOSK_CHECK_EVERY:-15}"
     AGE=$(( $(date +%s) - STARTED ))
     read -r UPTIME SINCE <<< "$(health)"
+    # Nightly refresh at 3 AM keeps Chromium's memory use from creeping up over weeks.
+    if [ "$(date +%H)" = "03" ] && [ "$AGE" -gt 3600 ]; then
+      log "nightly chromium restart"; kill "$PID"; sleep 5; kill -9 "$PID" 2>/dev/null; continue
+    fi
     [ -z "$UPTIME" ] && continue              # app down: systemd restarts it; don't blame Chromium
     [ "$AGE" -lt "$STALE_AFTER" ] && continue # give a fresh Chromium time to load
     if [ "$SINCE" -eq -1 ]; then

@@ -68,7 +68,9 @@ def agenda(conn: sqlite3.Connection, start: date, days: int, now: datetime | Non
     out = []
     for it in items:
         if not it["all_day"]:
-            end = datetime.fromisoformat(it["ends_at"] or it["starts_at"])
+            start_dt = datetime.fromisoformat(it["starts_at"])
+            # Events without an end time count as one hour long.
+            end = datetime.fromisoformat(it["ends_at"]) if it["ends_at"] else start_dt + timedelta(hours=1)
             if end < now and end.date() == now.date():
                 continue
         it["day"] = date.fromisoformat(it["starts_at"][:10])

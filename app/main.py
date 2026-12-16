@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app import auth, calendar, db, tasks
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.

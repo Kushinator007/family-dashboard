@@ -26,7 +26,7 @@
 - [x] Phone pages: add (title, due date, for whom), edit, tick off, delete, done-this-week
 - [x] HTTPS on the LAN via Caddy local CA (verified locally with Caddy 2.6.2)
 - [x] 16 automated tests
-- [ ] Installed on the Pi; accounts created; tested from an iPhone
+- [x] Installed on the Pi; accounts created; tested from an iPhone
 - [ ] Touch tick-off tested on the ROADOM
 
 ## Milestone 3: calendar (built, installing)
@@ -34,10 +34,17 @@
 - [x] Google calendars read-only via secret iCal URLs, 15-min sync timer, keeps last good copy
 - [x] Kiosk shows next events under the clock; phones show 14-day agenda
 - [x] 23 automated tests
-- [ ] Installed on the Pi; Google calendar URLs added; checked on screen
+- [x] Installed on the Pi; local event checked on screen
+- [ ] Google calendar URLs added (Anton: later)
 
-## Milestone 4: hardening and move
-Release/rollback scheme, backups, health page, switch Wi-Fi and time zone, move to parents' home.
+## Milestone 4: hardening and move (built, installing)
+- [x] Nightly backups on the Pi (14 days) + Mac pull job over Tailscale
+- [x] `scripts/deploy.sh`: safe update with automatic rollback
+- [x] `scripts/health.sh`: one-command health report
+- [x] Nightly Chromium refresh; events without an end show for 1 hour
+- [x] Moving checklist (`docs/MOVING.md`)
+- [ ] Installed on the Pi; backup + restore tested; Mac pull tested
+- [ ] Moved to parents' home
 
 ## Later (Phases 3-4)
 Recurring reminders, notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.

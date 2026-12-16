@@ -24,7 +24,8 @@ app/            FastAPI app (main.py), templates/, static/
 deploy/         systemd units and kiosk launcher
 scripts/        Pi setup and maintenance scripts
 tests/          pytest tests
-docs/           architecture, decisions, roadmap, deployment, security
+docs/           architecture, decisions, roadmap, deployment, security, moving
+scripts/        pi-setup (install), deploy (update+rollback), backup, health
 ```
 
 ## Commands (Mac)

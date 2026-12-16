@@ -108,3 +108,11 @@ def test_google_events_are_read_only_on_phone(users):
         page = c.get("/calendar").text
     assert "Weekly call" in page
     assert 'href="/calendar/weekly@test' not in page
+
+
+def test_event_without_end_lasts_one_hour():
+    with db.get_conn() as conn:
+        calendar.create(conn, "Call", f"{TODAY}T10:00", None, False, None, None)
+        noon = datetime.combine(TODAY, datetime.min.time())
+        assert calendar.agenda(conn, TODAY, 1, now=noon.replace(hour=10, minute=30))
+        assert not calendar.agenda(conn, TODAY, 1, now=noon.replace(hour=11, minute=5))

@@ -50,10 +50,29 @@ Never paste these URLs into chat, issues or Git.
 - Also: `list-users`, `set-password NAME` (logs that person's phones out), `remove-user NAME`.
 - Phones: follow `docs/IPHONE_SETUP.md`.
 
-## 6. Update (manual)
-- **Pi:** `cd /opt/family-dashboard && git pull && sudo scripts/pi-setup.sh`
-- Kiosk page reloads itself hourly; to see changes now: `sudo systemctl restart family-dashboard` then `pkill chromium` (the kiosk relaunches it).
-- Release directories with automatic rollback come in Milestone 4.
+## 6. Update (safe, with automatic rollback)
+- **Pi:** `/opt/family-dashboard/scripts/deploy.sh`
+- It backs up first, checks out the newest `origin/main`, re-runs `scripts/pi-setup.sh`, checks health, and restarts the kiosk. If the app is unhealthy it switches back to the previous version by itself.
+- Deploy a specific commit: `/opt/family-dashboard/scripts/deploy.sh <commit>`. The checkout is "detached"; that's expected.
+- Health report any time: `/opt/family-dashboard/scripts/health.sh`
+
+## 7. Backups
+- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority.
+- Backup now: `sudo /opt/family-dashboard/scripts/backup.sh`
+- **Mac, one-time setup** (pulls daily at 10:00 into `~/FamilyDashboardBackups`, needs no repo clone):
+  1. Save `deploy/mac/com.familydashboard.pullbackups.plist` from GitHub to `~/Library/LaunchAgents/`.
+  2. `ssh-add --apple-use-keychain ~/.ssh/id_ed25519_new` (so the job can use the key without asking).
+  3. `launchctl load ~/Library/LaunchAgents/com.familydashboard.pullbackups.plist`
+  4. Test now: `launchctl start com.familydashboard.pullbackups` then `cat /tmp/familydashboard-pull.log` and `ls ~/FamilyDashboardBackups`.
+
+### Restore (Pi)
+1. `ls /var/backups/family-dashboard/` and pick a `dashboard-YYYY-MM-DD....db`.
+2. `sudo systemctl stop family-dashboard`
+3. `sudo cp /var/backups/family-dashboard/dashboard-CHOSEN.db /var/lib/family-dashboard/dashboard.db`
+4. `sudo chown dashboard:dashboard /var/lib/family-dashboard/dashboard.db`
+5. `sudo rm -f /var/lib/family-dashboard/dashboard.db-wal /var/lib/family-dashboard/dashboard.db-shm`
+6. `sudo systemctl start family-dashboard`
+On a freshly flashed card: install as in sections 3-4, copy the backup files over from the Mac with `scp`, restore the database as above, and unpack the config tar with `sudo tar -xzf etc-CHOSEN.tar.gz -C /`. Restoring Caddy's CA means phones don't need to re-trust the certificate.
 
 ## Troubleshooting
 | Symptom | Check (Pi) |

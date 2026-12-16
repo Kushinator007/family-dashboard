@@ -19,5 +19,6 @@ internet, someone on the LAN changing data or settings, leaked calendar URLs or 
 - **Google calendars** are read through secret iCal URLs (read-only), stored only in `/etc/family-dashboard/secrets.env` (root, 600) and passed to the sync job by systemd. The sync never logs or stores the URL. Treat each URL as a password; reset it in Google Calendar settings if leaked.
 - **Uploads (M2+):** size cap, decode and re-encode images with Pillow, strip EXIF/GPS, random filenames.
 - **Service sandboxing:** the app runs as the unprivileged `dashboard` user with systemd hardening (`ProtectSystem=strict`, `ProtectHome`, `NoNewPrivileges`).
+- **Backups** contain the database, `secrets.env` (Google calendar URLs) and Caddy's CA private key. On the Pi they're root:adm, mode 750; on the Mac `~/FamilyDashboardBackups` is mode 700. Treat the Mac folder like a password store (FileVault on).
 - **Data in Git:** never databases, photos, family names, calendar URLs, tokens or health data.
 - **Health data (Phase 4):** per-user tables, explicit opt-in per metric, shown on the shared screen only with that person's consent.
