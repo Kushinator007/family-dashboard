@@ -40,15 +40,26 @@ def get_conn():
 
 
 def migrate() -> int:
-    """Apply pending migrations. Returns the resulting schema version."""
+    """Apply pending migrations. Returns the resulting schema version.
+
+    Each file and its user_version bump run in one transaction, so a failure or power cut
+    leaves the database at the previous version, never half-migrated.
+    """
     files = sorted(MIGRATIONS_DIR.glob("[0-9][0-9][0-9]_*.sql"))
-    with get_conn() as conn:
+    conn = connect()
+    try:
         current = conn.execute("PRAGMA user_version").fetchone()[0]
         for f in files:
             version = int(f.name[:3])
             if version <= current:
                 continue
-            conn.executescript(f.read_text())
-            conn.execute(f"PRAGMA user_version = {version}")
+            try:
+                conn.executescript(f"BEGIN;\n{f.read_text()}\n;PRAGMA user_version = {version};\nCOMMIT;")
+            except Exception:
+                if conn.in_transaction:
+                    conn.rollback()
+                raise
             current = version
         return current
+    finally:
+        conn.close()
