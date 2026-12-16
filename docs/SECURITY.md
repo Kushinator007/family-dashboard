@@ -12,7 +12,7 @@ internet, someone on the LAN changing data or settings, leaked calendar URLs or 
 - **Headers:** CSP `default-src 'self'`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: same-origin`. Templates auto-escape.
 - **Audit log:** creates, edits, toggles, deletes and logins are recorded in `audit_log`.
 - **Accepted risk:** anyone on the home Wi-Fi can reach the login page. The kiosk screen itself needs no login (it's in the house).
-- **Roles:** `family` (parents: reminders, events, wallpaper) and `admin` (Anton: everything). Admin routes only over Tailscale.
+- **Roles:** `family` (parents: reminders, events, wallpaper) and `admin` (Anton: everything). The admin page (`/admin`) works only through Caddy's port-8090 site, which answers only Tailscale addresses (100.64.0.0/10) and marks requests with `X-Dashboard-Via: tailnet`; the app also requires an admin login. The service user is in `systemd-journal` (read logs) and `video` (vcgencmd) for this page; it has no sudo.
 - **SSH:** key-only (`id_ed25519_new` from the admin Mac). Password login stays off.
   Cleanup to verify: `/etc/ssh/ssh_config.d/99-temp.conf` (stray client-side file from setup, harmless) — remove with `sudo rm`.
 - **Secrets** live in `/etc/family-dashboard/secrets.env` (root, mode 600), loaded by systemd. Never in Git. Template: `secrets.env.example`.

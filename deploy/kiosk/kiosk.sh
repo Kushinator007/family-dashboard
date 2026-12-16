@@ -17,7 +17,7 @@ log() { logger -t kiosk "$*"; }
 health() {
   curl -fs -m 5 "$APP/healthz" | python3 -c 'import json,sys
 d=json.load(sys.stdin); s=d.get("seconds_since_display_ping")
-print(d.get("uptime_seconds",0), -1 if s is None else s)' 2>/dev/null
+print(d.get("uptime_seconds",0), -1 if s is None else s, d.get("screen_restarts",0))' 2>/dev/null
 }
 
 # Wait (up to ~2 min) for the app to answer before opening the page.
@@ -39,10 +39,15 @@ while true; do
   STARTED=$(date +%s)
 
   # Watchdog: while Chromium runs, check that the page keeps pinging the app.
+  read -r _ _ RESTARTS0 <<< "$(health)"
   while kill -0 "$PID" 2>/dev/null; do
     sleep "${KIOSK_CHECK_EVERY:-15}"
     AGE=$(( $(date +%s) - STARTED ))
-    read -r UPTIME SINCE <<< "$(health)"
+    read -r UPTIME SINCE RESTARTS <<< "$(health)"
+    # Restart asked for from the admin page (the counter changed since this Chromium started).
+    if [ -n "$RESTARTS" ] && [ -n "$RESTARTS0" ] && [ "$RESTARTS" != "$RESTARTS0" ] && [ "$RESTARTS" != "0" ]; then
+      log "restart requested from admin page"; kill "$PID"; sleep 5; kill -9 "$PID" 2>/dev/null; continue
+    fi
     # Nightly refresh at 3 AM keeps Chromium's memory use from creeping up over weeks.
     if [ "$(date +%H)" = "03" ] && [ "$AGE" -gt 3600 ]; then
       log "nightly chromium restart"; kill "$PID"; sleep 5; kill -9 "$PID" 2>/dev/null; continue

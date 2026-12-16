@@ -56,6 +56,10 @@ Never paste these URLs into chat, issues or Git.
 - Deploy a specific commit: `/opt/family-dashboard/scripts/deploy.sh <commit>`. The checkout is "detached"; that's expected.
 - Health report any time: `/opt/family-dashboard/scripts/health.sh`
 
+## 6b. Admin status page
+- On any device signed in to your Tailscale: open `http://famdash:8090/admin` and log in as **Anton**.
+- Shows services, screen check-in, power, temperature, memory, disk, last backup, calendar/weather sync, Wi-Fi, logs and recent activity. Buttons restart the screen's browser or the app.
+
 ## 7. Backups
 - **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`), a mirror of the wallpaper photos (`photos/`, `thumbs/`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority.
 - Backup now: `sudo /opt/family-dashboard/scripts/backup.sh`

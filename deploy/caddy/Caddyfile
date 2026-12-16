@@ -26,3 +26,18 @@ https://famdash.local {
 		header_up X-Dashboard-Via lan
 	}
 }
+
+# Admin status page for Anton, over Tailscale only: http://famdash:8090/admin
+# Tailscale already encrypts the traffic (WireGuard), so plain HTTP is fine here.
+# Anyone not on a Tailscale address (100.64.0.0/10) gets 403, and the app also requires the admin login.
+http://:8090 {
+	@tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	handle @tailnet {
+		reverse_proxy 127.0.0.1:8000 {
+			header_up X-Dashboard-Via tailnet
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}

@@ -18,6 +18,8 @@ command -v chromium >/dev/null || command -v chromium-browser >/dev/null || apt-
 
 echo "==> Service user and data directory"
 id dashboard >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin dashboard
+# Admin status page: read logs (systemd-journal) and power/throttle state via vcgencmd (video).
+usermod -aG systemd-journal,video dashboard
 install -d -o dashboard -g dashboard -m 750 "$DATA_DIR"
 
 echo "==> Python environment"

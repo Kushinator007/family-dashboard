@@ -14,10 +14,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import auth, calendar, db, photos, settings, tasks, weather
+from app import admin, auth, calendar, db, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -40,6 +40,8 @@ STARTED_AT = time.monotonic()
 # Last time the kiosk page checked in. The kiosk watchdog (deploy/kiosk/kiosk.sh)
 # restarts Chromium when the page stops checking in, e.g. a white screen after power loss.
 _last_display_ping: float | None = None
+# Bumped by the admin page; the kiosk watchdog restarts Chromium when it sees the number change.
+_screen_restarts = 0
 
 
 class LoginRequired(Exception):
@@ -70,6 +72,12 @@ def is_local(request: Request) -> bool:
     """True only for the kiosk browser on the Pi itself (not proxied LAN requests)."""
     return (request.client is not None and request.client.host in LOCAL_HOSTS
             and LAN_HEADER not in request.headers)
+
+
+def via_tailnet(request: Request) -> bool:
+    """Set by Caddy's admin site, which only answers Tailscale addresses (deploy/caddy/Caddyfile)."""
+    return (request.client is not None and request.client.host in LOCAL_HOSTS
+            and request.headers.get(LAN_HEADER) == "tailnet")
 
 
 def via_https(request: Request) -> bool:
@@ -324,6 +332,79 @@ def delete_photo(request: Request, photo_id: int, csrf_token: str = Form("")) ->
     return RedirectResponse("/photos", status_code=303)
 
 
+# ---------- admin (Anton, over Tailscale only) ----------
+
+def require_admin(request: Request, conn):
+    if not via_tailnet(request):
+        raise LoginRequired()
+    session = current_session(request, conn)
+    if session["role"] != "admin":
+        raise LoginRequired()
+    return session
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page(request: Request, done: str = "") -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        audit_rows = conn.execute(
+            "SELECT a.at, a.source, a.action, a.target, u.name FROM audit_log a "
+            "LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 40").fetchall()
+        users = conn.execute("SELECT name, role FROM users ORDER BY name").fetchall()
+        counts = {
+            "open reminders": conn.execute("SELECT COUNT(*) FROM tasks WHERE deleted_at IS NULL "
+                                           "AND completed_at IS NULL").fetchone()[0],
+            "upcoming events": conn.execute("SELECT COUNT(*) FROM events WHERE deleted_at IS NULL "
+                                            "AND starts_at >= date('now')").fetchone()[0],
+            "photos": conn.execute("SELECT COUNT(*) FROM photos").fetchone()[0],
+        }
+        sync = calendar.sync_status(conn)
+        wx = weather.current(conn)
+        wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
+    now = time.monotonic()
+    ctx = {"session": session, "s": admin.summary(), "version": VERSION,
+           "app_uptime": round(now - STARTED_AT),
+           "ping_age": None if _last_display_ping is None else round(now - _last_display_ping),
+           "audit": audit_rows, "users": users, "counts": counts, "sync": sync, "weather": wx,
+           "weather_error": wx_err["error"] if wx_err else None, "done": done[:40]}
+    return templates.TemplateResponse(request, "admin.html", ctx)
+
+
+@app.get("/admin/logs/{name}", response_class=HTMLResponse)
+def admin_logs(request: Request, name: str) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+    if name not in admin.LOGS:
+        return HTMLResponse("Unknown log", status_code=404)
+    return templates.TemplateResponse(request, "admin_log.html",
+                                      {"session": session, "name": name, "text": admin.log(name),
+                                       "names": list(admin.LOGS)})
+
+
+@app.post("/admin/restart-screen")
+def admin_restart_screen(request: Request, csrf_token: str = Form("")) -> RedirectResponse:
+    global _screen_restarts
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        check_csrf(session, csrf_token)
+        tasks.audit(conn, session["user_id"], "admin", "restart-screen")
+    _screen_restarts += 1
+    return RedirectResponse("/admin?done=screen", status_code=303)
+
+
+@app.post("/admin/restart-app")
+def admin_restart_app(request: Request, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        check_csrf(session, csrf_token)
+        tasks.audit(conn, session["user_id"], "admin", "restart-app")
+    import os
+    import threading
+    # Exit shortly after answering; systemd (Restart=always) starts it again within ~3 s.
+    threading.Timer(1.0, lambda: os._exit(0)).start()
+    return RedirectResponse("/admin?done=app", status_code=303)
+
+
 @app.get("/healthz")
 def healthz() -> dict:
     now = time.monotonic()
@@ -333,6 +414,7 @@ def healthz() -> dict:
         "version": VERSION,
         "uptime_seconds": round(now - STARTED_AT),
         "seconds_since_display_ping": since,
+        "screen_restarts": _screen_restarts,
     }
 
 
@@ -363,7 +445,7 @@ def login(request: Request, name: str = Form(...), password: str = Form(...)) ->
         auth.clear_failures(client)
         token = auth.create_session(conn, user["id"])
         tasks.audit(conn, user["id"], "phone", "login")
-    response = RedirectResponse("/tasks", status_code=303)
+    response = RedirectResponse("/admin" if via_tailnet(request) else "/tasks", status_code=303)
     response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
                         httponly=True, samesite="lax", secure=via_https(request))
     return response
