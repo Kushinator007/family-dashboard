@@ -4,6 +4,7 @@ The service user `dashboard` is in the `systemd-journal` group (read logs) and `
 (vcgencmd for power/throttling). Every command has a short timeout; a failure shows as "unknown".
 """
 import os
+import platform
 import shutil
 import subprocess
 from pathlib import Path
@@ -104,5 +105,5 @@ def summary() -> dict:
         "services": services(), "throttled": t, "power_ok": (t == "0x0") if t else None,
         "temp": temperature(), "memory": memory(), "disk": disk(), "uptime": uptime(),
         "last_backup": last_backup(), "wifi": wifi(), "code": code_version(),
-        "hostname": os.uname().nodename,
+        "hostname": platform.node(),   # same as os.uname().nodename on Linux; also works on Windows
     }
