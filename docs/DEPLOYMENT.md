@@ -30,17 +30,17 @@ Every command is labelled **Mac** or **Pi**. Pi commands are single lines and ru
 3. **Pi:** `printf 'Host github.com\n  IdentityFile ~/.ssh/github_deploy\n' >> ~/.ssh/config`
 
 ## 4. Install the app and kiosk (Milestone 1)
-1. **Pi:** `sudo git clone git@github.com:Kushinator007/family-dashboard.git /opt/family-dashboard`
-   (if git asks about github.com's fingerprint, answer yes; if root can't use the deploy key, clone as anton into /tmp and `sudo mv` it)
-2. **Pi:** `cd /opt/family-dashboard && sudo scripts/pi-setup-m1.sh`
-3. **Pi:** `sudo reboot`
+1. **Pi:** `sudo install -d -o anton -g anton /opt/family-dashboard`
+2. **Pi:** `git clone git@github.com:Kushinator007/family-dashboard.git /opt/family-dashboard` (answer `yes` to github.com's fingerprint)
+3. **Pi:** `cd /opt/family-dashboard && sudo scripts/pi-setup-m1.sh`
+4. **Pi:** `sudo reboot`
 
 The setup script installs packages, creates the `dashboard` service user and `/var/lib/family-dashboard`,
 builds `.venv`, installs `family-dashboard.service` (127.0.0.1:8000), writes the labwc autostart that runs
 `deploy/kiosk/kiosk.sh`, enables desktop auto-login and disables screen blanking.
 
 ## 5. Update (Milestone 1, manual)
-- **Pi:** `cd /opt/family-dashboard && sudo git pull && sudo scripts/pi-setup-m1.sh`
+- **Pi:** `cd /opt/family-dashboard && git pull && sudo scripts/pi-setup-m1.sh`
 - Kiosk page reloads itself hourly; to see changes now: `sudo systemctl restart family-dashboard` then `pkill chromium` (the kiosk relaunches it).
 - Release directories with automatic rollback come in Milestone 4.
 
