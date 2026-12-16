@@ -61,5 +61,6 @@ main.admin { max-width: 900px; }
   background: rgba(127,127,127,.12); padding: 10px; border-radius: 8px; max-height: 75vh; overflow: auto; }
 .audit { width: 100%; border-collapse: collapse; font-size: 14px; } .audit td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
 code { font-size: 14px; }
-.imp { color: #d9473b; font-weight: 800; }
+.imp { font-weight: 800; }
+.list li .title:has(.imp) { font-weight: 700; }
 details.more { margin-top: 8px; } details.more summary { padding: 4px 0; font-size: 15px; }

@@ -65,8 +65,8 @@ body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 .alert-done { background: #2e8b57; color: #fff; flex: 1; }
 .alert-later { background: #e3ddd0; color: #1d2b3a; }
 /* Important reminders and the tap-for-details card. */
-.tasks li.important .title { font-weight: 700; color: #ffd166; }
-.imp { color: #ff8a80; font-weight: 800; }
+.tasks li.important .title { font-weight: 700; }
+.imp { font-weight: 800; }
 .has-notes { opacity: .6; }
 .detail-overlay { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center;
   background: rgba(0, 0, 0, .55); }

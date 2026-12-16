@@ -30,7 +30,7 @@ def test_show_windows(users):
 def test_parse_show():
     assert tasks.parse_show("always", "daily") is None
     assert tasks.parse_show("3", "") == 3
-    assert tasks.parse_show("auto", "daily") == 0 and tasks.parse_show("", "") is None
+    assert tasks.parse_show("", "daily") == 0 and tasks.parse_show("", "") is None
     assert tasks.parse_show("99", "") is None
 
 

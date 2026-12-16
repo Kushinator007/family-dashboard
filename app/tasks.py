@@ -4,8 +4,8 @@ from datetime import date, datetime, timedelta, timezone
 
 MAX_TITLE = 200
 MAX_NOTES = 2000
-SHOW_OPTIONS = {"always": "Always", "0": "From its day", "1": "From the day before",
-                "3": "3 days before", "7": "A week before"}
+SHOW_OPTIONS = {"always": "Right away (until it's done)", "0": "On its due day",
+                "1": "1 day before it's due", "3": "3 days before it's due", "7": "1 week before it's due"}
 REPEATS = {"": "Doesn't repeat", "daily": "Every day", "weekdays": "Every weekday (Mon-Fri)",
            "weekly": "Every week", "monthly": "Every month"}
 
@@ -51,7 +51,7 @@ def upcoming(conn: sqlite3.Connection, today: str) -> list[sqlite3.Row]:
 
 
 def parse_show(value: str | None, repeat: str) -> int | None:
-    """Form value -> show_from. '' / 'auto' = one-offs always, repeating from their day."""
+    """Form value -> show_from. Missing value: one-offs right away, repeating on their day (older forms)."""
     if value == "always":
         return None
     if value in ("0", "1", "3", "7"):

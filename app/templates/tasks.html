@@ -24,13 +24,13 @@
     </div>
     <details class="more">
       <summary>More options</summary>
-      <label>Show on the screen
+      <label>When to show it on the wall screen
         <select name="show">
-          <option value="auto" selected>Automatic (repeating: from its day; others: always)</option>
           {% for k, label in SHOW_OPTIONS.items() %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
         </select>
       </label>
-      <label class="inline"><input type="checkbox" name="important" value="1"> Important (highlighted, listed first)</label>
+      <p class="hint">It's always listed here on the phone. Reminders not on the screen yet appear under "Coming up".</p>
+      <label class="inline"><input type="checkbox" name="important" value="1"> Important (bold, listed first)</label>
       <label>Notes <textarea name="notes" rows="2" maxlength="2000" placeholder="Shown when the reminder is tapped on the screen"></textarea></label>
     </details>
     <p class="hint">Add a time to make the screen pop up and chime then.</p>

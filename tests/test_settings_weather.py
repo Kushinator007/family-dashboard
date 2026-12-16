@@ -103,10 +103,10 @@ def test_photo_interval_and_night_dim(users):
     with phone_client() as c:
         login(c)
         c.post("/settings", data={"csrf_token": csrf(c), "night_start": "22:00", "night_end": "06:30",
-                                  "photo_minutes": "60", "night_dim": "95"})
+                                  "photo_minutes": "0.5", "night_dim": "95"})
     with kiosk_client() as k:
         cfg = k.get("/display/config.json").json()
-    assert cfg["photo_minutes"] == 60 and cfg["night_dim"] == 95
+    assert cfg["photo_minutes"] == 0.5 and cfg["night_dim"] == 95
     with phone_client() as c:
         login(c)
         c.post("/settings", data={"csrf_token": csrf(c), "night_start": "22:00", "night_end": "06:30",
