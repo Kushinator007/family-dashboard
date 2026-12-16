@@ -84,3 +84,10 @@ def test_logs_whitelist(users, monkeypatch):
 def test_summary_runs_without_pi_tools():
     s = admin.summary()   # on a dev machine most commands are missing; must not crash
     assert "disk" in s and isinstance(s["services"], list)
+
+
+def test_set_role_cli(users, capsys):
+    from app import manage
+    assert manage.main(["set-role", "Mom", "admin"]) == 0
+    with db.get_conn() as conn:
+        assert conn.execute("SELECT role FROM users WHERE name = 'Mom'").fetchone()[0] == "admin"

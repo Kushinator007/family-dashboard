@@ -37,6 +37,7 @@ def main(argv=None) -> int:
     sub.add_parser("list-users")
     s = sub.add_parser("set-password"); s.add_argument("name")
     r = sub.add_parser("remove-user"); r.add_argument("name")
+    sr = sub.add_parser("set-role"); sr.add_argument("name"); sr.add_argument("role", choices=["admin", "family"])
     args = p.parse_args(argv)
 
     db.migrate()
@@ -70,6 +71,10 @@ def main(argv=None) -> int:
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
             tasks.audit(conn, None, "cli", "set-password", args.name)
             print("Password changed; that person's phones must log in again.")
+        elif args.cmd == "set-role":
+            conn.execute("UPDATE users SET role = ? WHERE id = ?", (args.role, user["id"]))
+            tasks.audit(conn, None, "cli", "set-role", f"{args.name}={args.role}")
+            print(f"{args.name} is now {args.role}.")
         elif args.cmd == "remove-user":
             conn.execute("DELETE FROM users WHERE id = ?", (user["id"],))
             tasks.audit(conn, None, "cli", "remove-user", args.name)
