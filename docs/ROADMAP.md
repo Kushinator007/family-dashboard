@@ -18,6 +18,13 @@
   8. SSH over Tailscale from another network
   9. No app port reachable from the LAN
 
+## Development environment (branch `familyframe-dev`, 2026-12-15)
+- [x] Workstation launcher `scripts/dev.py`, touchscreen simulator, phone preview, gallery, simulated hardware
+- [x] Browser tests (Playwright) and axe accessibility checks; baseline screenshots
+- [x] Baseline assessment: `docs/BASELINE.md`
+- [ ] Anton to review the three proposed entries in `docs/DECISIONS.md`
+- [ ] Demo data and reset: waits for the M2 data model (nothing stores data yet)
+
 ## Milestone 2: reminders from the phone
 Tasks with SQLite persistence, mobile pages, parent login on LAN, CSRF.
 

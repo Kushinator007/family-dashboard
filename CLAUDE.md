@@ -29,6 +29,8 @@ docs/           architecture, decisions, roadmap, deployment, security
 ## Commands (Mac)
 - Tests: `.venv/bin/python -m pytest`
 - Run locally: `.venv/bin/uvicorn app.main:app --reload` → http://127.0.0.1:8000/display
+- Dev environment with simulator (Mac or Windows): `python scripts/dev.py` → http://127.0.0.1:8000/dev (see `docs/DEVELOPMENT.md`)
+- Browser tests need `requirements-e2e.txt`; they are skipped without it.
 
 ## Workflow
 - `main` is what runs on the Pi. Work on branches, open a PR, merge when tests pass.

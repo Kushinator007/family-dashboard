@@ -28,6 +28,12 @@ flowchart LR
 | Local calendar (M3) | Events created and edited in the app itself. |
 | Backups (M4) | Nightly SQLite `.backup` + media; admin Mac pulls over Tailscale. |
 
+## Development-only components (proposed, see DECISIONS)
+Not deployed behaviour: `app/dev/` mounts `/dev/*` pages (touchscreen simulator, phone preview, gallery) and a
+simulated-hardware API only when `FAMILY_DASHBOARD_DEV=1`, which the systemd unit never sets.
+`app/hardware.py` gives one interface for system readings: read-only on the device, in-memory when simulated.
+Details: `docs/DEVELOPMENT.md`.
+
 ## Hardware and OS
 - Raspberry Pi 3B+, 1 GB RAM, 128 GB microSD.
 - Raspberry Pi OS (Debian 13 Trixie) 64-bit desktop, labwc/Wayland, hostname `famdash`.
