@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app import auth, calendar, db, photos, tasks
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -169,8 +169,8 @@ def display_ping(request: Request) -> Response:
 def display_photos(request: Request) -> JSONResponse:
     require_local(request)
     with db.get_conn() as conn:
-        names = [p["filename"] for p in photos.all_photos(conn)]
-    return JSONResponse({"photos": [f"/media/photos/{n}" for n in names]})
+        items = [{"url": f"/media/photos/{p['filename']}", "fit": p["fit"]} for p in photos.all_photos(conn)]
+    return JSONResponse({"photos": items})
 
 
 # ---------- photos (phones upload; kiosk and logged-in phones view) ----------
@@ -227,6 +227,15 @@ async def upload_photos(request: Request, files: list[UploadFile] = File(default
     from urllib.parse import urlencode
     return RedirectResponse("/photos?" + urlencode({"added": added, "failed": "; ".join(failed)}),
                             status_code=303)
+
+
+@app.post("/photos/{photo_id}/fit")
+def photo_fit(request: Request, photo_id: int, fit: str = Form("fit"), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        photos.set_fit(conn, photo_id, fit)
+    return RedirectResponse("/photos", status_code=303)
 
 
 @app.post("/photos/{photo_id}/delete")

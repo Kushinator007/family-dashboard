@@ -85,6 +85,11 @@ def delete(conn: sqlite3.Connection, photo_id: int) -> None:
         (d / row["filename"]).unlink(missing_ok=True)
 
 
+def set_fit(conn: sqlite3.Connection, photo_id: int, fit: str) -> None:
+    if fit in ("fit", "fill"):
+        conn.execute("UPDATE photos SET fit = ? WHERE id = ?", (fit, photo_id))
+
+
 def safe_path(folder: Path, name: str) -> Path | None:
     """Only serve names we generated: 24 hex chars + .jpg, nothing else."""
     if len(name) != 28 or not name.endswith(".jpg") or any(c not in "0123456789abcdef" for c in name[:24]):

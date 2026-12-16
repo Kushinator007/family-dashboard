@@ -12,11 +12,13 @@
     } catch (e) { /* keep the old list if the app is restarting */ }
   }
 
-  function show(url) {
+  function show(photo) {
+    const url = photo.url;
     const img = new Image();
     img.onload = () => {
       const back = layers[1 - front];
       back.style.backgroundImage = 'url("' + url + '")';
+      back.style.backgroundSize = photo.fit === "fill" ? "cover" : "contain";
       back.classList.add("on");
       layers[front].classList.remove("on");
       front = 1 - front;

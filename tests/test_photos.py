@@ -47,11 +47,18 @@ def test_upload_list_view_delete(users):
         assert r.status_code == 303 and "added=1" in r.headers["location"]
         page = c.get(r.headers["location"]).text
         assert "Added 1 photo." in page and "b.txt" in page
-        name = page.split("/media/thumbs/")[1].split('"')[0]
+        name = page.split("/media/photos/")[1].split('"')[0]
         assert c.get(f"/media/thumbs/{name}").headers["content-type"] == "image/jpeg"
         assert c.get(f"/media/photos/{name}").status_code == 200
     with kiosk_client() as k:
-        assert k.get("/display/photos.json").json() == {"photos": [f"/media/photos/{name}"]}
+        assert k.get("/display/photos.json").json() == {"photos": [{"url": f"/media/photos/{name}", "fit": "fit"}]}
+    with phone_client() as c:
+        login(c)
+        c.post("/photos/1/fit", data={"fit": "fill", "csrf_token": csrf(c)})
+        assert 'class="fill"' in c.get("/photos").text
+        c.post("/photos/1/fit", data={"fit": "sideways", "csrf_token": csrf(c)})
+    with kiosk_client() as k:
+        assert k.get("/display/photos.json").json()["photos"][0]["fit"] == "fill"
         assert k.get(f"/media/photos/{name}").status_code == 200
     with phone_client() as c:
         login(c)
@@ -65,7 +72,7 @@ def test_media_needs_login_from_lan(users):
     with phone_client() as c:
         login(c)
         page = c.get(upload(c, [("a.jpg", jpeg_bytes((800, 600)), "image/jpeg")]).headers["location"]).text
-        name = page.split("/media/thumbs/")[1].split('"')[0]
+        name = page.split("/media/photos/")[1].split('"')[0]
     with phone_client() as anon:
         r = anon.get(f"/media/photos/{name}", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/login"

@@ -40,7 +40,9 @@ details { margin-top: 20px; } summary { opacity: .7; padding: 8px 0; }
 form.add > select[name="repeat"] { margin-top: 8px; width: 100%; }
 .ok { color: #2e8b57; }
 .upload input[type=file] { padding: 10px; }
-.grid { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .grid li { display: flex; flex-direction: column; align-items: center; }
-.grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+/* Preview in the screen's 1024x600 shape. */
+.grid img { width: 100%; aspect-ratio: 1024 / 600; border-radius: 6px; background: #000; object-fit: contain; }
+.grid img.fill { object-fit: cover; }
 .grid form { margin: 0; }

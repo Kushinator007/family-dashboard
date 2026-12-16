@@ -39,7 +39,7 @@ html { background: linear-gradient(135deg, #1d2b3a, #3a4f63); }
 .event .what { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .repeat { opacity: .6; font-size: .8em; }
 /* Photo wallpaper (wallpaper.js): two layers cross-fade; a shade keeps text readable. */
-.bg { position: fixed; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 2s ease; z-index: -2; }
+.bg { position: fixed; inset: 0; background: #000 center / contain no-repeat; opacity: 0; transition: opacity 2s ease; z-index: -2; }
 .bg.on { opacity: 1; }
 .shade { position: fixed; inset: 0; z-index: -1; background: rgba(0, 0, 0, 0); transition: background 2s ease; }
 body.has-photo .shade { background: linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,.25) 55%, rgba(0,0,0,.15)); }
