@@ -64,12 +64,12 @@
 - [x] 37 automated tests
 - [x] Installed on the Pi and tested from an iPhone
 
-## Milestone 7: night mode and weather (built, installing)
+## Milestone 7: night mode and weather (done 2026-12-16)
 - [x] Settings tab on phones: night hours, town, °F/°C
 - [x] Night mode: screen dims during set hours; a tap brightens it for a minute (and doesn't tick anything)
 - [x] Weather under the date: now, high/low, rain chance when 30%+ (Open-Meteo, no account; every 30 min; hidden if older than 6 h)
 - [x] 45 automated tests
-- [ ] Installed on the Pi; town set; night mode checked
+- [x] Installed on the Pi; town set; night mode checked
 
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
