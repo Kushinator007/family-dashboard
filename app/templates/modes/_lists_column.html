@@ -1,0 +1,12 @@
+{% for l in lists %}
+<div class="listcard" style="--lc: {{ l.hex }}">
+  <h3>{{ l.name }} <span class="left">{{ l.left }} left</span></h3>
+  <ul>
+    {% for i in l["items"][:6] %}
+    <li class="{% if i.done %}done{% endif %}" hx-post="/display/list-items/{{ i.id }}/toggle" hx-target="#listcol" hx-swap="innerHTML">
+      <span class="box">{% if i.done %}✓{% endif %}</span>{{ i.text }}</li>
+    {% endfor %}
+    {% if l["items"]|length > 6 %}<li class="more">+{{ l["items"]|length - 6 }} more</li>{% endif %}
+  </ul>
+</div>
+{% endfor %}

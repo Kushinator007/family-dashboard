@@ -151,5 +151,8 @@ Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 37
 - [ ] Pi benchmark + 24 h soak (needs the Pi)
 - [ ] I-1a schema migrations 009-013 (rehearse on a backup copy first)
 - [x] v0.13: Clock, Calendar, Photo (theater albums), Notes modes built in this app after FamilyFrame's screenshots; phone mode switch
+- [x] v0.15: shared lists (phone Lists tab, tick on screen in Notes mode) and family messages (banner or full screen, over every screen)
+- [ ] Custom dashboards: widgets, layouts, schedules (FamilyFrame scenes/schedules tables)
+- [ ] Touchscreen Wi-Fi (A2)
 - [ ] Health mode (placeholders)
 - [ ] Swap in FamilyFrame's Svelte screens once `pi-display-ui` is shared (I2/I3)

@@ -1,0 +1,13 @@
+{% if msg %}
+{% if msg.style == "fullscreen" %}
+<div class="msg-full" hx-post="/display/message/{{ msg.id }}/dismiss" hx-target="#message" hx-swap="innerHTML">
+  <p class="text">{{ msg.text }}</p>
+  {% if msg.from_name %}<p class="from">— {{ msg.from_name }}</p>{% endif %}
+  <p class="hint">Tap to close</p>
+</div>
+{% else %}
+<div class="msg-banner" hx-post="/display/message/{{ msg.id }}/dismiss" hx-target="#message" hx-swap="innerHTML">
+  <span class="text">{{ msg.text }}</span>{% if msg.from_name %}<span class="from">— {{ msg.from_name }}</span>{% endif %}<span class="x" aria-label="Close">✕</span>
+</div>
+{% endif %}
+{% endif %}

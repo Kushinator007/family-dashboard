@@ -77,3 +77,14 @@ body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 .detail-notes { font-size: 26px; margin-top: 14px; white-space: pre-wrap; max-height: 240px; overflow: hidden; }
 
 #tasks li.more { opacity: .75; font-style: italic; }
+
+/* Family messages (over every screen). Banner = red bar at the top; full screen = big white text on black. */
+.msg-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: #e53935; color: #fff; padding: 10px 20px;
+  font-size: 22px; display: flex; gap: 12px; align-items: baseline; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
+.msg-banner .from { opacity: .85; font-size: 17px; }
+.msg-banner .x { margin-left: auto; font-size: 18px; opacity: .85; }
+.msg-full { position: fixed; inset: 0; z-index: 45; background: #000; color: #fff; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: 40px; }
+.msg-full .text { font-size: 56px; font-weight: 600; margin: 0; max-width: 90%; line-height: 1.2; }
+.msg-full .from { font-size: 26px; opacity: .8; margin-top: 18px; }
+.msg-full .hint { position: absolute; bottom: 24px; font-size: 15px; opacity: .45; }

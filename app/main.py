@@ -15,10 +15,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
+from app import lists, messages, notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -209,7 +209,8 @@ def display(request: Request) -> HTMLResponse:
         elif mode == "calendar":
             ctx = calendar.month_view(conn, date.today())
         elif mode == "notes":
-            ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS}
+            ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS,
+                   "lists": lists.all_lists(conn, display_only=True)[:2]}
         else:
             ctx = {}
     if mode == "dashboard" or not modes.MODES[mode]["ready"]:
@@ -493,6 +494,120 @@ def display_notes(request: Request) -> HTMLResponse:
     with db.get_conn() as conn:
         ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS}
     return templates.TemplateResponse(request, "modes/_notes_board.html", ctx)
+
+
+@app.get("/display/message", response_class=HTMLResponse)
+def display_message(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        items = messages.active(conn)
+    return templates.TemplateResponse(request, "_display_message.html", {"msg": items[0] if items else None})
+
+
+@app.post("/display/message/{message_id}/dismiss", response_class=HTMLResponse)
+def display_message_dismiss(request: Request, message_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        messages.dismiss(conn, message_id)
+        tasks.audit(conn, None, "kiosk", "message-dismiss", message_id)
+        items = messages.active(conn)
+    return templates.TemplateResponse(request, "_display_message.html", {"msg": items[0] if items else None})
+
+
+@app.get("/display/lists", response_class=HTMLResponse)
+def display_lists(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = {"lists": lists.all_lists(conn, display_only=True)[:2]}
+    return templates.TemplateResponse(request, "modes/_lists_column.html", ctx)
+
+
+@app.post("/display/list-items/{item_id}/toggle", response_class=HTMLResponse)
+def display_list_toggle(request: Request, item_id: int) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        lists.toggle_item(conn, item_id)
+        ctx = {"lists": lists.all_lists(conn, display_only=True)[:2]}
+    return templates.TemplateResponse(request, "modes/_lists_column.html", ctx)
+
+
+@app.get("/lists", response_class=HTMLResponse)
+def lists_page(request: Request) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        items = lists.all_lists(conn)
+        sent = messages.recent(conn, 5)
+        live = {m["id"] for m in messages.active(conn)}
+    return templates.TemplateResponse(request, "lists.html", {
+        "session": session, "lists": items, "kinds": lists.KINDS, "colors": lists.COLORS,
+        "max_lists": lists.MAX_LISTS, "messages": sent, "live": live,
+        "styles": messages.STYLES, "durations": messages.DURATIONS})
+
+
+@app.post("/lists")
+def lists_add(request: Request, name: str = Form(""), kind: str = Form("todo"), color: str = Form("sage"),
+              csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        lid = lists.create_list(conn, name, kind, color)
+        if lid:
+            tasks.audit(conn, session["user_id"], "phone", "list-add", lid)
+    return RedirectResponse("/lists", status_code=303)
+
+
+@app.post("/lists/{list_id}")
+def lists_edit(request: Request, list_id: int, action: str = Form(""), text: str = Form(""), name: str = Form(""),
+               color: str = Form("sage"), on_display: str = Form(""), hide_done: str = Form(""),
+               csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        if action == "add-item":
+            lists.add_item(conn, list_id, text)
+        elif action == "clear-done":
+            lists.clear_done(conn, list_id)
+        elif action == "delete":
+            lists.delete_list(conn, list_id)
+        elif action == "save":
+            lists.update_list(conn, list_id, name, color, bool(on_display), bool(hide_done))
+        tasks.audit(conn, session["user_id"], "phone", f"list-{action}", list_id)
+    return RedirectResponse(f"/lists#list-{list_id}", status_code=303)
+
+
+@app.post("/list-items/{item_id}")
+def list_item_edit(request: Request, item_id: int, action: str = Form("toggle"),
+                   csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        row = conn.execute("SELECT list_id FROM list_items WHERE id = ?", (item_id,)).fetchone()
+        if action == "delete":
+            lists.delete_item(conn, item_id)
+        else:
+            lists.toggle_item(conn, item_id)
+    return RedirectResponse(f"/lists#list-{row['list_id'] if row else ''}", status_code=303)
+
+
+@app.post("/messages")
+def messages_send(request: Request, text: str = Form(""), style: str = Form("banner"), hours: str = Form("24"),
+                  csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        mid = messages.create(conn, text, style, hours, session["user_id"], session["name"])
+        if mid:
+            tasks.audit(conn, session["user_id"], "phone", "message-send", mid)
+    return RedirectResponse("/lists#messages", status_code=303)
+
+
+@app.post("/messages/{message_id}/remove")
+def messages_remove(request: Request, message_id: int, csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        messages.dismiss(conn, message_id)
+    return RedirectResponse("/lists#messages", status_code=303)
 
 
 @app.get("/notes", response_class=HTMLResponse)

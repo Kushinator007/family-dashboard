@@ -2,8 +2,11 @@
 {% block content %}
 <main class="notesmode">
   <header><h1>Noticeboard</h1><span class="clock" id="clock">--:--</span><span class="date" id="date" hidden></span></header>
+  <div class="notes-body{% if lists %} with-lists{% endif %}">
+  {% if lists %}<aside class="listcol" id="listcol" hx-get="/display/lists" hx-trigger="every 30s" hx-swap="innerHTML">{% include "modes/_lists_column.html" %}</aside>{% endif %}
   <section class="board" id="board" hx-get="/display/notes" hx-trigger="every 20s" hx-swap="innerHTML">
     {% include "modes/_notes_board.html" %}
   </section>
+  </div>
 </main>
 {% endblock %}

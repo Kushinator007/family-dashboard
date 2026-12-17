@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Lists{% endblock %}
+{% block body %}
+<main>
+  {% set active = "lists" %}{% include "_nav.html" %}
+
+  <h1 id="messages">Message to the screen</h1>
+  <form method="post" action="/messages" class="msg-form">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label>Message <input name="text" maxlength="200" required placeholder="Dinner at 6!"></label>
+    <div class="row2">
+      <label>Show as <select name="style">{% for k, v in styles.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>For <select name="hours">{% for k, v in durations.items() %}<option value="{{ k }}" {% if k == "24" %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    </div>
+    <button class="primary" type="submit">Send to screen</button>
+  </form>
+  {% if messages %}
+  <ul class="sent">
+    {% for m in messages %}
+    <li>{{ m.text }} <span class="hint">· {{ m.from_name }}{% if m.id in live %} · <b>showing</b>{% else %} · closed{% endif %}</span>
+      {% if m.id in live %}<form method="post" action="/messages/{{ m.id }}/remove" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><button class="link">Take down</button></form>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <h1>Lists</h1>
+  <p class="hint">Shared lists. The first two shown on screen appear beside the notes in Notes mode; tap an item on the screen to tick it.</p>
+  {% for l in lists %}
+  <section class="listbox" id="list-{{ l.id }}" style="border-top: 4px solid {{ l.hex }}">
+    <h2>{{ l.name }} <span class="hint">{{ l.left }} left{% if not l.on_display %} · hidden on screen{% endif %}</span></h2>
+    <ul class="items">
+      {% for i in l["items"] %}
+      <li class="{% if i.done %}done{% endif %}">
+        <form method="post" action="/list-items/{{ i.id }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <button class="tick{% if i.done %} on{% endif %}" name="action" value="toggle" aria-label="Tick">{% if i.done %}✓{% endif %}</button>
+          <span>{{ i.text }}</span>
+          <button class="link danger" name="action" value="delete" aria-label="Remove item">✕</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    <form method="post" action="/lists/{{ l.id }}" class="additem">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <input name="text" maxlength="120" placeholder="Add item" required>
+      <button class="primary" name="action" value="add-item">Add</button>
+    </form>
+    <details>
+      <summary>List options</summary>
+      <form method="post" action="/lists/{{ l.id }}">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <label>Name <input name="name" value="{{ l.name }}" maxlength="60"></label>
+        <label>Colour <select name="color">{% for k in colors %}<option value="{{ k }}" {% if k == l.color %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+        <label class="inline"><input type="checkbox" name="on_display" value="1" {% if l.on_display %}checked{% endif %}> Show on the screen</label>
+        <label class="inline"><input type="checkbox" name="hide_done" value="1" {% if l.hide_done %}checked{% endif %}> Hide ticked items</label>
+        <button name="action" value="save">Save</button>
+        <button class="link" name="action" value="clear-done">Clear ticked</button>
+        <button class="link danger" name="action" value="delete">Delete list</button>
+      </form>
+    </details>
+  </section>
+  {% endfor %}
+  {% if lists|length < max_lists %}
+  <form method="post" action="/lists" class="newlist">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <h2>New list</h2>
+    <label>Name <input name="name" maxlength="60" required placeholder="Groceries"></label>
+    <div class="row2">
+      <label>Kind <select name="kind">{% for k, v in kinds.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Colour <select name="color">{% for k in colors %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select></label>
+    </div>
+    <button class="primary" type="submit">Create list</button>
+  </form>
+  {% endif %}
+</main>
+{% endblock %}

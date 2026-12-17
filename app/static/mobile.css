@@ -86,3 +86,18 @@ details.more { margin-top: 8px; } details.more summary { padding: 4px 0; font-si
 .note-actions { display: flex; gap: 14px; align-items: center; }
 .mode-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .mode-picker .chip { font-size: 16px; padding: 8px 14px; }
+
+/* Lists + messages tab */
+.listbox { margin: 14px 0 22px; padding-top: 6px; }
+.listbox h2 { margin: 6px 0; }
+.items { list-style: none; padding: 0; margin: 0 0 8px; }
+.items li .inline-form { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid color-mix(in srgb, CanvasText 12%, Canvas); }
+.items li .inline-form span { flex: 1; }
+.items li.done span { opacity: .5; text-decoration: line-through; }
+.tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid CanvasText; background: Canvas; color: Canvas; padding: 0; }
+.tick.on { background: CanvasText; }
+.additem { display: flex; gap: 8px; }
+.additem input { flex: 1; }
+.inline-form { display: inline; }
+.sent { list-style: none; padding: 0; }
+.sent li { padding: 6px 0; }
