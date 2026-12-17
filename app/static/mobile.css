@@ -154,3 +154,25 @@ main a { color: inherit; }
 .seg button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .seg-label { width: 100%; font-size: 14px; opacity: .65; }
 .dropzone { border: 2px dashed var(--line); border-radius: 14px; padding: 16px; text-align: center; }
+
+/* Spacing (Anton, 2026-12-17): separate modules clearly. Each section starts with a rule and generous space. */
+main { padding: 16px 20px 56px; }
+.topbar { margin-bottom: 20px; }
+h1 { margin: 12px 0 18px; }
+h2 { margin: 40px 0 12px; padding-top: 28px; border-top: 1px solid var(--line); }
+.now-card + h2, .now-card + .bigbtn { margin-top: 32px; }
+p.hint { margin: 6px 0 16px; line-height: 1.45; }
+label { margin: 16px 0; }
+form { margin-bottom: 8px; }
+form + form, form + .bigbtn, .bigbtn + form { margin-top: 20px; }
+form button[type="submit"], form button.primary { margin-top: 10px; }
+.now-card { margin: 8px 0 32px; padding: 20px; }
+.mode-grid { gap: 14px; margin-top: 8px; }
+.mode-tile { padding: 18px; min-height: 96px; }
+.bigbtn { margin: 14px 0; padding: 18px; }
+.pick-grid { gap: 10px; margin: 12px 0 16px; }
+.seg { margin: 16px 0; gap: 8px; }
+.chips-form { gap: 10px; margin: 12px 0 16px; }
+.list li, .notes-list li { padding: 14px 0; }
+.sched-form, .family-form, .note-form, .newlist, .msg-form { margin-top: 12px; }
+.listbox h2 { border-top: 0; padding-top: 0; }

@@ -442,7 +442,7 @@ def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResp
         sched = schedules.all_schedules(conn)
     return templates.TemplateResponse(request, "settings.html", {
         "modes": modes.MODES, "current_mode": current_mode, "family_layout": family_layout,
-        "WIDGETS": widgets.WIDGETS, "schedules": sched, "DAYS": schedules.DAYS,
+        "WIDGETS": widgets.WIDGETS, "SLOT_NAMES": widgets.SLOT_NAMES, "schedules": sched, "DAYS": schedules.DAYS,
         "PHOTO_MINUTES": settings.PHOTO_MINUTES, "NIGHT_DIM": settings.NIGHT_DIM,
         "DOCK_SETTINGS": modes.DOCK_SETTINGS,
         "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
@@ -572,12 +572,12 @@ async def save_screen_options(request: Request) -> RedirectResponse:
 
 @app.post("/family-layout")
 def save_family_layout(request: Request, slot0: str = Form(""), slot1: str = Form(""), slot2: str = Form(""),
-                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""),
+                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""), slot6: str = Form(""),
                        csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
-        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5])
+        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5, slot6])
         tasks.audit(conn, session["user_id"], "phone", "family-layout")
     return RedirectResponse("/settings?saved=1#family", status_code=303)
 

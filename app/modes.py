@@ -6,7 +6,7 @@ MODES = {
     "photo":     {"label": "Theater", "hint": "One photo or a slideshow across the whole screen", "ready": True},
     "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": True},
     "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": True},
-    "notes":     {"label": "Notes & lists", "hint": "Noticeboard of sticky notes and shared lists", "ready": True},
+    "notes":     {"label": "Notes & lists", "hint": "Sticky notes and shared lists", "ready": True},
     "reminders": {"label": "Reminders", "hint": "Today's reminders, full screen", "ready": True},
     "messages":  {"label": "Messages", "hint": "Recent family messages, full screen", "ready": True},
     "health":    {"label": "Health", "hint": "Steps, heart rate, strain (placeholders for now)", "ready": False},

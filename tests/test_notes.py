@@ -25,7 +25,7 @@ def test_notes_add_edit_pin_top_delete_and_screen(users):
         modes.set_mode(conn, "notes")
     with kiosk_client() as k:
         html = k.get("/display").text
-        assert "Noticeboard" in html and "Plumber Thu 10-12" in html and "Call Aunt Ruth" in html
+        assert "<h1>Notes</h1>" in html and "Plumber Thu 10-12" in html and "Call Aunt Ruth" in html
         assert "Call Aunt Ruth" in k.get("/display/notes").text
     with phone_client() as c:
         login(c, "Mom", "secret123")

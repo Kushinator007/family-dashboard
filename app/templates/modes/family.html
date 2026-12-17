@@ -2,7 +2,7 @@
 {% block content %}
 <main class="familymode">
   {% for key in slots %}
-  <section class="card card-{{ key }}">{% include "modes/widgets/" ~ key ~ ".html" %}</section>
+  <section class="card card-{{ key }} slot-{{ loop.index0 }}{% if loop.index0 in (4, 5) %} half{% endif %}">{% include "modes/widgets/" ~ key ~ ".html" %}</section>
   {% endfor %}
 </main>
 {% endblock %}

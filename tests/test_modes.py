@@ -103,7 +103,7 @@ def test_family_phone_can_switch_screen(users):
     with phone_client() as c:
         login(c, "Mom", "secret123")
         page = c.get("/settings").text
-        assert 'value="clock"' in page and 'value="health"' not in page
+        assert 'value="clock"' in page and '>Health</option>' not in page
         c.post("/screen-mode", data={"mode": "notes", "csrf_token": csrf(c)})
     with db.get_conn() as conn:
         assert modes.current(conn) == "notes"

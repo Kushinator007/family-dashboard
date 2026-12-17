@@ -15,7 +15,7 @@ def test_family_dashboard_layout_from_phone_and_render(users):
                                        "slot4": "reminders", "slot5": "bogus", "csrf_token": tok})
         c.post("/screen-mode", data={"mode": "family", "csrf_token": tok})
     with db.get_conn() as conn:
-        assert widgets.layout(conn) == ["clock", "countdown", "weather", "list", "reminders", "month"]
+        assert widgets.layout(conn) == ["clock", "countdown", "weather", "list", "reminders", "health", "month"]
     with kiosk_client() as k:
         html = k.get("/display").text
         assert "familymode" in html and "Groceries" in html and "days until" in html and "Set your town" in html
