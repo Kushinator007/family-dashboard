@@ -16,6 +16,8 @@ html, body {
 :root:has(body.theme-espresso) { --bg: #1a120c; --card: #2a1f17; }
 /* Background on <html> only, so the photo layers (z-index < 0) show above it. */
 html { background: var(--bg); }
+/* The cursor stays hidden on the touch panel, but shows when a mouse is the main pointer (testing, admin). */
+@media (pointer: fine) { html, body { cursor: auto; } }
 .display { height: 100%; display: flex; align-items: center; gap: 24px; padding: 0 32px; box-sizing: border-box; }
 .time { flex: 1.2; text-align: center; text-shadow: 0 2px 12px rgba(0, 0, 0, .5); }
 .clock { font-size: 130px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
