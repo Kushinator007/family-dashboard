@@ -133,7 +133,7 @@ def test_reference_bridge_reports_not_running(dev, monkeypatch, tmp_path):
 def test_display_proposal_is_production_plus_one_stylesheet(seeded):
     prod = seeded.get("/display").text
     proposal = seeded.get("/dev/proposals/display").text
-    assert '<script src="/static/clock.js">' in proposal and "Call the plumber" in proposal
+    assert '<script src="/static/clock.js?v=' in proposal and "Call the plumber" in proposal
     assert proposal.count("/dev/static/proposals/display-responsive.css") == 1
     # Home is now the family cards (docs/DESIGN.md); the proposal keeps showing the earlier dashboard layout.
     assert prod.startswith("<!doctype html>")
