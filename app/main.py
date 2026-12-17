@@ -465,7 +465,21 @@ def phone_set_mode(request: Request, mode: str = Form(""), back: str = Form(""),
 
 # ---------- screen pages (phones): a Home page for the dashboard, one page per mode (docs/DESIGN.md) ----------
 
-SCREEN_OPTIONS = {"dock": modes.DOCK_SETTINGS, "photo_minutes": settings.PHOTO_MINUTES}
+SCREEN_OPTIONS = {"dock": modes.DOCK_SETTINGS, "photo_minutes": settings.PHOTO_MINUTES, "theme": settings.THEMES}
+
+
+def _theme_class() -> str:
+    """Body class for the background colour preset (docs/DESIGN.md); one cheap settings read per page."""
+    try:
+        with db.get_conn() as conn:
+            key = settings.get_all(conn)["theme"]
+    except Exception:  # noqa: BLE001  (a page must still render if the database is unavailable)
+        key = "black"
+    return "theme-" + (key if key in settings.THEMES else "black")
+
+
+templates.env.globals["theme_class"] = _theme_class
+templates.env.globals["THEMES"] = settings.THEMES
 
 
 def _screen_context(conn, session) -> dict:
@@ -486,7 +500,7 @@ def _screen_context(conn, session) -> dict:
             "list_kinds": lists.KINDS, "list_colors": lists.COLORS, "list_count": len(lists.all_lists(conn)),
             "theater_count": len(photos.album_ids(conn, "theater")), "photo_count": len(photos.all_photos(conn)),
             "all_photos": photos.all_photos(conn), "theater_ids": photos.album_ids(conn, "theater"),
-            "home_ids": photos.album_ids(conn, "background"), "album_max": photos.ALBUM_MAX,
+            "album_max": photos.ALBUM_MAX,
             "THEATER_INTERVALS": settings.THEATER_INTERVALS}
 
 
@@ -527,15 +541,13 @@ def phone_clock_control(request: Request, action: str = Form(""), minutes: str =
 @app.post("/screen/photo")
 def phone_theater(request: Request, action: str = Form(""), photo_id: int = Form(0), style: str = Form(""),
                   csrf_token: str = Form("")) -> RedirectResponse:
-    """Theater page: the Home photo, static photo or slideshow photos (docs/DESIGN.md)."""
+    """Theater page: static photo or slideshow photos (docs/DESIGN.md)."""
     msg = ""
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         known = photo_id and conn.execute("SELECT 1 FROM photos WHERE id = ?", (photo_id,)).fetchone()
-        if action == "home" and known:
-            settings.put(conn, album_background=str(photo_id))
-        elif action == "style" and style in ("static", "slideshow"):
+        if action == "style" and style in ("static", "slideshow"):
             settings.put(conn, theater_style=style)
         elif action == "static" and known:
             ids = photos.album_ids(conn, "theater")
@@ -554,8 +566,9 @@ async def save_screen_options(request: Request) -> RedirectResponse:
     """Per-mode options on the screen pages. Only whitelisted settings; others are left as they are."""
     form = await request.form()
     back = str(form.get("back", "/screen"))
-    if back == "/settings":
-        back = "/settings#dock"
+    if back in ("/settings", "/settings#dock", "/settings#look"):
+        anchor = back.partition("#")[2] or "dock"
+        back = "/settings#" + anchor
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, str(form.get("csrf_token", "")))
@@ -563,8 +576,8 @@ async def save_screen_options(request: Request) -> RedirectResponse:
         if values:
             settings.put(conn, **values)
             tasks.audit(conn, session["user_id"], "phone", "screen-options", ",".join(sorted(values)))
-    if back == "/settings#dock":
-        return RedirectResponse("/settings?saved=1#dock", status_code=303)
+    if back.startswith("/settings#"):
+        return RedirectResponse("/settings?saved=1#" + back.partition("#")[2], status_code=303)
     if not (back == "/screen" or (back.startswith("/screen/") and back[8:] in modes.MODES)):
         back = "/screen"
     return RedirectResponse(back + "?saved=1", status_code=303)
@@ -572,12 +585,12 @@ async def save_screen_options(request: Request) -> RedirectResponse:
 
 @app.post("/family-layout")
 def save_family_layout(request: Request, slot0: str = Form(""), slot1: str = Form(""), slot2: str = Form(""),
-                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""), slot6: str = Form(""),
+                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""),
                        csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
-        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5, slot6])
+        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5])
         tasks.audit(conn, session["user_id"], "phone", "family-layout")
     return RedirectResponse("/settings?saved=1#family", status_code=303)
 

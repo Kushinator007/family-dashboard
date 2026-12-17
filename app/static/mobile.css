@@ -176,3 +176,36 @@ form button[type="submit"], form button.primary { margin-top: 10px; }
 .list li, .notes-list li { padding: 14px 0; }
 .sched-form, .family-form, .note-form, .newlist, .msg-form { margin-top: 12px; }
 .listbox h2 { border-top: 0; padding-top: 0; }
+
+/* Background colour presets (Anton, 2026-12-17; app/settings.py THEMES). Black = follow the phone's light/dark
+   setting; every other preset makes the app dark with that background. */
+body.theme-charcoal { --bg: #1c1c1e; --card: #2a2a2d; }
+body.theme-slate { --bg: #101722; --card: #1b2534; }
+body.theme-forest { --bg: #0d1913; --card: #182a20; }
+body.theme-espresso { --bg: #1a120c; --card: #2a1f17; }
+body:not(.theme-black) { color-scheme: dark; background: var(--bg); color: #fff; --accent: #fff; --on-accent: #000;
+  --line: rgba(255,255,255,.22); }
+:root:has(body:not(.theme-black)) { background: var(--bg); color-scheme: dark; }
+body:not(.theme-black) .mode-tile, body:not(.theme-black) .now-card, body:not(.theme-black) .bigbtn { background: var(--card); }
+
+/* Sections (Anton, 2026-12-17, round 5): minimal but clearly organised. Bold section titles with a short red mark,
+   a separating line, bigger gaps, bold labels, and forms on a softly highlighted panel. */
+h1 { font-weight: 800; letter-spacing: -.01em; }
+h2 { position: relative; font-size: 21px; font-weight: 800; margin: 48px 0 14px; padding-top: 34px;
+  border-top: 1px solid var(--line); }
+h2::before { content: ""; position: absolute; left: 0; top: 18px; width: 28px; height: 3px; border-radius: 2px;
+  background: var(--red); }
+h1 + h2, .topbar + h2 { margin-top: 20px; }
+label { font-weight: 600; }
+label.inline { font-weight: 500; }
+p.hint { font-size: 15px; opacity: .7; }
+main > form:not(.seg):not(.inline-form):not(.theme-pick), .sched-form, .family-form, .note-form, .newlist, .msg-form, .add {
+  background: rgba(127,127,127,.09); border: 1px solid var(--line); border-radius: 14px; padding: 6px 16px 16px; }
+main > form + form { margin-top: 18px; }
+.theme-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin: 14px 0 8px; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 6px; font-size: 15px;
+  font-weight: 600; background: transparent; color: inherit; border: 2px solid var(--line); border-radius: 14px; }
+.swatch.on { border-color: var(--red); }
+.sw { display: block; width: 56px; height: 40px; border-radius: 10px; border: 1px solid rgba(127,127,127,.5); position: relative; }
+.sw span { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 12px; border-radius: 4px; }
+.row2 label, .row2 input { min-width: 0; } input[type="time"] { min-width: 0; max-width: 100%; }

@@ -34,7 +34,7 @@
 .calmode td.today .num { background: #e53935; color: #fff; border-radius: 50%; }
 .calmode .chip { display: block; font-size: 11.5px; line-height: 17px; padding: 0 6px; margin-bottom: 3px; border-radius: 4px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; background: var(--c); }
-.calmode .chip.timed { background: #1c1c1c; border-left: 3px solid var(--c); }
+.calmode .chip.timed { background: var(--card2); border-left: 3px solid var(--c); }
 .calmode .more { font-size: 11px; opacity: .6; padding-left: 4px; }
 
 /* Photo (theater) mode: the photo is the whole screen; a small clock in the corner. */
@@ -68,7 +68,7 @@
 .notes-body .board { flex: 1; }
 .notes-body.with-lists .board { grid-template-columns: repeat(3, 1fr); }
 .listcol { width: 280px; flex: none; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
-.listcard { background: #151515; border-radius: 14px; padding: 12px 16px; }
+.listcard { background: var(--card); border-radius: 14px; padding: 12px 16px; }
 .listcard h3 { margin: 0 0 6px; font-size: 20px; font-weight: 600; padding-bottom: 6px; border-bottom: 2px solid var(--lc);
   display: flex; justify-content: space-between; align-items: baseline; }
 .listcard .left { font-size: 12px; opacity: .6; font-weight: 400; }
@@ -82,7 +82,7 @@
 /* Family dashboard (after FamilyFrame's "Family dashboard"): 3x2 cards. */
 .familymode { height: 100%; display: grid; grid-template-columns: 1fr 1.4fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px;
   padding: 14px 14px 26px; box-sizing: border-box; }
-.familymode .card { background: #121212; border-radius: 18px; padding: 16px 20px; overflow: hidden; position: relative; min-height: 0; }
+.familymode .card { background: var(--card); border-radius: 18px; padding: 16px 20px; overflow: hidden; position: relative; min-height: 0; }
 .familymode .card-photo, .familymode .card-onthisday { padding: 0; }
 .familymode h3 { margin: 0 0 8px; font-size: 21px; font-weight: 500; }
 .familymode h3 .yr { opacity: .5; font-weight: 300; }
@@ -136,7 +136,7 @@ body.dock-on .placeholder { padding-bottom: 64px; box-sizing: border-box; }
 .remmode header .clock { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .remmode .cols { flex: 1; display: flex; gap: 24px; min-height: 0; }
 .remmode .now { flex: 1.8; overflow: hidden; }
-.remmode .later { flex: 1; background: #121212; border-radius: 18px; padding: 14px 18px; overflow: hidden; }
+.remmode .later { flex: 1; background: var(--card); border-radius: 18px; padding: 14px 18px; overflow: hidden; }
 .remmode .later h2 { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 1.4px; opacity: .6; text-transform: uppercase; }
 .remmode .now ul, .remmode .later ul { list-style: none; margin: 0; padding: 0; }
 .remmode .now li { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid #222; font-size: 27px; }
@@ -154,12 +154,12 @@ body.dock-on .placeholder { padding-bottom: 64px; box-sizing: border-box; }
 .msgmode h1 { font-size: 40px; font-weight: 500; margin: 0; }
 .msgmode header .clock { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .msgmode .cols { flex: 1; display: flex; gap: 24px; min-height: 0; }
-.msgmode .latest { flex: 1.7; background: #121212; border-radius: 20px; padding: 26px 30px; display: flex; flex-direction: column;
+.msgmode .latest { flex: 1.7; background: var(--card); border-radius: 20px; padding: 26px 30px; display: flex; flex-direction: column;
   justify-content: center; border-left: 6px solid var(--c, #e53935); overflow: hidden; }
 .msgmode .latest .text { font-size: 44px; font-weight: 600; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
 .msgmode .latest .meta { font-size: 20px; opacity: .7; margin-top: 18px; }
 .msgmode .earlier { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
-.msgmode .earlier .m { background: #121212; border-radius: 14px; padding: 10px 14px; border-left: 4px solid var(--c, #555); }
+.msgmode .earlier .m { background: var(--card); border-radius: 14px; padding: 10px 14px; border-left: 4px solid var(--c, #555); }
 .msgmode .earlier .m.old { opacity: .55; }
 .msgmode .earlier p { margin: 0; font-size: 18px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .msgmode .earlier .meta { font-size: 13px; opacity: .6; margin-top: 4px; }
@@ -177,7 +177,7 @@ body.dock-on .clockmode.split .analog { width: 58vh; height: 58vh; }
 .clockmode.split .clock { font-size: 40px; }
 .clockmode.split .date { font-size: 18px; }
 .clock-right { flex: 1; display: grid; grid-template-rows: repeat(3, 1fr) 1.25fr; gap: 10px; min-width: 0; }
-.city { background: #121212; border-radius: 16px; padding: 10px 18px; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+.city { background: var(--card); border-radius: 16px; padding: 10px 18px; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
 .city-top { display: flex; justify-content: space-between; align-items: baseline; }
 .city-name { font-size: 18px; font-weight: 600; }
 .city-off { font-size: 13px; opacity: .55; letter-spacing: .04em; }
@@ -214,14 +214,14 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 .calmode.split td.today .num { background: transparent; color: #e53935; border: 2px solid #e53935; border-radius: 8px; line-height: 24px; font-weight: 700; }
 .calmode.split .dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 3px; }
 .calmode.split .dots i { width: 5px; height: 5px; border-radius: 50%; }
-.cal-side { flex: 1; background: #121212; border-radius: 18px; padding: 16px 20px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.cal-side { flex: 1; background: var(--card); border-radius: 18px; padding: 16px 20px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .cal-today { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #2a2a2a; margin-bottom: 6px; }
 .cal-today .dow, .cal-today .mon { font-size: 24px; font-weight: 500; line-height: 1.15; }
 .cal-today .big { font-size: 64px; font-weight: 300; line-height: 1; }
 .cal-list { flex: 1; overflow: hidden; }
 .cal-day { font-size: 11px; font-weight: 700; letter-spacing: 1.3px; opacity: .55; margin: 10px 0 4px; }
 .cal-day.is-today { color: #e53935; opacity: 1; }
-.cal-ev { background: #1b1b1b; border-left: 4px solid var(--c); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; display: flex; flex-direction: column; }
+.cal-ev { background: var(--card2); border-left: 4px solid var(--c); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; display: flex; flex-direction: column; }
 .cal-ev .what { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-ev .when { font-size: 13px; opacity: .65; }
 .tools [hidden] { display: none !important; }
@@ -230,18 +230,7 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 .calmode.split .dots { position: static; height: 6px; margin-top: 2px; }
 .calmode.split td .num { display: block; margin: 0 auto; width: 30px; }
 
-/* Home layout (Anton, 2026-12-17): big centred clock top middle; bottom middle split into two half cards. */
-.familymode { grid-template-columns: 1fr .7fr .7fr 1fr; grid-template-rows: 1fr 1fr; }
-.familymode .slot-0 { grid-column: 1; grid-row: 1; }
-.familymode .slot-1 { grid-column: 2 / 4; grid-row: 1; }
-.familymode .slot-2 { grid-column: 4; grid-row: 1; }
-.familymode .slot-3 { grid-column: 1; grid-row: 2; }
-.familymode .slot-4 { grid-column: 2; grid-row: 2; }
-.familymode .slot-5 { grid-column: 3; grid-row: 2; }
-.familymode .slot-6 { grid-column: 4; grid-row: 2; }
-.familymode .slot-1 .w-clock { align-items: center; text-align: center; }
-.familymode .slot-1 .w-clock .clock { font-size: 92px; }
-.familymode .slot-1 .w-clock .date { font-size: 26px; margin-top: 14px; }
+/* Home layout: see "Round 5" below. */
 .familymode .half { padding: 14px 14px; }
 .familymode .half .w-notes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
 .familymode .half .w-notes .sticky:nth-child(n+3) { display: none; }
@@ -259,4 +248,36 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 .w-titles li.is-list i { border-radius: 50%; }
 .w-titles li small { margin-left: auto; opacity: .55; font-size: 12px; }
 .w-empty.small { font-size: 12px; margin: 8px 0 0; }
-.familymode .w-photo { background-color: #121212; }
+.familymode .w-photo { background-color: var(--card); }
+
+/* Round 5 (Anton, 2026-12-17, docs/DESIGN.md): no photo card; one wide clock card top left. Military clock:
+   time 3x (92 -> 276px), date 2x (26 -> 52px). */
+.familymode { grid-template-columns: 1fr .7fr .7fr 1fr; grid-template-rows: 1.45fr 1fr; }
+.familymode .slot-0 { grid-column: 1 / 4; grid-row: 1; }
+.familymode .slot-1 { grid-column: 4; grid-row: 1; }
+.familymode .slot-2 { grid-column: 1; grid-row: 2; }
+.familymode .slot-3 { grid-column: 2; grid-row: 2; }
+.familymode .slot-4 { grid-column: 3; grid-row: 2; }
+.familymode .slot-5 { grid-column: 4; grid-row: 2; }
+
+.w-clock.mil .milrow { display: flex; align-items: flex-start; justify-content: center; gap: 10px; }
+.w-clock.mil .clock { font-family: "DejaVu Sans Mono", "Menlo", "Consolas", monospace; font-weight: 700;
+  letter-spacing: -.02em; line-height: .82; }
+.w-clock.mil .hrs { font-family: "DejaVu Sans Mono", "Menlo", monospace; font-size: 22px; font-weight: 700;
+  color: #e53935; letter-spacing: .12em; margin-top: 8px; }
+.familymode .slot-0 .w-clock { align-items: center; text-align: center; }
+.familymode .slot-0 .w-clock.mil .clock { font-size: 276px; }
+.familymode .slot-0 .w-clock .date { font-size: 52px; margin-top: 12px; font-weight: 400; }
+.familymode .slot-1 .w-clock .clock, .familymode .slot-1 .w-clock.mil .clock { font-size: 56px; }
+.familymode .slot-1 .w-clock .date { font-size: 19px; }
+.familymode .w-clock.mil .clock { font-size: 72px; }
+.familymode .half .w-clock.mil .clock { font-size: 40px; }
+.familymode .half .w-clock.mil .hrs { font-size: 12px; }
+/* Fit the 276px digits and 52px date in the wide card without clipping. */
+.familymode { grid-template-rows: 1.6fr 1fr; }
+.familymode .slot-0 { padding: 10px 20px; }
+.familymode .slot-0 .w-clock.mil .clock { line-height: .75; }
+.familymode .slot-0 .w-clock .date { line-height: 1; margin-top: 16px; }
+/* Soft fade at the bottom of each Home card so a cut-off row never looks broken. */
+.familymode .card:not(.slot-0)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22px;
+  background: linear-gradient(transparent, var(--card)); pointer-events: none; }

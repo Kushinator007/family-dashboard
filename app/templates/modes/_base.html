@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="/static/modes.css">
   <script src="/static/htmx.min.js" defer></script>
 </head>
-<body data-mode="{{ mode }}" class="mode-{{ mode }} {{ 'dock-on' if dock_on else 'dock-off' }}"{% block bodyattrs %}{% endblock %}>
+<body data-mode="{{ mode }}" class="{{ theme_class() }} mode-{{ mode }} {{ 'dock-on' if dock_on else 'dock-off' }}"{% block bodyattrs %}{% endblock %}>
   {# Shared by every full-screen mode: night dimming, reminder pop-ups, heartbeat, mode switching. #}
   {% block content %}{% endblock %}
   {% include "_dock.html" %}

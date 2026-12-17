@@ -7,7 +7,9 @@
   function tick() {
     const now = new Date();
     // Modes without a clock simply leave these out; the heartbeat below must keep running.
-    if (clock) clock.textContent = timeFmt.format(now);
+    if (clock && clock.dataset.fmt === "mil") {   // military: 1429
+      clock.textContent = String(now.getHours()).padStart(2, "0") + String(now.getMinutes()).padStart(2, "0");
+    } else if (clock) clock.textContent = timeFmt.format(now);
     if (date) date.textContent = dateFmt.format(now);
   }
   tick();

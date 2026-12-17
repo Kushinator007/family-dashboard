@@ -4,6 +4,7 @@ import sqlite3
 from datetime import time
 
 DEFAULTS = {
+    "theme": "black",            # background colour preset (THEMES; docs/DESIGN.md)
     "night_enabled": "1",
     "night_start": "22:00",
     "night_end": "06:30",
@@ -28,6 +29,11 @@ DEFAULTS = {
 PHOTO_MINUTES = {"0.5": "Every 30 seconds", "1": "Every minute", "5": "Every 5 minutes", "15": "Every 15 minutes",
                  "60": "Every hour", "1440": "Once a day"}
 THEATER_INTERVALS = {"0.5": "30 sec", "1": "1 min", "5": "5 min"}   # Anton, 2026-12-17
+# Background presets (Anton, 2026-12-17): all dark enough for white text, the red accent and person colours.
+# key: (label, page background, card)
+THEMES = {"black": ("Black", "#000000", "#121212"), "charcoal": ("Charcoal", "#1c1c1e", "#2a2a2d"),
+          "slate": ("Slate", "#101722", "#1b2534"), "forest": ("Forest", "#0d1913", "#182a20"),
+          "espresso": ("Espresso", "#1a120c", "#2a1f17")}
 NIGHT_DIM = {"60": "A little dim", "82": "Dim", "95": "Nearly off"}
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 

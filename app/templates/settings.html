@@ -8,7 +8,7 @@
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
   <h2 id="family">Home screen</h2>
-  <p class="hint">Home is the wall screen's main page: three cards on top, four below (the middle one is split in two).</p>
+  <p class="hint">Home is the wall screen's main page: a wide clock card and one more card on top, four below (the middle one is split in two).</p>
   <form method="post" action="/family-layout" class="family-form">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
     <div class="slots">
@@ -26,6 +26,16 @@
     </label>
     <button type="submit">Save</button>
     <p class="hint">Hidden dock: tap the bottom edge of the screen to bring it back for 10 seconds.</p>
+  </form>
+
+  <h2 id="look">Background colour</h2>
+  <p class="hint">For the wall screen and this phone app. Every choice keeps the text, red marks and family colours easy to read.</p>
+  <form method="post" action="/screen/options" class="theme-pick">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="back" value="/settings#look">
+    {% for k, t in THEMES.items() %}
+    <button name="theme" value="{{ k }}" class="swatch{{ ' on' if s.theme == k }}" aria-pressed="{{ 'true' if s.theme == k else 'false' }}">
+      <span class="sw" style="background: {{ t[1] }}"><span style="background: {{ t[2] }}"></span></span>{{ t[0] }}</button>
+    {% endfor %}
   </form>
 
   <h2 id="schedules">Schedules</h2>
@@ -56,10 +66,9 @@
     <button type="submit">Add schedule</button>
   </form>
 
+  <h2>Night mode</h2>
   <form method="post" action="/settings">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="section" value="night">
-
-    <h2>Night mode</h2>
     <label class="inline"><input type="checkbox" name="night_enabled" value="1" {% if s.night_enabled == "1" %}checked{% endif %}>
       Dim the screen at night</label>
     <div class="row2">

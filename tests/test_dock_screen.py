@@ -221,26 +221,62 @@ def _photo_ids(n):
                 for i in range(n)]
 
 
-def test_theater_page_home_static_and_slideshow(users):
+def test_theater_page_static_and_slideshow(users):
     from app import photos
     a, b, c3 = _photo_ids(3)
     with phone_client() as c:
         login(c)
         page = c.get("/screen/photo").text
-        assert "Home screen photo" in page and 'name="album" value="theater"' in page and "30 sec" in page
+        assert "Home screen photo" not in page and 'name="album" value="theater"' in page and "30 sec" in page
         tok = csrf(c)
         c.post("/screen/photo", data={"action": "home", "photo_id": b, "csrf_token": tok})
         c.post("/screen/photo", data={"action": "slide", "photo_id": a, "csrf_token": tok})
         c.post("/screen/photo", data={"action": "slide", "photo_id": c3, "csrf_token": tok})
         c.post("/screen/options", data={"photo_minutes": "0.5", "back": "/screen/photo", "csrf_token": tok})
         with db.get_conn() as conn:
-            assert photos.album_ids(conn, "background") == [b] and photos.album_ids(conn, "theater") == [a, c3]
+            # Round 5: Home has no photo card, so the old "home" action does nothing.
+            assert photos.album_ids(conn, "background") == [] and photos.album_ids(conn, "theater") == [a, c3]
             assert settings.get_all(conn)["photo_minutes"] == "0.5"
         c.post("/screen/photo", data={"action": "static", "photo_id": c3, "csrf_token": tok})
-        c.post("/screen/photo", data={"action": "home", "photo_id": a, "csrf_token": "wrong"})
+        c.post("/screen/photo", data={"action": "static", "photo_id": a, "csrf_token": "wrong"})
     with db.get_conn() as conn:
         s = settings.get_all(conn)
         assert s["theater_style"] == "static" and photos.album_ids(conn, "theater")[0] == c3
-        assert photos.album_ids(conn, "background") == [b]
     with kiosk_client() as k:
         assert [p["url"] for p in k.get("/display/photos.json?album=theater").json()["photos"]] == ["/media/photos/p2.jpg"]
+
+
+def test_theme_preset_applies_to_phone_and_wall(users):
+    with phone_client() as c:
+        login(c)
+        page = c.get("/settings").text
+        assert 'class="theme-black"' in page and "Background colour" in page and 'value="slate"' in page
+        r = c.post("/screen/options", data={"theme": "slate", "back": "/settings#look", "csrf_token": csrf(c)},
+                   follow_redirects=False)
+        assert r.headers["location"] == "/settings?saved=1#look"
+        assert 'class="theme-slate"' in c.get("/screen").text
+        c.post("/screen/options", data={"theme": "neon", "back": "/settings#look", "csrf_token": csrf(c)})
+        c.post("/screen/options", data={"theme": "forest", "back": "/settings#look", "csrf_token": "wrong"})
+    with db.get_conn() as conn:
+        assert settings.get_all(conn)["theme"] == "slate"
+    with kiosk_client() as k:
+        assert "theme-slate" in k.get("/display").text
+
+
+def test_theme_css_covers_every_preset():
+    from pathlib import Path
+    css = Path("app/static/display.css").read_text() + Path("app/static/mobile.css").read_text()
+    for key, (_label, bg, card) in settings.THEMES.items():
+        assert f"theme-{key}" in css and bg in css and card in css
+
+
+def test_home_has_no_photo_card_and_old_layout_migrates(users):
+    import json
+    from app import widgets
+    assert "photo" not in widgets.WIDGETS and widgets.SLOTS == 6
+    with db.get_conn() as conn:
+        settings.put(conn, family_layout=json.dumps(["photo", "clock", "agenda", "weather", "notes", "health", "month"]))
+        assert widgets.layout(conn) == ["clock", "agenda", "weather", "notes", "health", "month"]
+    with kiosk_client() as k:
+        html = k.get("/display").text
+        assert 'data-fmt="mil"' in html and "card-photo" not in html and "slot-0" in html

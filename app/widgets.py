@@ -9,7 +9,6 @@ from app import calendar, lists, notes, photos, settings, tasks, weather
 
 WIDGETS = {
     "clock": "Clock and date",
-    "photo": "Photo (background album)",
     "agenda": "Coming up (calendar)",
     "month": "This month",
     "list": "First list",
@@ -20,10 +19,11 @@ WIDGETS = {
     "onthisday": "On this day (photo from a year ago)",
     "health": "Health (heart, for now)",
 }
-# Anton, 2026-12-17: big clock top middle; bottom middle split into two half cards (notes + health).
-DEFAULT_LAYOUT = ["photo", "clock", "agenda", "weather", "notes", "health", "month"]
-SLOTS = 7
-SLOT_NAMES = ["Top left", "Top middle (large)", "Top right", "Bottom left", "Bottom middle, left half",
+# Anton, 2026-12-17 (round 5): no photo card; the clock card is wide (top left and middle), the bottom middle is
+# split into two half cards (notes + health). docs/DESIGN.md.
+DEFAULT_LAYOUT = ["clock", "agenda", "weather", "notes", "health", "month"]
+SLOTS = 6
+SLOT_NAMES = ["Top left (wide)", "Top right", "Bottom left", "Bottom middle, left half",
               "Bottom middle, right half", "Bottom right"]
 
 
@@ -32,6 +32,8 @@ def layout(conn: sqlite3.Connection) -> list[str]:
         raw = json.loads(settings.get_all(conn)["family_layout"] or "[]")
     except ValueError:
         raw = []
+    if len(raw) == 7:          # saved before round 5: drop the old photo slot (top left)
+        raw = raw[1:]
     out = [w if w in WIDGETS else DEFAULT_LAYOUT[i] for i, w in enumerate(raw[:SLOTS])]
     return out + DEFAULT_LAYOUT[len(out):]
 
@@ -104,9 +106,9 @@ def context(conn, today: date | None = None) -> dict:
         ctx["units"] = settings.get_all(conn)["units"]
     if "countdown" in need:
         ctx["countdown"] = countdown(conn, today)
-    if "photo" in need:
-        pics = photos.for_screen(conn, "background")
-        ctx["photo"] = random.choice(pics) if pics else None
     if "onthisday" in need:
         ctx["onthisday"] = on_this_day(conn, today)
+        if not ctx["onthisday"]:
+            pics = photos.for_screen(conn, "background")
+            ctx["photo"] = random.choice(pics) if pics else None
     return ctx

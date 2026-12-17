@@ -1,2 +1,0 @@
-{% if photo %}<div class="w-photo" style="background-image: url('/media/photos/{{ photo.filename }}'); background-size: {{ 'cover' if photo.fit == 'fill' else 'contain' }}"></div>
-{% else %}<p class="w-empty">Add photos on the phone's Photos tab.</p>{% endif %}
