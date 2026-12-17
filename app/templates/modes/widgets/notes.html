@@ -1,4 +1,7 @@
-<div class="w-notes">
-  {% for n in notes %}<div class="sticky{% if n.color == 'white' %} light{% endif %}" style="--bg: {{ note_colors[n.color] }}; --tilt: {{ [-1.2, 0.8, 0.6, -0.9][loop.index0 % 4] }}deg"><p>{{ n.body }}</p></div>{% endfor %}
-  {% if not notes %}<p class="w-empty">Sticky notes from the Notes tab.</p>{% endif %}
-</div>
+{# Notes card (Anton, 2026-12-17): only the titles of the active sticky notes and lists. #}
+<h3>Notes</h3>
+{% if not notes and not note_lists %}<p class="w-empty">Add notes or lists on the phone.</p>{% endif %}
+<ul class="w-titles">
+  {% for n in notes %}<li><i style="background: {{ note_colors[n.color] }}"></i>{{ n.body.split("\n")[0] }}</li>{% endfor %}
+  {% for l in note_lists %}<li class="is-list"><i style="background: {{ l.hex }}"></i>{{ l.name }}{% if l.left is defined %} <small>{{ l.left }}</small>{% endif %}</li>{% endfor %}
+</ul>

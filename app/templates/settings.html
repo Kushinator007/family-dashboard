@@ -8,12 +8,12 @@
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
   <h2 id="family">Home screen</h2>
-  <p class="hint">Home is the wall screen's main page: six cards (top row left to right, then bottom row).</p>
+  <p class="hint">Home is the wall screen's main page: three cards on top, four below (the middle one is split in two).</p>
   <form method="post" action="/family-layout" class="family-form">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
     <div class="slots">
-    {% for i in range(6) %}
-      <label>{{ ["Top left", "Top middle", "Top right", "Bottom left", "Bottom middle", "Bottom right"][i] }}
+    {% for i in range(SLOT_NAMES|length) %}
+      <label>{{ SLOT_NAMES[i] }}
         <select name="slot{{ i }}">{% for k, v in WIDGETS.items() %}<option value="{{ k }}" {% if family_layout[i] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     {% endfor %}
     </div>

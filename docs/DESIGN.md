@@ -10,8 +10,10 @@ change it only when Anton decides something new. Specs for each mode's content s
 - Important reminders: bold text with a red "!" in front; no colour change.
 
 ## Wall screen organisation (Anton, 2026-12-17)
-- **Landing page = Home**: the six family cards (clock, photo, coming up, weather, sticky notes, month by default,
-  weather replacing the list on 2026-12-17;
+- **Landing page = Home**: family cards. Layout (Anton, 2026-12-17): top row photo | **big centred clock and date**
+  (double width) | coming up; bottom row weather | notes (half) | health (half) | month. The Notes card lists only the
+  titles of active sticky notes and lists. The Health card is a simple heart with a red heartbeat line until WHOOP is
+  connected. Cards are chosen in Settings & admin → Home screen (7 slots). Earlier: weather replaced the list;
   chosen in Settings & admin → Home screen). This replaced the earlier clock-and-reminders dashboard (2026-12-17).
 - A **dock** sits centred along the bottom of every screen: Home, Theater, Clock, Reminders, Notes, Messages,
   Calendar, Health. A tap switches the screen (once touch works); phones can do the same.
@@ -34,7 +36,11 @@ change it only when Anton decides something new. Specs for each mode's content s
   and small dates**, today outlined in red, up to three dots per day in the person's colour; right half a card with
   today's weekday, month and a big date number, then today's and upcoming events grouped by day.
 
+- The wall screen's Notes mode is titled **Notes** (not "Noticeboard").
+
 ## Phone organisation (Anton, 2026-12-17)
+- Generous spacing: every section starts with a thin rule and clear space above it; tiles, buttons and forms have room
+  between them.
 - **No tab bar.** The phone's landing page (`/screen`) is a card with what's on the wall now (minutes until it goes
   back to Home, **Back to Home**) and then only tiles: Theater, Clock, Reminders, Notes, Messages, Calendar, Health,
   and **Settings & admin**. Every other page has a "‹ back" link to the tile it came from.

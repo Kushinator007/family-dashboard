@@ -18,9 +18,13 @@ WIDGETS = {
     "weather": "Weather",
     "countdown": "Countdown to the next holiday or event",
     "onthisday": "On this day (photo from a year ago)",
+    "health": "Health (heart, for now)",
 }
-DEFAULT_LAYOUT = ["clock", "photo", "agenda", "weather", "notes", "month"]  # Anton, 2026-12-17: weather instead of the list
-SLOTS = 6
+# Anton, 2026-12-17: big clock top middle; bottom middle split into two half cards (notes + health).
+DEFAULT_LAYOUT = ["photo", "clock", "agenda", "weather", "notes", "health", "month"]
+SLOTS = 7
+SLOT_NAMES = ["Top left", "Top middle (large)", "Top right", "Bottom left", "Bottom middle, left half",
+              "Bottom middle, right half", "Bottom right"]
 
 
 def layout(conn: sqlite3.Connection) -> list[str]:
@@ -90,8 +94,9 @@ def context(conn, today: date | None = None) -> dict:
         ls = lists.all_lists(conn, display_only=True)
         ctx["list"] = ls[0] if ls else None
     if "notes" in need:
-        ctx["notes"] = notes.active(conn)[:4]
+        ctx["notes"] = notes.active(conn)[:6]
         ctx["note_colors"] = notes.COLORS
+        ctx["note_lists"] = lists.all_lists(conn, display_only=True)[:4]
     if "reminders" in need:
         ctx["open"] = tasks.open_tasks(conn, today.isoformat())[:6]
     if "weather" in need:

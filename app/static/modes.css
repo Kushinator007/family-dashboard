@@ -229,3 +229,34 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 .city-time { font-size: 36px; }
 .calmode.split .dots { position: static; height: 6px; margin-top: 2px; }
 .calmode.split td .num { display: block; margin: 0 auto; width: 30px; }
+
+/* Home layout (Anton, 2026-12-17): big centred clock top middle; bottom middle split into two half cards. */
+.familymode { grid-template-columns: 1fr .7fr .7fr 1fr; grid-template-rows: 1fr 1fr; }
+.familymode .slot-0 { grid-column: 1; grid-row: 1; }
+.familymode .slot-1 { grid-column: 2 / 4; grid-row: 1; }
+.familymode .slot-2 { grid-column: 4; grid-row: 1; }
+.familymode .slot-3 { grid-column: 1; grid-row: 2; }
+.familymode .slot-4 { grid-column: 2; grid-row: 2; }
+.familymode .slot-5 { grid-column: 3; grid-row: 2; }
+.familymode .slot-6 { grid-column: 4; grid-row: 2; }
+.familymode .slot-1 .w-clock { align-items: center; text-align: center; }
+.familymode .slot-1 .w-clock .clock { font-size: 92px; }
+.familymode .slot-1 .w-clock .date { font-size: 26px; margin-top: 14px; }
+.familymode .half { padding: 14px 14px; }
+.familymode .half .w-notes { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+.familymode .half .w-notes .sticky:nth-child(n+3) { display: none; }
+.familymode .half .w-clock .clock { font-size: 40px; }
+.familymode .half .w-weather .big { font-size: 48px; }
+.w-health { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.w-health svg { width: 78%; max-height: 72%; }
+.w-health .heart { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linejoin: round; }
+.w-health .pulse { fill: none; stroke: #e53935; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+.w-health .lbl { font-size: 15px; opacity: .6; letter-spacing: .06em; }
+.w-titles { list-style: none; margin: 0; padding: 0; }
+.w-titles li { display: flex; align-items: center; gap: 8px; font-size: 15px; padding: 5px 0; border-bottom: 1px solid #222;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-titles li i { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.w-titles li.is-list i { border-radius: 50%; }
+.w-titles li small { margin-left: auto; opacity: .55; font-size: 12px; }
+.w-empty.small { font-size: 12px; margin: 8px 0 0; }
+.familymode .w-photo { background-color: #121212; }
