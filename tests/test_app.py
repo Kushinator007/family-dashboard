@@ -155,6 +155,6 @@ def test_kiosk_shows_more_cue_past_eight(users):
     from app import db, tasks as t
     with db.get_conn() as conn:
         for i in range(10):
-            t.create(conn, f"Item {i}", None, None, None, None)
+            t.create(conn, f"Item {i}", "", None, None, None)
     with kiosk_client() as k:
         assert "+2 more on the phone" in k.get("/display/tasks").text
