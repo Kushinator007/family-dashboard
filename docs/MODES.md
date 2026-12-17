@@ -19,7 +19,7 @@ Admins (Anton, Zach) switch modes on the admin page (`/admin` → *Screen mode*,
 - To finish a mode: build it, set `ready: True`, add tests, update `docs/ROADMAP.md`, and open a PR.
 
 ## Defaults decided (2026-12-17)
-- Only admins switch modes (Anton said: only him and Zach). Family phones don't see mode controls.
+- Any household phone may switch modes (Anton, 2026-12-17, with A1). Until the FamilyFrame phone app lands, switching lives on the admin page.
 - Anton (2026-12-17): a full-screen mode returns to the dashboard after **30 minutes** (`modes.RETURN_AFTER`, v0.12).
 - Night dimming and reminder pop-ups appear over every mode (Anton confirmed).
 - Theme everywhere: black and white with red accents ("!", overdue, shared family events). Person colors:
