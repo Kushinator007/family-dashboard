@@ -8,13 +8,34 @@ change it only when Anton decides something new. Specs for each mode's content s
   "what's active now" marks.
 - Person colours: Anton purple, Mom orange, Dad green, Zach blue (set per account with `app.manage set-color`).
 - Important reminders: bold text with a red "!" in front; no colour change.
+- **Background colour** (Anton, 2026-12-17, round 5): Settings & admin → Look offers presets that all keep white text,
+  the red accent and the person colours readable: **Black** (default), **Charcoal**, **Slate**, **Forest**,
+  **Espresso**. Each preset sets the page background and a slightly lighter card colour on the wall screen and the
+  phone. With Black, the phone still follows its own light/dark setting; any other preset makes the phone dark.
+- **Minimal but clearly organised** (Anton, 2026-12-17): on both the phone and the wall screen, sections must be easy
+  to tell apart.
 
 ## Wall screen organisation (Anton, 2026-12-17)
-- **Landing page = Home**: family cards. Layout (Anton, 2026-12-17): top row photo | **big centred clock and date**
-  (double width) | coming up; bottom row weather | notes (half) | health (half) | month. The Notes card lists only the
-  titles of active sticky notes and lists. The Health card is a simple heart with a red heartbeat line until WHOOP is
-  connected. Cards are chosen in Settings & admin → Home screen (7 slots). Earlier: weather replaced the list;
-  chosen in Settings & admin → Home screen). This replaced the earlier clock-and-reminders dashboard (2026-12-17).
+- **Landing page = Home**: family cards. Layout (Anton, 2026-12-17, round 5): top row **one wide clock card** (where
+  the photo card and the clock used to be) | coming up; bottom row weather | notes (half) | health (half) | month.
+  The Home screen has **no photo card**. The clock is **24-hour `00:00`** (`14:29`), no "HRS" label, drawn with geometric monoline digits in the style of
+  the **Sud** typeface Anton picked (round 0, flat-topped 3 and 5, straight 7; `modes/widgets/_home_digits.html`). Sud is a
+  paid V&J Foundry font, so it is not shipped;
+  the time is **3x** and the date **2x** their earlier size (92px to 276px,
+  26px to 52px). The Notes card lists only the titles of active sticky notes and lists. The Health card is a simple
+  heart with a red heartbeat line until WHOOP is connected. Cards are chosen in Settings & admin → Home screen
+  (6 slots). This replaced the earlier clock-and-reminders dashboard (2026-12-17).
+- **Home, round 6 (Anton, 2026-12-17; replaces the round 5 layout above):** top half = the clock card over the left
+  2/3 (24-hour `00:00` in the Home digits with a small date under it) and the calendar ("Coming up") card over the
+  right 1/3; bottom half = five equal tiles, left to right: **weather, notes, reminders, health, photos** (photos is a
+  minimal camera drawing). **Every tile is a button** that opens its screen (clock → Clock, calendar → Calendar,
+  notes → Notes, reminders → Reminders, health → Health, photos → Theater; weather has no screen yet).
+  **Home has no dock**; every other screen keeps it, so a Home tap is always one tap away. Saved older Home layouts
+  reset to this one (7 slots).
+- **Clock screen, round 6 (Anton, 2026-12-17):** three views switched by a Time / Analog / World pill at the top; the
+  screen remembers the last one. **Time** = big 24-hour `00:00` and the date (what the Health placeholder showed).
+  **Analog** = the large analog clock alone. **World** = Milan, Pittsburgh, St Petersburg, **Ericeira (Portugal)**,
+  **Okinawa (Japan)** and the Timer / Stopwatch panel, in a 3x2 grid.
 - A **dock** sits centred along the bottom of every screen: Home, Theater, Clock, Reminders, Notes, Messages,
   Calendar, Health. A tap switches the screen (once touch works); phones can do the same.
   - Look: one slim flat-black bar, thin border, line icons with a short label; the current screen is white with a
@@ -41,15 +62,18 @@ change it only when Anton decides something new. Specs for each mode's content s
 ## Phone organisation (Anton, 2026-12-17)
 - Generous spacing: every section starts with a thin rule and clear space above it; tiles, buttons and forms have room
   between them.
+- Sections (Anton, 2026-12-17, round 5): **bold section titles** with a short red mark above them, a separating line,
+  bigger gaps between sections, bold field labels, and each form sitting on a softly highlighted panel. Still minimal:
+  no icons or colours added beyond that.
 - **No tab bar.** The phone's landing page (`/screen`) is a card with what's on the wall now (minutes until it goes
   back to Home, **Back to Home**) and then only tiles: Theater, Clock, Reminders, Notes, Messages, Calendar, Health,
   and **Settings & admin**. Every other page has a "‹ back" link to the tile it came from.
-- **Settings & admin** holds Home screen management (the six cards, the dock setting), schedules, night mode and the
+- **Settings & admin** holds Home screen management (the six cards, the dock setting), the background colour, schedules, night mode and the
   admin page link (admins over Tailscale). Photo and weather settings live on their own tile pages (Anton, 2026-12-17).
 - Tiles: Theater, Clock, Reminders, Notes, Messages, Calendar, Weather, Health, Settings & admin.
 - The status card says "Showing on the wall screen" / "Not on the wall screen" and the clock time when the wall goes
   back to Home by itself, instead of a countdown.
-- **Theater page**: pick the Home screen photo (one photo on Home's photo card); choose **One photo** or
+- **Theater page** (the Home photo picker was removed in round 5, since Home has no photo card): choose **One photo** or
   **Slideshow** for Theater; tap photos to pick the static photo or the slideshow photos (up to 5); slide change every
   **30 sec, 1 min or 5 min**; upload photos straight into the slideshow. "Manage all photos" keeps fit and delete.
 - **Notes page**: make a sticky note and a new list right there; links to edit all notes and all lists.

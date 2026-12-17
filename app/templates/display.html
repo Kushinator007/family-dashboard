@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="/static/display.css">
   <script src="/static/htmx.min.js" defer></script>
 </head>
-<body data-mode="dashboard" class="{{ 'dock-on' if dock_on else 'dock-off' }}">
+<body data-mode="dashboard" class="{{ theme_class() }} {{ 'dock-on' if dock_on else 'dock-off' }}">
   <div class="bg" id="bg-a"></div><div class="bg" id="bg-b"></div><div class="shade"></div>
   <main class="display">
     <section class="time">

@@ -6,8 +6,16 @@ html, body {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   color: #fff;
 }
-/* Fallback background on <html> only, so the photo layers (z-index < 0) show above it. */
-html { background: #000; }
+/* Background colour presets (Anton, 2026-12-17; app/settings.py THEMES, docs/DESIGN.md). The page sets
+   body.theme-<key>; the colours live on :root so <html> (behind the photo layers) gets them too. */
+:root { --bg: #000; --card: #121212; --card2: color-mix(in srgb, var(--card), #fff 4%); }
+:root:has(body.theme-black) { --bg: #000000; --card: #121212; }
+:root:has(body.theme-charcoal) { --bg: #1c1c1e; --card: #2a2a2d; }
+:root:has(body.theme-slate) { --bg: #101722; --card: #1b2534; }
+:root:has(body.theme-forest) { --bg: #0d1913; --card: #182a20; }
+:root:has(body.theme-espresso) { --bg: #1a120c; --card: #2a1f17; }
+/* Background on <html> only, so the photo layers (z-index < 0) show above it. */
+html { background: var(--bg); }
 /* The cursor stays hidden on the touch panel, but shows when a mouse is the main pointer (testing, admin). */
 @media (pointer: fine) { html, body { cursor: auto; } }
 .display { height: 100%; display: flex; align-items: center; gap: 24px; padding: 0 32px; box-sizing: border-box; }
@@ -85,7 +93,7 @@ body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
   font-size: 22px; display: flex; gap: 12px; align-items: baseline; box-shadow: 0 3px 12px rgba(0,0,0,.5); }
 .msg-banner .from { opacity: .85; font-size: 17px; }
 .msg-banner .x { margin-left: auto; font-size: 18px; opacity: .85; }
-.msg-full { position: fixed; inset: 0; z-index: 45; background: #000; color: #fff; display: flex; flex-direction: column;
+.msg-full { position: fixed; inset: 0; z-index: 45; background: var(--bg); color: #fff; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; padding: 40px; }
 .msg-full .text { font-size: 56px; font-weight: 600; margin: 0; max-width: 90%; line-height: 1.2; }
 .msg-full .from { font-size: 26px; opacity: .8; margin-top: 18px; }
@@ -94,7 +102,7 @@ body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 /* Dock (docs/DESIGN.md): a slim bar of mode buttons centred along the bottom of every screen.
    Flat black, thin border, no blur (Pi 3 renders in software). The current screen is white with a red mark. */
 .dock { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 8; display: flex; gap: 2px;
-  padding: 4px 6px; background: rgba(10, 10, 10, .92); border: 1px solid #2c2c2c; border-radius: 16px;
+  padding: 4px 6px; background: color-mix(in srgb, var(--bg), transparent 8%); border: 1px solid #2c2c2c; border-radius: 16px;
   transition: opacity .3s ease, transform .3s ease; }
 .dock-btn { width: 74px; height: 52px; border: 0; border-radius: 12px; background: transparent; color: #9a9a9a;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0;

@@ -41,10 +41,6 @@
     {% if failed %}<p class="error">Couldn't add: {{ failed }}</p>{% endif %}
     {% if album_full %}<p class="error">The slideshow already has {{ album_max }} photos. Tap one to take it out first.</p>{% endif %}
 
-    <h2>Home screen photo</h2>
-    <p class="hint">The photo on the Home screen's photo card. Tap one.</p>
-    {% if all_photos %}{{ pick("home", home_ids[:1], "Use on Home") }}{% else %}<p class="empty">No photos yet. Add some below.</p>{% endif %}
-
     <h2>Theater shows</h2>
     <form method="post" action="/screen/photo" class="seg">
       <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="action" value="style">
