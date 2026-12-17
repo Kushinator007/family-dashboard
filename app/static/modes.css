@@ -3,3 +3,62 @@
 .placeholder .clock { font-size: 150px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
 .placeholder .date { font-size: 40px; margin-top: 14px; opacity: .9; }
 .placeholder .soon { font-size: 22px; opacity: .5; margin-top: 40px; }
+
+/* Clock mode (after FamilyFrame's analog clock): centred face, digital time and date below. Red second hand. */
+.clockmode { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+.clockmode .analog { height: 74vh; width: 74vh; }
+.clockmode .face { fill: #111; stroke: #555; stroke-width: 1.2; }
+.clockmode .tick-h { stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+.clockmode .tick-m { stroke: #fff; stroke-width: .8; opacity: .45; }
+.clockmode .num { fill: #ddd; font-size: 15px; text-anchor: middle; font-family: inherit; }
+.clockmode .hand-h { stroke: #fff; stroke-width: 5; stroke-linecap: round; }
+.clockmode .hand-m { stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+.clockmode .hand-s { stroke: #e53935; stroke-width: 1.2; stroke-linecap: round; }
+.clockmode .hub { fill: #e53935; }
+.clockmode .digital { display: flex; align-items: baseline; gap: 22px; }
+.clockmode .clock { font-size: 44px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.clockmode .date { font-size: 26px; opacity: .8; }
+
+/* Calendar mode (after FamilyFrame's month view): event chips in each day, in the person's colour. */
+.calmode { height: 100%; display: flex; flex-direction: column; padding: 18px 26px 30px; box-sizing: border-box; }
+.calmode header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.calmode h1 { font-size: 40px; font-weight: 500; margin: 0; }
+.calmode h1 .yr { opacity: .5; font-weight: 300; }
+.calmode header .clock { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.calmode table { width: 100%; flex: 1; border-collapse: collapse; table-layout: fixed; }
+.calmode th { font-size: 12px; font-weight: 600; letter-spacing: 1.5px; opacity: .6; padding: 4px 0 8px; border-bottom: 1px solid #333; }
+.calmode td { border-bottom: 1px solid #333; border-left: 1px solid #333; vertical-align: top; padding: 5px 5px 2px; overflow: hidden; }
+.calmode td:first-child { border-left: none; }
+.calmode td .num { display: inline-block; font-size: 15px; font-weight: 600; min-width: 24px; height: 24px; line-height: 24px; text-align: center; margin-bottom: 3px; }
+.calmode td.other .num { opacity: .35; font-weight: 400; }
+.calmode td.today .num { background: #e53935; color: #fff; border-radius: 50%; }
+.calmode .chip { display: block; font-size: 11.5px; line-height: 17px; padding: 0 6px; margin-bottom: 3px; border-radius: 4px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; background: var(--c); }
+.calmode .chip.timed { background: #1c1c1c; border-left: 3px solid var(--c); }
+.calmode .more { font-size: 11px; opacity: .6; padding-left: 4px; }
+
+/* Photo (theater) mode: the photo is the whole screen; a small clock in the corner. */
+.mode-photo .bg { opacity: 0; background-color: transparent; }
+.mode-photo .bg.on { opacity: 1; }
+.photomode { position: relative; height: 100%; z-index: 1; }
+.photomode .nophotos { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; opacity: .6; margin: 0; }
+.mode-photo.has-photo .nophotos { display: none; }
+.bg-blur { position: fixed; inset: -40px; background: center / cover no-repeat; filter: blur(28px) brightness(.55); z-index: -3; transition: background-image 2s; }
+.photomode .corner { position: absolute; right: 28px; top: 22px; display: flex; flex-direction: column; align-items: flex-end;
+  text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+.photomode .corner .clock { font-size: 64px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.photomode .corner .date { font-size: 18px; margin-top: 6px; }
+
+/* Notes mode (after FamilyFrame's noticeboard): a grid of slightly tilted sticky notes; pinned first. */
+.notesmode { height: 100%; display: flex; flex-direction: column; padding: 18px 28px 30px; box-sizing: border-box; }
+.notesmode header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+.notesmode h1 { font-size: 40px; font-weight: 500; margin: 0; }
+.notesmode header .clock { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.notesmode .board { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 18px; align-content: start; overflow: hidden; }
+.notesmode .empty { grid-column: 1 / -1; font-size: 24px; opacity: .6; }
+.sticky { position: relative; background: var(--bg); color: #f4f1e8; border-radius: 10px; padding: 14px 16px 26px;
+  transform: rotate(var(--tilt)); box-shadow: 0 6px 16px rgba(0,0,0,.45); min-height: 110px; max-height: 210px; overflow: hidden; }
+.sticky.light { color: #111; }
+.sticky p { margin: 0; font-size: 21px; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; }
+.sticky .pin { position: absolute; top: 6px; right: 8px; font-size: 14px; }
+.sticky .by { position: absolute; left: 16px; bottom: 7px; font-size: 13px; opacity: .65; }

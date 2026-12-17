@@ -28,7 +28,7 @@ def test_admin_switches_mode_and_screen_follows(users, monkeypatch):
     with kiosk_client() as k:
         assert k.get("/display/mode.json").json() == {"mode": "clock"}
         html = k.get("/display").text
-        assert 'data-mode="clock"' in html and "coming soon" in html
+        assert 'data-mode="clock"' in html and 'id="hand-m"' in html
         assert 'id="alerts"' in html and 'id="night"' in html and "/static/mode.js" in html
 
 
@@ -79,3 +79,31 @@ def test_set_color(users):
     with db.get_conn() as conn:
         assert conn.execute("SELECT color FROM users WHERE name='Mom'").fetchone()[0] == "#f08c00"
     assert manage.main(["set-color", "Mom", "notacolor"]) == 1
+
+
+def test_calendar_mode_colours_days(users):
+    from datetime import date
+    from app import calendar as cal
+    today = date.today()
+    with db.get_conn() as conn:
+        mom = conn.execute("SELECT id FROM users WHERE name='Mom'").fetchone()[0]
+        conn.execute("UPDATE users SET color='#f08c00' WHERE id=?", (mom,))
+        cal.create(conn, "Dentist", f"{today.isoformat()}T23:30", None, False, mom, mom)
+        modes.set_mode(conn, "calendar")
+        view = cal.month_view(conn, today)
+    cell = [c for w in view["weeks"] for c in w if c["today"]][0]
+    assert [e["title"] for e in cell["events"]] == ["Dentist"] and cell["events"][0]["color"] == "#f08c00"
+    with kiosk_client() as k:
+        html = k.get("/display").text
+        assert today.strftime("%B") in html and "Dentist" in html and "--c: #f08c00" in html
+
+
+def test_family_phone_can_switch_screen(users):
+    from tests.test_app import csrf
+    with phone_client() as c:
+        login(c, "Mom", "secret123")
+        page = c.get("/settings").text
+        assert 'value="clock"' in page and 'value="health"' not in page
+        c.post("/screen-mode", data={"mode": "notes", "csrf_token": csrf(c)})
+    with db.get_conn() as conn:
+        assert modes.current(conn) == "notes"

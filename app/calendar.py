@@ -105,3 +105,21 @@ def soft_delete(conn, event_id) -> None:
 
 def sync_status(conn) -> list[sqlite3.Row]:
     return conn.execute("SELECT * FROM calendar_sync ORDER BY source").fetchall()
+
+
+
+def month_view(conn, today: date) -> dict:
+    """Calendar mode: the weeks covering this month (Sunday first, with the neighbouring months' days greyed),
+    each day with its events. Calendar events only, no reminders (Anton, 2026-12-17)."""
+    import calendar as _cal
+    days = list(_cal.Calendar(firstweekday=6).itermonthdates(today.year, today.month))
+    first, last = days[0], days[-1]
+    events = agenda(conn, first, (last - first).days + 1, now=datetime.combine(first, datetime.min.time()))
+    by_day: dict[date, list[dict]] = {}
+    for e in events:
+        by_day.setdefault(e["day"], []).append(e)
+    cells = [{"date": d, "day": d.day, "other": d.month != today.month, "today": d == today,
+              "events": by_day.get(d, [])} for d in days]
+    weeks = [cells[i:i + 7] for i in range(0, len(cells), 7)]
+    return {"month_name": today.strftime("%B"), "year": today.year, "weeks": weeks,
+            "weekdays": ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]}

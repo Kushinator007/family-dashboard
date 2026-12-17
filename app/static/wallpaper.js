@@ -7,7 +7,8 @@
 
   async function refreshList() {
     try {
-      const r = await fetch("/display/photos.json", { cache: "no-store" });
+      const album = document.body.dataset.album || "background";
+      const r = await fetch("/display/photos.json?album=" + album, { cache: "no-store" });
       if (r.ok) list = (await r.json()).photos || [];
     } catch (e) { /* keep the old list if the app is restarting */ }
   }
@@ -20,6 +21,8 @@
       back.style.backgroundImage = 'url("' + url + '")';
       back.style.backgroundSize = photo.fit === "fill" ? "cover" : "contain";
       back.classList.add("on");
+      const blur = document.getElementById("bg-blur");  // photo mode: soft blurred fill behind letterboxed photos
+      if (blur) blur.style.backgroundImage = photo.fit === "fill" ? "none" : 'url("' + url + '")';
       layers[front].classList.remove("on");
       front = 1 - front;
       document.body.classList.add("has-photo");
@@ -34,7 +37,10 @@
       document.body.classList.remove("has-photo");
       return;
     }
+    const prev = list[index];
     index = (index + 1) % list.length;
+    // A single photo stays put: don't re-fade the same picture every interval.
+    if (list.length === 1 && prev && prev.url === list[0].url && document.body.classList.contains("has-photo")) return;
     show(list[index]);
   }
 

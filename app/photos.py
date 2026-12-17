@@ -96,3 +96,37 @@ def safe_path(folder: Path, name: str) -> Path | None:
         return None
     p = folder / name
     return p if p.is_file() else None
+
+
+ALBUMS = {"background": "Background", "theater": "Theater"}
+ALBUM_MAX = 5
+
+
+def album_ids(conn: sqlite3.Connection, album: str) -> list[int]:
+    from app import settings
+    raw = settings.get_all(conn).get(f"album_{album}", "")
+    existing = {r["id"] for r in conn.execute("SELECT id FROM photos")}
+    return [int(x) for x in raw.split(",") if x.isdigit() and int(x) in existing]
+
+
+def toggle_album(conn: sqlite3.Connection, album: str, photo_id: int) -> str:
+    """Add or remove a photo. Returns "added", "removed", "full" or "bad"."""
+    from app import settings
+    if album not in ALBUMS or not conn.execute("SELECT 1 FROM photos WHERE id = ?", (photo_id,)).fetchone():
+        return "bad"
+    ids = album_ids(conn, album)
+    if photo_id in ids:
+        ids.remove(photo_id); result = "removed"
+    elif len(ids) >= ALBUM_MAX:
+        return "full"
+    else:
+        ids.append(photo_id); result = "added"
+    settings.put(conn, **{f"album_{album}": ",".join(map(str, ids))})
+    return result
+
+
+def for_screen(conn: sqlite3.Connection, album: str) -> list[sqlite3.Row]:
+    """Photos for an album in album order; an empty album means every photo."""
+    rows = {r["id"]: r for r in all_photos(conn)}
+    ids = album_ids(conn, album) if album in ALBUMS else []
+    return [rows[i] for i in ids] if ids else list(rows.values())

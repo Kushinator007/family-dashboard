@@ -120,4 +120,6 @@ Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 37
 - [ ] A-1 Tailscale household access (Zach's PR, Anton deploys)
 - [ ] Pi benchmark + 24 h soak (needs the Pi)
 - [ ] I-1a schema migrations 009-013 (rehearse on a backup copy first)
-- [ ] Full-screen modes from FamilyFrame, styled to Anton's theme and colours (docs/MODES.md)
+- [x] v0.13: Clock, Calendar, Photo (theater albums), Notes modes built in this app after FamilyFrame's screenshots; phone mode switch
+- [ ] Health mode (placeholders)
+- [ ] Swap in FamilyFrame's Svelte screens once `pi-display-ui` is shared (I2/I3)

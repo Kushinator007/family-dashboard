@@ -7,6 +7,16 @@
   {% if saved %}<p class="ok">Saved. The screen picks this up within a few minutes.</p>{% endif %}
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
+  <h2>Screen</h2>
+  <p class="hint">Pick what the wall screen shows. Full-screen choices go back to the Dashboard after 30 minutes.</p>
+  <form method="post" action="/screen-mode" class="mode-picker">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    {% for key, m in modes.items() if m.ready %}
+    <button type="submit" name="mode" value="{{ key }}" class="chip{% if key == current_mode %} on{% endif %}"
+            aria-pressed="{{ 'true' if key == current_mode else 'false' }}">{{ m.label }}</button>
+    {% endfor %}
+  </form>
+
   <form method="post" action="/settings">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
 

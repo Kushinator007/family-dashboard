@@ -1,7 +1,9 @@
 # Full-screen modes
 
-> **Paused 2026-12-17.** Anton approved the FamilyFrame integration; its existing clock, photo/album, calendar and
-> notes screens will be adapted instead of rebuilt here. The specs below stay the requirements for those screens.
+> **v0.13 (2026-12-17):** Clock, Calendar, Photos (theater) and Notes are built in this app, designed after Zach's
+> FamilyFrame screenshots (`familyframe-dev:docs/screenshots/directions/`) in Anton's black/white/red theme. The Svelte
+> source (`pi-display-ui`) wasn't available, so Anton chose to build them here now; FamilyFrame's screens can replace
+> them later under I2/I3. Health is still a placeholder. Any phone switches modes from Settings → Screen.
 
 The wall screen shows one **mode** at a time. **Dashboard** is the usual screen (clock, weather, events, reminders).
 Admins (Anton, Zach) switch modes on the admin page (`/admin` → *Screen mode*, over Tailscale). The screen follows within ~10 s.

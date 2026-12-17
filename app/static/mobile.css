@@ -68,3 +68,21 @@ details.more { margin-top: 8px; } details.more summary { padding: 4px 0; font-si
 .modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
 .modes form { margin: 0; } .modes button { width: 100%; text-align: left; background: rgba(127,127,127,.12); color: inherit; }
 .modes button.primary { background: var(--accent); color: var(--on-accent); } .modes small { font-weight: 400; opacity: .8; font-size: 13px; }
+
+/* Photo album chips */
+.albums { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+.chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
+.chip.on { background: CanvasText; color: Canvas; font-weight: 600; }
+
+/* Notes tab */
+.note-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.swatches { display: flex; gap: 10px; margin: 8px 0 12px; }
+.swatch input { position: absolute; opacity: 0; }
+.swatch span { display: block; width: 32px; height: 32px; border-radius: 8px; border: 2px solid transparent; }
+.swatch input:checked + span { border-color: var(--red); }
+.notes-list { list-style: none; padding: 0; }
+.notes-list li { border-left: 8px solid; padding: 8px 10px; margin-bottom: 10px; background: color-mix(in srgb, CanvasText 5%, Canvas); border-radius: 6px; }
+.notes-list p { margin: 0 0 6px; white-space: pre-line; }
+.note-actions { display: flex; gap: 14px; align-items: center; }
+.mode-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.mode-picker .chip { font-size: 16px; padding: 8px 14px; }

@@ -1,0 +1,9 @@
+{% extends "modes/_base.html" %}
+{% block content %}
+<main class="notesmode">
+  <header><h1>Noticeboard</h1><span class="clock" id="clock">--:--</span><span class="date" id="date" hidden></span></header>
+  <section class="board" id="board" hx-get="/display/notes" hx-trigger="every 20s" hx-swap="innerHTML">
+    {% include "modes/_notes_board.html" %}
+  </section>
+</main>
+{% endblock %}

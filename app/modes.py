@@ -3,10 +3,10 @@ Specs for each mode: docs/MODES.md. A mode marked ready=False shows a simple pla
 
 MODES = {
     "dashboard": {"label": "Dashboard", "hint": "Clock, weather, events and reminders (the usual screen)", "ready": True},
-    "photo":     {"label": "Photos", "hint": "Full-screen slideshow", "ready": False},
-    "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": False},
-    "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": False},
-    "notes":     {"label": "Notes", "hint": "Sticky notes", "ready": False},
+    "photo":     {"label": "Photos", "hint": "Theater album, full screen", "ready": True},
+    "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": True},
+    "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": True},
+    "notes":     {"label": "Notes", "hint": "Noticeboard of sticky notes", "ready": True},
     "health":    {"label": "Health", "hint": "Steps, heart rate, strain (placeholders for now)", "ready": False},
 }
 DEFAULT = "dashboard"

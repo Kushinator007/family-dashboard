@@ -96,3 +96,24 @@ def test_upload_needs_csrf(users):
                    files=[("files", ("a.jpg", jpeg_bytes((100, 100)), "image/jpeg"))], follow_redirects=False)
         assert r.headers["location"] == "/login"
         assert "No photos yet" in c.get("/photos").text
+
+
+def test_albums_limit_order_and_screen_lists(users):
+    from app import db
+    with phone_client() as c:
+        login(c, "Mom", "secret123")
+        upload(c, [jpeg_bytes((800, 600), exif_gps=False) for _ in range(7)])
+        with db.get_conn() as conn:
+            ids = [r["id"] for r in photos.all_photos(conn)]
+        tok = csrf(c)
+        for pid in ids[:6]:
+            c.post(f"/photos/{pid}/album", data={"album": "theater", "csrf_token": tok})
+        assert "already has 5 photos" in c.get("/photos?album=full").text
+        c.post(f"/photos/{ids[0]}/album", data={"album": "background", "csrf_token": tok})
+        c.post(f"/photos/{ids[1]}/album", data={"album": "theater", "csrf_token": tok})  # remove
+    with db.get_conn() as conn:
+        assert photos.album_ids(conn, "theater") == [ids[0], ids[2], ids[3], ids[4]]
+    with kiosk_client() as k:
+        assert len(k.get("/display/photos.json?album=background").json()["photos"]) == 1
+        assert len(k.get("/display/photos.json?album=theater").json()["photos"]) == 4
+        assert len(k.get("/display/photos.json?album=nope").json()["photos"]) == 7

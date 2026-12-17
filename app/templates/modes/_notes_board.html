@@ -1,0 +1,8 @@
+{% if not notes %}<p class="empty">No notes yet. Add one on the phone's Notes tab.</p>{% endif %}
+{% for n in notes %}
+<div class="sticky{% if n.color == 'white' %} light{% endif %}" style="--bg: {{ note_colors[n.color] }}; --tilt: {{ [-1.4, 0.8, -0.5, 1.2, -1, 0.4][loop.index0 % 6] }}deg">
+  {% if n.pinned %}<span class="pin" aria-label="pinned">📌</span>{% endif %}
+  <p>{{ n.body }}</p>
+  {% if n.author %}<span class="by">{{ n.author }}</span>{% endif %}
+</div>
+{% endfor %}

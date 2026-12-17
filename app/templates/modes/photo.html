@@ -1,0 +1,10 @@
+{% extends "modes/_base.html" %}
+{% block bodyattrs %} data-album="theater"{% endblock %}
+{% block content %}
+<div class="bg-blur" id="bg-blur"></div><div class="bg" id="bg-a"></div><div class="bg" id="bg-b"></div>
+<main class="photomode">
+  <p class="nophotos">Add photos on the phone's Photos tab and tick <b>Theater</b>.</p>
+  <div class="corner"><span class="clock" id="clock">--:--</span><span class="date" id="date"></span></div>
+</main>
+{% endblock %}
+{% block scripts %}<script src="/static/wallpaper.js"></script>{% endblock %}

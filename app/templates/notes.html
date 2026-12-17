@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Notes{% endblock %}
+{% block body %}
+<main>
+  {% set active = "notes" %}{% include "_nav.html" %}
+  <h1>Notes</h1>
+  <p class="hint">Sticky notes for the screen's Notes mode. Pinned notes stay first; the newest come next.
+    The screen shows up to {{ max_notes }}.</p>
+
+  {% set n = editing %}
+  <form class="note-form" method="post" action="{{ '/notes/%d' % n.id if n else '/notes' }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label>{{ "Edit note" if n else "New note" }}
+      <textarea name="body" rows="3" maxlength="{{ max_len }}" required>{{ n.body if n else "" }}</textarea></label>
+    <div class="swatches">
+      {% for key, hex in colors.items() %}
+      <label class="swatch"><input type="radio" name="color" value="{{ key }}" {% if (n.color if n else 'yellow') == key %}checked{% endif %}>
+        <span style="background: {{ hex }}" aria-label="{{ key }}"></span></label>
+      {% endfor %}
+    </div>
+    <button class="primary" type="submit" {% if n %}name="action" value="save"{% endif %}>{{ "Save" if n else "Add note" }}</button>
+    {% if n %}<a href="/notes">Cancel</a>{% endif %}
+  </form>
+
+  {% if notes %}
+  <ul class="notes-list">
+    {% for x in notes %}
+    <li style="border-left-color: {{ colors[x.color] }}">
+      <p>{% if x.pinned %}📌 {% endif %}{{ x.body }}</p>
+      <form method="post" action="/notes/{{ x.id }}" class="note-actions">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <a href="/notes?edit={{ x.id }}">Edit</a>
+        <button class="link" name="action" value="pin">{{ "Unpin" if x.pinned else "Pin" }}</button>
+        {% if not x.pinned and not loop.first %}<button class="link" name="action" value="top">Move to top</button>{% endif %}
+        <button class="link danger" name="action" value="delete">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="empty">No notes yet.</p>{% endif %}
+</main>
+{% endblock %}

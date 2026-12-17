@@ -15,10 +15,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import admin, auth, calendar, db, modes, photos, settings, tasks, weather
+from app import notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.12.1"
+VERSION = "0.13.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -181,7 +181,14 @@ def display(request: Request) -> HTMLResponse:
     require_local(request)
     with db.get_conn() as conn:
         mode = modes.current(conn)
-        ctx = _display_context(conn) if mode == "dashboard" else {}
+        if mode == "dashboard":
+            ctx = _display_context(conn)
+        elif mode == "calendar":
+            ctx = calendar.month_view(conn, date.today())
+        elif mode == "notes":
+            ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS}
+        else:
+            ctx = {}
     if mode == "dashboard" or not modes.MODES[mode]["ready"]:
         name = "display.html" if mode == "dashboard" else "modes/placeholder.html"
     else:
@@ -260,10 +267,10 @@ def display_ping(request: Request) -> Response:
 
 
 @app.get("/display/photos.json")
-def display_photos(request: Request) -> JSONResponse:
+def display_photos(request: Request, album: str = "background") -> JSONResponse:
     require_local(request)
     with db.get_conn() as conn:
-        items = [{"url": f"/media/photos/{p['filename']}", "fit": p["fit"]} for p in photos.all_photos(conn)]
+        items = [{"url": f"/media/photos/{p['filename']}", "fit": p["fit"]} for p in photos.for_screen(conn, album)]
     return JSONResponse({"photos": items})
 
 
@@ -326,10 +333,23 @@ def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResp
         s = settings.get_all(conn)
         wx = weather.current(conn)
         wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
+        current_mode = modes.current(conn)
     return templates.TemplateResponse(request, "settings.html", {
+        "modes": modes.MODES, "current_mode": current_mode,
         "PHOTO_MINUTES": settings.PHOTO_MINUTES, "NIGHT_DIM": settings.NIGHT_DIM,
         "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
         "saved": saved, "error": error[:200]})
+
+
+@app.post("/screen-mode")
+def phone_set_mode(request: Request, mode: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+    """Any household phone may switch the screen (Anton, 2026-12-17)."""
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        chosen = modes.set_mode(conn, mode)
+        tasks.audit(conn, session["user_id"], "phone", "screen-mode", chosen)
+    return RedirectResponse("/settings?saved=1", status_code=303)
 
 
 @app.post("/settings")
@@ -404,9 +424,11 @@ def photos_page(request: Request, added: int = 0, failed: str = "") -> HTMLRespo
     with db.get_conn() as conn:
         session = current_session(request, conn)
         items = photos.all_photos(conn)
+        albums = {a: photos.album_ids(conn, a) for a in photos.ALBUMS}
     return templates.TemplateResponse(request, "photos.html", {
         "session": session, "photos": items, "added": added, "failed": failed[:300],
-        "max_photos": photos.MAX_PHOTOS})
+        "max_photos": photos.MAX_PHOTOS, "albums": albums, "album_names": photos.ALBUMS,
+        "album_max": photos.ALBUM_MAX, "album_msg": request.query_params.get("album", "")})
 
 
 @app.post("/photos")
@@ -440,6 +462,64 @@ def photo_fit(request: Request, photo_id: int, fit: str = Form("fit"), csrf_toke
         check_csrf(session, csrf_token)
         photos.set_fit(conn, photo_id, fit)
     return RedirectResponse("/photos", status_code=303)
+
+
+@app.get("/display/notes", response_class=HTMLResponse)
+def display_notes(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS}
+    return templates.TemplateResponse(request, "modes/_notes_board.html", ctx)
+
+
+@app.get("/notes", response_class=HTMLResponse)
+def notes_page(request: Request, edit: int = 0) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        items = notes.active(conn)
+        editing = notes.get(conn, edit) if edit else None
+    return templates.TemplateResponse(request, "notes.html", {
+        "session": session, "notes": items, "colors": notes.COLORS, "editing": editing,
+        "max_notes": notes.MAX_NOTES, "max_len": notes.MAX_LEN})
+
+
+@app.post("/notes")
+def notes_add(request: Request, body: str = Form(""), color: str = Form("yellow"),
+              csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        nid = notes.create(conn, body, color, session["user_id"])
+        if nid:
+            tasks.audit(conn, session["user_id"], "phone", "note-add", nid)
+    return RedirectResponse("/notes", status_code=303)
+
+
+@app.post("/notes/{note_id}")
+def notes_edit(request: Request, note_id: int, action: str = Form("save"), body: str = Form(""),
+               color: str = Form("yellow"), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        if action == "delete":
+            notes.delete(conn, note_id)
+        elif action == "pin":
+            notes.toggle_pin(conn, note_id)
+        elif action == "top":
+            notes.to_top(conn, note_id)
+        else:
+            notes.update(conn, note_id, body, color)
+        tasks.audit(conn, session["user_id"], "phone", f"note-{action}", note_id)
+    return RedirectResponse("/notes", status_code=303)
+
+
+@app.post("/photos/{photo_id}/album")
+def photo_album(request: Request, photo_id: int, album: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        result = photos.toggle_album(conn, album, photo_id)
+    return RedirectResponse(f"/photos?album={result if result == 'full' else ''}", status_code=303)
 
 
 @app.post("/photos/{photo_id}/delete")

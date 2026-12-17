@@ -8,6 +8,10 @@
     Each preview shows how it looks on the screen: <b>Show whole photo</b> keeps the full picture with dark edges;
     <b>Fill screen</b> fills it and trims the edges.</p>
 
+  <p class="hint"><b>Albums</b> (up to {{ album_max }} photos each): <b>Background</b> photos take turns behind the
+    clock ({{ albums.background|length }}/{{ album_max }}; one photo = it stays put). <b>Theater</b> photos fill the whole
+    screen in Photo mode ({{ albums.theater|length }}/{{ album_max }}). An empty album uses every photo.</p>
+  {% if album_msg == "full" %}<p class="error">That album already has {{ album_max }} photos. Remove one first.</p>{% endif %}
   {% if added %}<p class="ok">Added {{ added }} photo{{ "s" if added != 1 }}.</p>{% endif %}
   {% if failed %}<p class="error">Couldn't add: {{ failed }}</p>{% endif %}
 
@@ -29,6 +33,16 @@
         <input type="hidden" name="fit" value="{{ 'fill' if p.fit == 'fit' else 'fit' }}">
         <button class="link" type="submit">{{ "Fill screen" if p.fit == "fit" else "Show whole photo" }}</button>
       </form>
+      <div class="albums">
+        {% for key, label in album_names.items() %}
+        <form method="post" action="/photos/{{ p.id }}/album">
+          <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <input type="hidden" name="album" value="{{ key }}">
+          <button class="chip{% if p.id in albums[key] %} on{% endif %}" type="submit"
+                  aria-pressed="{{ 'true' if p.id in albums[key] else 'false' }}">{% if p.id in albums[key] %}✓ {% endif %}{{ label }}</button>
+        </form>
+        {% endfor %}
+      </div>
       <form method="post" action="/photos/{{ p.id }}/delete">
         <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
         <button class="link" type="submit" aria-label="Delete photo">Delete</button>
