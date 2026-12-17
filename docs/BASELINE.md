@@ -15,7 +15,7 @@ not started. The architecture for them is already approved in `docs/DECISIONS.md
 | Part | File(s) | State |
 |---|---|---|
 | Web app (FastAPI + Jinja) | `app/main.py` | `/` redirects to `/display`; `/display` (clock page); `/healthz` |
-| Kiosk page | `app/templates/display.html`, `app/static/clock.js`, `display.css` | Client-side clock and date in the browser's locale; reloads itself hourly; cursor hidden; tuned for 1024×600 |
+| Kiosk page | `app/templates/display.html`, `app/static/clock.js`, `display.css` | Client-side clock and date in the browser's locale; reloads itself hourly; cursor hidden on touch (shown when a mouse is the main pointer); tuned for 1024×600 |
 | Service | `deploy/systemd/family-dashboard.service` | uvicorn on 127.0.0.1:8000 as unprivileged `dashboard` user, systemd hardening |
 | Kiosk launcher | `deploy/kiosk/kiosk.sh` | Waits for `/healthz`, runs Chromium `--kiosk` on Wayland, relaunches it if it exits, clears crash flags |
 | Pi setup | `scripts/pi-setup-m1.sh` | Idempotent: packages, service user, venv, systemd, labwc autostart, auto-login, no blanking |
