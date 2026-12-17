@@ -95,6 +95,16 @@
 - [x] 70 automated tests
 - [ ] Installed on the Pi and tested
 
+## Update 0.11: full-screen mode framework (built, installing)
+- [x] Admin page → Screen mode (Anton and Zach only); screen switches within ~10 s
+- [x] Shared base for modes: night dimming, reminder pop-ups, heartbeat, switching
+- [x] Placeholders for Photos, Clock, Calendar, Notes, Health; specs in `docs/MODES.md`
+- [x] 75 automated tests
+- [ ] Installed; Zach made admin and given Tailscale access
+
+## Next: one mode per thread/PR, in this order (docs/MODES.md)
+1. Clock mode  2. Photo mode + albums  3. Calendar mode  4. Notes mode  5. Health placeholders
+
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.
 

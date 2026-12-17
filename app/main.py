@@ -15,10 +15,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import admin, auth, calendar, db, photos, settings, tasks, weather
+from app import admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.10.1"
+VERSION = "0.11.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -178,8 +178,21 @@ def _display_context(conn) -> dict:
 def display(request: Request) -> HTMLResponse:
     require_local(request)
     with db.get_conn() as conn:
-        ctx = _display_context(conn)
-    return templates.TemplateResponse(request, "display.html", {"version": VERSION, **ctx})
+        mode = modes.valid(settings.get_all(conn)["screen_mode"])
+        ctx = _display_context(conn) if mode == "dashboard" else {}
+    if mode == "dashboard" or not modes.MODES[mode]["ready"]:
+        name = "display.html" if mode == "dashboard" else "modes/placeholder.html"
+    else:
+        name = f"modes/{mode}.html"
+    return templates.TemplateResponse(request, name, {"version": VERSION, "mode": mode,
+                                                      "mode_info": modes.MODES[mode], **ctx})
+
+
+@app.get("/display/mode.json")
+def display_mode(request: Request) -> JSONResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        return JSONResponse({"mode": modes.valid(settings.get_all(conn)["screen_mode"])})
 
 
 @app.get("/display/tasks", response_class=HTMLResponse)
@@ -466,12 +479,14 @@ def admin_page(request: Request, done: str = "") -> HTMLResponse:
         sync = calendar.sync_status(conn)
         wx = weather.current(conn)
         wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
+        current_mode = modes.valid(settings.get_all(conn)["screen_mode"])
     now = time.monotonic()
     ctx = {"session": session, "s": admin.summary(), "version": VERSION,
            "app_uptime": round(now - STARTED_AT),
            "ping_age": None if _last_display_ping is None else round(now - _last_display_ping),
            "audit": audit_rows, "users": users, "counts": counts, "sync": sync, "weather": wx,
-           "weather_error": wx_err["error"] if wx_err else None, "done": done[:40]}
+           "weather_error": wx_err["error"] if wx_err else None, "done": done[:40],
+           "modes": modes.MODES, "current_mode": current_mode}
     return templates.TemplateResponse(request, "admin.html", ctx)
 
 
@@ -484,6 +499,16 @@ def admin_logs(request: Request, name: str) -> HTMLResponse:
     return templates.TemplateResponse(request, "admin_log.html",
                                       {"session": session, "name": name, "text": admin.log(name),
                                        "names": list(admin.LOGS)})
+
+
+@app.post("/admin/mode")
+def admin_set_mode(request: Request, mode: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        check_csrf(session, csrf_token)
+        settings.put(conn, screen_mode=modes.valid(mode))
+        tasks.audit(conn, session["user_id"], "admin", "screen-mode", modes.valid(mode))
+    return RedirectResponse("/admin?done=mode", status_code=303)
 
 
 @app.post("/admin/restart-screen")

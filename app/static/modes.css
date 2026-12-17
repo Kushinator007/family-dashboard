@@ -1,0 +1,5 @@
+/* Shared styles for full-screen modes (each mode adds its own block below or its own file). */
+.placeholder { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.placeholder .clock { font-size: 150px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.placeholder .date { font-size: 40px; margin-top: 14px; opacity: .9; }
+.placeholder .soon { font-size: 22px; opacity: .5; margin-top: 40px; }

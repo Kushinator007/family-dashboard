@@ -64,3 +64,6 @@ code { font-size: 14px; }
 .imp { font-weight: 800; }
 .list li .title:has(.imp) { font-weight: 700; }
 details.more { margin-top: 8px; } details.more summary { padding: 4px 0; font-size: 15px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.modes form { margin: 0; } .modes button { width: 100%; text-align: left; background: rgba(127,127,127,.12); color: inherit; }
+.modes button.primary { background: var(--accent); color: #fff; } .modes small { font-weight: 400; opacity: .8; font-size: 13px; }

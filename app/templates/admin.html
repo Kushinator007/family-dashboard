@@ -24,6 +24,18 @@
     <li>Data: {% for k, v in counts.items() %}{{ v }} {{ k }}{{ ", " if not loop.last }}{% endfor %} · users: {% for u in users %}{{ u.name }}{% if u.role == "admin" %} (admin){% endif %}{{ ", " if not loop.last }}{% endfor %}</li>
   </ul>
 
+  <h2>Screen mode</h2>
+  {% if done == "mode" %}<p class="ok">Mode changed. The screen switches within about 10 seconds.</p>{% endif %}
+  <div class="modes">
+    {% for key, m in modes.items() %}
+    <form method="post" action="/admin/mode"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <input type="hidden" name="mode" value="{{ key }}">
+      <button type="submit" class="{{ 'primary' if key == current_mode }}">{{ m.label }}{% if not m.ready %} (soon){% endif %}<br><small>{{ m.hint }}</small></button>
+    </form>
+    {% endfor %}
+  </div>
+  <p class="hint">Reminder pop-ups and night mode work in every mode. The screen stays in a mode until it's changed here.</p>
+
   <h2>Actions</h2>
   <div class="actions">
     <form method="post" action="/admin/restart-screen"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">

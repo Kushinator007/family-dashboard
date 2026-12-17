@@ -6,8 +6,9 @@
   const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
   function tick() {
     const now = new Date();
-    clock.textContent = timeFmt.format(now);
-    date.textContent = dateFmt.format(now);
+    // Modes without a clock simply leave these out; the heartbeat below must keep running.
+    if (clock) clock.textContent = timeFmt.format(now);
+    if (date) date.textContent = dateFmt.format(now);
   }
   tick();
   setInterval(tick, 1000);

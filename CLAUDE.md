@@ -37,3 +37,6 @@ scripts/        pi-setup (install), deploy (update+rollback), backup, health
 - `main` is what runs on the Pi. Work on branches, open a PR, merge when tests pass.
 - Every change that alters behaviour, setup or decisions updates the matching doc in `docs/`.
 - At the end of a working session, update `docs/ROADMAP.md` status.
+
+## Full-screen modes
+Read `docs/MODES.md` before working on a mode. Build one mode per branch/PR. Only admins switch modes.
