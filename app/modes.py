@@ -4,7 +4,7 @@ Specs for each mode: docs/MODES.md. A mode marked ready=False shows a simple pla
 MODES = {
     "dashboard": {"label": "Home", "hint": "Six family cards you choose: clock, photo, calendar, lists...", "ready": True},
     "photo":     {"label": "Theater", "hint": "One photo or a slideshow across the whole screen", "ready": True},
-    "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": True},
+    "clock":     {"label": "Clock", "hint": "Big time, analog clock, or world times", "ready": True},
     "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": True},
     "notes":     {"label": "Notes & lists", "hint": "Sticky notes and shared lists", "ready": True},
     "reminders": {"label": "Reminders", "hint": "Today's reminders, full screen", "ready": True},
@@ -19,6 +19,8 @@ DOCK_SETTINGS = {"auto": "Show, but hide in Theater", "show": "Always show", "hi
 
 
 def dock_visible(setting: str, mode: str) -> bool:
+    if mode == "dashboard":   # Home's tiles are the buttons (Anton, 2026-12-17), so Home has no dock
+        return False
     if setting == "hide":
         return False
     if setting == "show":

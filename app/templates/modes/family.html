@@ -1,8 +1,10 @@
 {% extends "modes/_base.html" %}
 {% block content %}
-<main class="familymode">
-  {% for key in slots %}
-  <section class="card card-{{ key }} slot-{{ loop.index0 }}{% if loop.index0 in (3, 4) %} half{% endif %}">{% include "modes/widgets/" ~ key ~ ".html" %}</section>
+{# Home (Anton, 2026-12-17, round 6): every tile is a button that opens its screen; no dock on Home. #}
+<main class="familymode r6">
+  {% for key in slots %}{% set target = tap.get(key) %}
+  <section class="card card-{{ key }} slot-{{ loop.index0 }}{% if target %} tap{% endif %}"{% if target %}
+           role="button" tabindex="0" hx-post="/display/mode" hx-vals='{"mode": "{{ target }}"}' hx-swap="none"{% endif %}>{% include "modes/widgets/" ~ key ~ ".html" %}</section>
   {% endfor %}
 </main>
 {% endblock %}

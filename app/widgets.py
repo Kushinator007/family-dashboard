@@ -18,13 +18,16 @@ WIDGETS = {
     "countdown": "Countdown to the next holiday or event",
     "onthisday": "On this day (photo from a year ago)",
     "health": "Health (heart, for now)",
+    "photos": "Photos (camera, opens Theater)",
 }
-# Anton, 2026-12-17 (round 5): no photo card; the clock card is wide (top left and middle), the bottom middle is
-# split into two half cards (notes + health). docs/DESIGN.md.
-DEFAULT_LAYOUT = ["clock", "agenda", "weather", "notes", "health", "month"]
-SLOTS = 6
-SLOT_NAMES = ["Top left (wide)", "Top right", "Bottom left", "Bottom middle, left half",
-              "Bottom middle, right half", "Bottom right"]
+# Anton, 2026-12-17 (round 6): top half = wide clock (left 2/3) + calendar (right 1/3); bottom half = five equal
+# tiles, left to right: weather, notes, reminders, health, photos. Every tile opens its screen. docs/DESIGN.md.
+DEFAULT_LAYOUT = ["clock", "agenda", "weather", "notes", "reminders", "health", "photos"]
+SLOTS = 7
+SLOT_NAMES = ["Top left (wide)", "Top right", "Bottom 1 (left)", "Bottom 2", "Bottom 3", "Bottom 4", "Bottom 5 (right)"]
+# What a tap on each Home tile opens (Anton, 2026-12-17). Weather has no full screen yet, so it opens nothing.
+TAP = {"clock": "clock", "agenda": "calendar", "month": "calendar", "countdown": "calendar", "list": "notes",
+       "notes": "notes", "reminders": "reminders", "health": "health", "photos": "photo", "onthisday": "photo"}
 
 
 def layout(conn: sqlite3.Connection) -> list[str]:
@@ -32,8 +35,8 @@ def layout(conn: sqlite3.Connection) -> list[str]:
         raw = json.loads(settings.get_all(conn)["family_layout"] or "[]")
     except ValueError:
         raw = []
-    if len(raw) == 7:          # saved before round 5: drop the old photo slot (top left)
-        raw = raw[1:]
+    if len(raw) != SLOTS or "photo" in raw:   # saved with an older Home layout (round 5 or earlier): use round 6
+        raw = []
     out = [w if w in WIDGETS else DEFAULT_LAYOUT[i] for i, w in enumerate(raw[:SLOTS])]
     return out + DEFAULT_LAYOUT[len(out):]
 

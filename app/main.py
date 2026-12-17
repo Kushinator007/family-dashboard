@@ -205,7 +205,7 @@ def display(request: Request) -> HTMLResponse:
     with db.get_conn() as conn:
         mode = modes.current(conn)
         if mode == "dashboard":
-            ctx = widgets.context(conn)   # Home = the six family cards (Anton, 2026-12-17)
+            ctx = {**widgets.context(conn), "tap": widgets.TAP}   # Home = the six family cards (Anton, 2026-12-17)
         elif mode == "calendar":
             ctx = {**calendar.month_view(conn, date.today()), "upcoming": calendar.agenda(conn, date.today(), 14)[:9],
                    "today_date": date.today()}
@@ -585,12 +585,12 @@ async def save_screen_options(request: Request) -> RedirectResponse:
 
 @app.post("/family-layout")
 def save_family_layout(request: Request, slot0: str = Form(""), slot1: str = Form(""), slot2: str = Form(""),
-                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""),
+                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""), slot6: str = Form(""),
                        csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
-        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5])
+        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5, slot6])
         tasks.audit(conn, session["user_id"], "phone", "family-layout")
     return RedirectResponse("/settings?saved=1#family", status_code=303)
 

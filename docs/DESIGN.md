@@ -25,6 +25,17 @@ change it only when Anton decides something new. Specs for each mode's content s
   26px to 52px). The Notes card lists only the titles of active sticky notes and lists. The Health card is a simple
   heart with a red heartbeat line until WHOOP is connected. Cards are chosen in Settings & admin → Home screen
   (6 slots). This replaced the earlier clock-and-reminders dashboard (2026-12-17).
+- **Home, round 6 (Anton, 2026-12-17; replaces the round 5 layout above):** top half = the clock card over the left
+  2/3 (24-hour `00:00` in the Home digits with a small date under it) and the calendar ("Coming up") card over the
+  right 1/3; bottom half = five equal tiles, left to right: **weather, notes, reminders, health, photos** (photos is a
+  minimal camera drawing). **Every tile is a button** that opens its screen (clock → Clock, calendar → Calendar,
+  notes → Notes, reminders → Reminders, health → Health, photos → Theater; weather has no screen yet).
+  **Home has no dock**; every other screen keeps it, so a Home tap is always one tap away. Saved older Home layouts
+  reset to this one (7 slots).
+- **Clock screen, round 6 (Anton, 2026-12-17):** three views switched by a Time / Analog / World pill at the top; the
+  screen remembers the last one. **Time** = big 24-hour `00:00` and the date (what the Health placeholder showed).
+  **Analog** = the large analog clock alone. **World** = Milan, Pittsburgh, St Petersburg, **Ericeira (Portugal)**,
+  **Okinawa (Japan)** and the Timer / Stopwatch panel, in a 3x2 grid.
 - A **dock** sits centred along the bottom of every screen: Home, Theater, Clock, Reminders, Notes, Messages,
   Calendar, Health. A tap switches the screen (once touch works); phones can do the same.
   - Look: one slim flat-black bar, thin border, line icons with a short label; the current screen is white with a

@@ -5,7 +5,7 @@ from tests.test_app import csrf, kiosk_client, login, phone_client
 
 def test_dock_on_every_screen_with_all_modes(users):
     with kiosk_client() as k:
-        for mode in ["dashboard", "clock", "reminders", "messages", "notes", "calendar", "health"]:
+        for mode in ["clock", "reminders", "messages", "notes", "calendar", "health"]:
             with db.get_conn() as conn:
                 modes.set_mode(conn, mode)
             html = k.get("/display").text
@@ -24,7 +24,7 @@ def test_dock_hidden_in_theater_by_default_and_by_setting(users):
         assert "dock-on" in k.get("/display").text
         with db.get_conn() as conn:
             settings.put(conn, dock="hide")
-            modes.set_mode(conn, "dashboard")
+            modes.set_mode(conn, "clock")
         html = k.get("/display").text
         assert "dock-off" in html and 'id="dock-peek"' in html
 
@@ -273,10 +273,37 @@ def test_theme_css_covers_every_preset():
 def test_home_has_no_photo_card_and_old_layout_migrates(users):
     import json
     from app import widgets
-    assert "photo" not in widgets.WIDGETS and widgets.SLOTS == 6
+    assert "photo" not in widgets.WIDGETS and widgets.SLOTS == 7
     with db.get_conn() as conn:
         settings.put(conn, family_layout=json.dumps(["photo", "clock", "agenda", "weather", "notes", "health", "month"]))
-        assert widgets.layout(conn) == ["clock", "agenda", "weather", "notes", "health", "month"]
+        assert widgets.layout(conn) == widgets.DEFAULT_LAYOUT
+        settings.put(conn, family_layout=json.dumps(["clock", "agenda", "weather", "notes", "health", "month"]))
+        assert widgets.layout(conn) == widgets.DEFAULT_LAYOUT
     with kiosk_client() as k:
         html = k.get("/display").text
-        assert 'data-fmt="digits"' in html and 'id="hd0"' in html and 'HRS' not in html and "card-photo" not in html and "slot-0" in html
+        assert 'data-fmt="digits"' in html and 'id="hd0"' in html and 'HRS' not in html and 'card-photo ' not in html and "slot-0" in html
+
+
+def test_home_round6_tiles_are_buttons_and_no_dock(users):
+    from app import widgets
+    assert widgets.DEFAULT_LAYOUT == ["clock", "agenda", "weather", "notes", "reminders", "health", "photos"]
+    with kiosk_client() as k:
+        with db.get_conn() as conn:
+            modes.set_mode(conn, "dashboard")
+        html = k.get("/display").text
+        assert 'id="dock"' not in html and "dock-off" in html
+        for target in ["clock", "calendar", "notes", "reminders", "health", "photo"]:
+            assert f'hx-vals=\'{{"mode": "{target}"}}\'' in html, target
+        assert "slot-6" in html and "card-photos" in html
+
+
+def test_clock_screen_has_three_views_and_five_cities(users):
+    with kiosk_client() as k:
+        with db.get_conn() as conn:
+            modes.set_mode(conn, "clock")
+        html = k.get("/display").text
+        for v in ["time", "analog", "world"]:
+            assert f'data-view="{v}"' in html
+        for city in ["Milan", "Pittsburgh", "St Petersburg", "Ericeira", "Okinawa"]:
+            assert city in html
+        assert 'data-fmt="digits"' in html and 'id="dock"' in html

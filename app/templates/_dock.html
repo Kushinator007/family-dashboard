@@ -1,5 +1,6 @@
 {# Dock along the bottom of the wall screen (docs/DESIGN.md). A tap switches the mode; hidden per the Dock setting. #}
 {% from "_screen_icons.html" import icons %}
+{% if mode != "dashboard" %}
 <div class="dock-peek" id="dock-peek" aria-hidden="true"></div>
 <nav class="dock" id="dock" aria-label="Screens">
   {% for key, label in dock_items %}
@@ -9,3 +10,4 @@
   </button>
   {% endfor %}
 </nav>
+{% endif %}

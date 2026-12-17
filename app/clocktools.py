@@ -1,10 +1,11 @@
-"""Clock mode extras (docs/DESIGN.md): three world clocks, a countdown timer and a stopwatch.
+"""Clock mode extras (docs/DESIGN.md): world clocks, a countdown timer and a stopwatch.
 The timer and stopwatch live in settings so the screen and every phone see the same one."""
 import time
 
 from app import settings
 
-CITIES = [("Milan", "Europe/Rome"), ("Pittsburgh", "America/New_York"), ("St Petersburg", "Europe/Moscow")]
+CITIES = [("Milan", "Europe/Rome"), ("Pittsburgh", "America/New_York"), ("St Petersburg", "Europe/Moscow"),
+          ("Ericeira", "Europe/Lisbon"), ("Okinawa", "Asia/Tokyo")]   # last two added by Anton, 2026-12-17
 TIMER_MINUTES = [1, 3, 5, 10, 15, 30, 60]
 ACTIONS = {"timer", "timer-cancel", "sw-start", "sw-pause", "sw-reset"}
 
