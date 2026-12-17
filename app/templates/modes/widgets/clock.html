@@ -1,2 +1,3 @@
-{# Military-style clock (Anton, 2026-12-17): 24-hour digits, no colon, monospaced; clock.js fills it. #}
-<div class="w-clock mil"><div class="milrow"><span class="clock" id="clock" data-fmt="mil">----</span><span class="hrs">HRS</span></div><span class="date" id="date"></span></div>
+{# Home clock (Anton, 2026-12-17): 24-hour 00:00 drawn with the Home digits below; clock.js fills it. #}
+{% include "modes/widgets/_home_digits.html" %}
+<div class="w-clock mil"><span class="clock hd" id="clock" data-fmt="digits" role="img" aria-label="time">--:--</span><span class="date" id="date"></span></div>

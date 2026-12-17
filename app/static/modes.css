@@ -263,8 +263,6 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 .w-clock.mil .milrow { display: flex; align-items: flex-start; justify-content: center; gap: 10px; }
 .w-clock.mil .clock { font-family: "DejaVu Sans Mono", "Menlo", "Consolas", monospace; font-weight: 700;
   letter-spacing: -.02em; line-height: .82; }
-.w-clock.mil .hrs { font-family: "DejaVu Sans Mono", "Menlo", monospace; font-size: 22px; font-weight: 700;
-  color: #e53935; letter-spacing: .12em; margin-top: 8px; }
 .familymode .slot-0 .w-clock { align-items: center; text-align: center; }
 .familymode .slot-0 .w-clock.mil .clock { font-size: 276px; }
 .familymode .slot-0 .w-clock .date { font-size: 52px; margin-top: 12px; font-weight: 400; }
@@ -272,8 +270,7 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 .familymode .slot-1 .w-clock .date { font-size: 19px; }
 .familymode .w-clock.mil .clock { font-size: 72px; }
 .familymode .half .w-clock.mil .clock { font-size: 40px; }
-.familymode .half .w-clock.mil .hrs { font-size: 12px; }
-/* Fit the 276px digits and 52px date in the wide card without clipping. */
+.familymode .half /* Fit the 276px digits and 52px date in the wide card without clipping. */
 .familymode { grid-template-rows: 1.6fr 1fr; }
 .familymode .slot-0 { padding: 10px 20px; }
 .familymode .slot-0 .w-clock.mil .clock { line-height: .75; }
@@ -281,3 +278,11 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 /* Soft fade at the bottom of each Home card so a cut-off row never looks broken. */
 .familymode .card:not(.slot-0)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22px;
   background: linear-gradient(transparent, var(--card)); pointer-events: none; }
+/* Home clock digits (Anton, 2026-12-17): SVG monoline digits in 00:00, no HRS. */
+.hd-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.w-clock .clock.hd { display: flex; align-items: center; justify-content: center; gap: .06em; line-height: 1; }
+.hd-g { height: 1em; width: auto; overflow: visible; }
+.familymode .slot-0 .w-clock .clock.hd { font-size: 196px; }
+.familymode .w-clock .clock.hd { font-size: 60px; }
+.familymode .half .w-clock .clock.hd { font-size: 34px; }
+.familymode .slot-0 .w-clock .date { margin-top: 26px; }

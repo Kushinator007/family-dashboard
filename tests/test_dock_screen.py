@@ -279,4 +279,4 @@ def test_home_has_no_photo_card_and_old_layout_migrates(users):
         assert widgets.layout(conn) == ["clock", "agenda", "weather", "notes", "health", "month"]
     with kiosk_client() as k:
         html = k.get("/display").text
-        assert 'data-fmt="mil"' in html and "card-photo" not in html and "slot-0" in html
+        assert 'data-fmt="digits"' in html and 'id="hd0"' in html and 'HRS' not in html and "card-photo" not in html and "slot-0" in html

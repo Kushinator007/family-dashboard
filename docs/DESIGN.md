@@ -18,8 +18,10 @@ change it only when Anton decides something new. Specs for each mode's content s
 ## Wall screen organisation (Anton, 2026-12-17)
 - **Landing page = Home**: family cards. Layout (Anton, 2026-12-17, round 5): top row **one wide clock card** (where
   the photo card and the clock used to be) | coming up; bottom row weather | notes (half) | health (half) | month.
-  The Home screen has **no photo card**. The clock is **military style**: 24-hour digits with no colon (`1429`),
-  in a monospaced face, with a small "HRS"; the time is **3x** and the date **2x** their earlier size (92px to 276px,
+  The Home screen has **no photo card**. The clock is **24-hour `00:00`** (`14:29`), no "HRS" label, drawn with geometric monoline digits in the style of
+  the **Sud** typeface Anton picked (round 0, flat-topped 3 and 5, straight 7; `modes/widgets/_home_digits.html`). Sud is a
+  paid V&J Foundry font, so it is not shipped;
+  the time is **3x** and the date **2x** their earlier size (92px to 276px,
   26px to 52px). The Notes card lists only the titles of active sticky notes and lists. The Health card is a simple
   heart with a red heartbeat line until WHOOP is connected. Cards are chosen in Settings & admin → Home screen
   (6 slots). This replaced the earlier clock-and-reminders dashboard (2026-12-17).
