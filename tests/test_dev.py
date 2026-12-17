@@ -44,7 +44,7 @@ def test_dev_routes_present_in_dev_server(dev):
 def test_dev_server_still_serves_production_routes(seeded):
     assert seeded.get("/healthz").json()["status"] == "ok"
     html = seeded.get("/display").text
-    assert "Coming up" in html and "School concert" in html
+    assert "Coming up" in html and "Dentist" in html
     assert "/dev/" not in html and "SIMULATED" not in html
 
 
@@ -72,7 +72,7 @@ def test_demo_seed_refuses_non_dev_database(monkeypatch, tmp_path):
 
 def test_demo_login_opens_phone_pages(seeded):
     r = seeded.get("/dev/login/Sam?next=/calendar")
-    assert r.status_code == 200 and "School concert" in r.text
+    assert r.status_code == 200 and "Dentist" in r.text
     assert seeded.get("/dev/login/Sam?next=//evil.example").url.path == "/tasks"
     assert seeded.get("/dev/login/Nobody").status_code == 404
 
