@@ -12,9 +12,16 @@ if [ "$(id -u)" -ne 0 ]; then echo "Run with sudo." >&2; exit 1; fi
 if [ "$(pwd)" != "$APP_DIR" ]; then echo "Run from $APP_DIR." >&2; exit 1; fi
 
 echo "==> Packages"
-apt-get update -q
-apt-get install -y -q python3-venv curl caddy
-command -v chromium >/dev/null || command -v chromium-browser >/dev/null || apt-get install -y -q chromium
+# Only touch apt when something is missing (apt-get update alone takes a minute on a Pi 3).
+NEED=()
+for pkg in python3-venv curl caddy; do dpkg -s "$pkg" >/dev/null 2>&1 || NEED+=("$pkg"); done
+command -v chromium >/dev/null || command -v chromium-browser >/dev/null || NEED+=(chromium)
+if [ "${#NEED[@]}" -gt 0 ]; then
+  apt-get update -q
+  apt-get install -y -q "${NEED[@]}"
+else
+  echo "    all installed"
+fi
 
 echo "==> Service user and data directory"
 id dashboard >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr/sbin/nologin dashboard
@@ -23,8 +30,10 @@ usermod -aG systemd-journal,video dashboard
 install -d -o dashboard -g dashboard -m 750 "$DATA_DIR"
 
 echo "==> Python environment"
-[ -d .venv ] || python3 -m venv .venv
-.venv/bin/pip install -q --upgrade pip
+if [ ! -d .venv ]; then
+  python3 -m venv .venv
+  .venv/bin/pip install -q --upgrade pip
+fi
 .venv/bin/pip install -q -r requirements.txt
 chmod -R a+rX "$APP_DIR"
 
@@ -83,8 +92,13 @@ raspi-config nonint do_blanking 1 || true
 
 echo "==> Persistent, size-capped system logs (for remote troubleshooting)"
 install -d /etc/systemd/journald.conf.d
-printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' > /etc/systemd/journald.conf.d/50-family-dashboard.conf
-systemctl restart systemd-journald
+JCONF=/etc/systemd/journald.conf.d/50-family-dashboard.conf
+if [ "$(cat "$JCONF" 2>/dev/null)" != "$(printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M')" ]; then
+  printf '[Journal]\nStorage=persistent\nSystemMaxUse=100M\n' > "$JCONF"
+  systemctl restart systemd-journald
+else
+  echo "    unchanged"
+fi
 
 echo "==> Health check"
 sleep 3

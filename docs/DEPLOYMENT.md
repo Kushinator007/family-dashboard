@@ -52,7 +52,13 @@ Never paste these URLs into chat, issues or Git.
 
 ## 6. Update (safe, with automatic rollback)
 - **Pi:** `/opt/family-dashboard/scripts/deploy.sh`
-- It backs up first, checks out the newest `origin/main`, re-runs `scripts/pi-setup.sh`, checks health, and restarts the kiosk. If the app is unhealthy it switches back to the previous version by itself.
+- It backs up first, checks out the newest `origin/main`, applies only what changed, checks health, and restarts the kiosk. If the app is unhealthy it switches back to the previous version by itself.
+  - App code, templates or docs changed: restarts the app (database migrations run on start). A few seconds.
+  - `requirements.txt` changed: reinstalls the Python packages, then restarts the app.
+  - `scripts/pi-setup.sh` or `deploy/systemd`, `deploy/caddy` changed: runs the full setup.
+  - Even the full setup skips `apt-get` when every package is already installed, and leaves the journal settings alone when they haven't changed.
+- Force the full setup: `/opt/family-dashboard/scripts/deploy.sh --full` (also works when already up to date).
+- No reboot is needed after a deploy.
 - Deploy a specific commit: `/opt/family-dashboard/scripts/deploy.sh <commit>`. The checkout is "detached"; that's expected.
 - Health report any time: `/opt/family-dashboard/scripts/health.sh`
 
