@@ -59,6 +59,7 @@ Never paste these URLs into chat, issues or Git.
   - Even the full setup skips `apt-get` when every package is already installed, and leaves the journal settings alone when they haven't changed.
 - Force the full setup: `/opt/family-dashboard/scripts/deploy.sh --full` (also works when already up to date).
 - No reboot is needed after a deploy.
+- The screen always loads the new CSS/JS after a deploy: pages link `/static/...?v=<file time>` and static files are sent with `Cache-Control: no-cache` (before this, the kiosk could keep showing old styles and scripts for hours).
 - Deploy a specific commit: `/opt/family-dashboard/scripts/deploy.sh <commit>`. The checkout is "detached"; that's expected.
 - Health report any time: `/opt/family-dashboard/scripts/health.sh`
 

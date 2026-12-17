@@ -28,7 +28,7 @@ change it only when Anton decides something new. Specs for each mode's content s
 - **Home, round 6 (Anton, 2026-12-17; replaces the round 5 layout above):** top half = the clock card over the left
   2/3 (24-hour `00:00` in the Home digits with a small date under it) and the calendar ("Coming up") card over the
   right 1/3; bottom half = five equal tiles, left to right: **weather, notes, reminders, health, photos** (photos is a
-  minimal camera drawing). **Every tile is a button** that opens its screen (clock → Clock, calendar → Calendar,
+  minimal camera drawing, no label). **Every tile is a button** that opens its screen (clock → Clock, calendar → Calendar,
   notes → Notes, reminders → Reminders, health → Health, photos → Theater; weather has no screen yet).
   **Home has no dock**; every other screen keeps it, so a Home tap is always one tap away. Saved older Home layouts
   reset to this one (7 slots).

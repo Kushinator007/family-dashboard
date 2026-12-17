@@ -307,3 +307,11 @@ def test_clock_screen_has_three_views_and_five_cities(users):
         for city in ["Milan", "Pittsburgh", "St Petersburg", "Ericeira", "Okinawa"]:
             assert city in html
         assert 'data-fmt="digits"' in html and 'id="dock"' in html
+
+
+def test_static_files_are_versioned_and_revalidated(users):
+    with kiosk_client() as k:
+        html = k.get("/display").text
+        assert 'src="/static/clock.js?v=' in html and 'href="/static/modes.css?v=' in html
+        assert k.get("/static/modes.css").headers["cache-control"] == "no-cache"
+        assert "w-icon" in html and '<span class="lbl">Photos</span>' not in html

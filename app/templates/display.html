@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Family Dashboard</title>
-  <link rel="stylesheet" href="/static/display.css">
-  <script src="/static/htmx.min.js" defer></script>
+  <link rel="stylesheet" href="{{ static_url('display.css') }}">
+  <script src="{{ static_url('htmx.min.js') }}" defer></script>
 </head>
 <body data-mode="dashboard" class="{{ theme_class() }} {{ 'dock-on' if dock_on else 'dock-off' }}">
   <div class="bg" id="bg-a"></div><div class="bg" id="bg-b"></div><div class="shade"></div>
@@ -31,11 +31,11 @@
   <div id="message" hx-get="/display/message" hx-trigger="load, every 15s" hx-swap="innerHTML"></div>
   <div id="alerts" hx-get="/display/alerts" hx-trigger="load, every 20s" hx-swap="innerHTML"></div>
   <footer class="version">v{{ version }}</footer>
-  <script src="/static/clock.js"></script>
-  <script src="/static/wallpaper.js"></script>
-  <script src="/static/night.js"></script>
-  <script src="/static/alerts.js"></script>
-  <script src="/static/mode.js"></script>
-  <script src="/static/dock.js"></script>
+  <script src="{{ static_url('clock.js') }}"></script>
+  <script src="{{ static_url('wallpaper.js') }}"></script>
+  <script src="{{ static_url('night.js') }}"></script>
+  <script src="{{ static_url('alerts.js') }}"></script>
+  <script src="{{ static_url('mode.js') }}"></script>
+  <script src="{{ static_url('dock.js') }}"></script>
 </body>
 </html>

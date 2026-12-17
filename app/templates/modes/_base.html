@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Family Dashboard · {{ mode_info.label }}</title>
-  <link rel="stylesheet" href="/static/display.css">
-  <link rel="stylesheet" href="/static/modes.css">
-  <script src="/static/htmx.min.js" defer></script>
+  <link rel="stylesheet" href="{{ static_url('display.css') }}">
+  <link rel="stylesheet" href="{{ static_url('modes.css') }}">
+  <script src="{{ static_url('htmx.min.js') }}" defer></script>
 </head>
 <body data-mode="{{ mode }}" class="{{ theme_class() }} mode-{{ mode }} {{ 'dock-on' if dock_on else 'dock-off' }}"{% block bodyattrs %}{% endblock %}>
   {# Shared by every full-screen mode: night dimming, reminder pop-ups, heartbeat, mode switching. #}
@@ -17,11 +17,11 @@
   <div id="message" hx-get="/display/message" hx-trigger="load, every 15s" hx-swap="innerHTML"></div>
   <div id="alerts" hx-get="/display/alerts" hx-trigger="load, every 20s" hx-swap="innerHTML"></div>
   <footer class="version">v{{ version }} · {{ mode_info.label }}</footer>
-  <script src="/static/clock.js"></script>
-  <script src="/static/night.js"></script>
-  <script src="/static/alerts.js"></script>
-  <script src="/static/mode.js"></script>
-  <script src="/static/dock.js"></script>
+  <script src="{{ static_url('clock.js') }}"></script>
+  <script src="{{ static_url('night.js') }}"></script>
+  <script src="{{ static_url('alerts.js') }}"></script>
+  <script src="{{ static_url('mode.js') }}"></script>
+  <script src="{{ static_url('dock.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

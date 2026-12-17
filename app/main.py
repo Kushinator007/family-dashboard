@@ -36,6 +36,17 @@ app = FastAPI(title="Family Dashboard", version=VERSION, docs_url=None, redoc_ur
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.globals["REPEATS"] = tasks.REPEATS
+
+
+def static_url(name: str) -> str:
+    """/static/<name>?v=<mtime>: a deploy changes the file's time, so the kiosk's browser can't keep a stale copy."""
+    try:
+        return f"/static/{name}?v={int((BASE_DIR / 'static' / name).stat().st_mtime)}"
+    except OSError:
+        return f"/static/{name}"
+
+
+templates.env.globals["static_url"] = static_url
 templates.env.globals["SHOW_OPTIONS"] = tasks.SHOW_OPTIONS
 
 
@@ -92,6 +103,9 @@ async def security_headers(request: Request, call_next):
         "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
         "frame-ancestors 'none'; form-action 'self'"
     )
+    if request.url.path.startswith("/static/"):
+        # Always revalidate (cheap 304 via ETag); together with static_url()'s ?v= this stops stale CSS/JS after a deploy.
+        response.headers["Cache-Control"] = "no-cache"
     return response
 
 
