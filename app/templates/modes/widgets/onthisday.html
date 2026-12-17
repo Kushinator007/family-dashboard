@@ -1,0 +1,3 @@
+{% if onthisday %}<div class="w-photo" style="background-image: url('/media/photos/{{ onthisday.filename }}')"><span class="w-tag">On this day · a year ago</span></div>
+{% elif photo %}<div class="w-photo" style="background-image: url('/media/photos/{{ photo.filename }}')"></div>
+{% else %}<p class="w-empty">Photos from a year ago appear here.</p>{% endif %}

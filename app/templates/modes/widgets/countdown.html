@@ -1,0 +1,2 @@
+{% if countdown %}<div class="w-count"><span class="icon">⧗</span><span class="big">{{ countdown.days }}</span>
+<span>day{{ "s" if countdown.days != 1 }} until <b>{{ countdown.label }}</b></span></div>{% endif %}

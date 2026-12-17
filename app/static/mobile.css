@@ -101,3 +101,10 @@ details.more { margin-top: 8px; } details.more summary { padding: 4px 0; font-si
 .inline-form { display: inline; }
 .sent { list-style: none; padding: 0; }
 .sent li { padding: 6px 0; }
+
+/* Family layout + schedules */
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.sched-list { list-style: none; padding: 0; }
+.sched-list li { padding: 6px 0; }
+.sched-list li.off { opacity: .5; }
+.days { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }

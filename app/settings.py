@@ -15,6 +15,7 @@ DEFAULTS = {
     "night_dim": "82",       # night-mode darkness in % (60 = dim, 95 = nearly off)
     "screen_mode": "dashboard",  # see app/modes.py
     "mode_set_at": "0",
+    "family_layout": "",         # JSON list of 6 widget keys (app/widgets.py)
     "album_background": "",      # comma-separated photo ids, max 5 (empty = all photos rotate)
     "album_theater": "",         # comma-separated photo ids for photo mode, max 5 (empty = all photos)          # unix time a full-screen mode was chosen (auto-return after 30 min)
 }

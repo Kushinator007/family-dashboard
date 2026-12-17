@@ -1,0 +1,9 @@
+{% extends "modes/_base.html" %}
+{% block content %}
+<main class="familymode">
+  {% for key in slots %}
+  <section class="card card-{{ key }}">{% include "modes/widgets/" ~ key ~ ".html" %}</section>
+  {% endfor %}
+</main>
+{% endblock %}
+{% block scripts %}<script>setTimeout(() => location.reload(), 5 * 60 * 1000);  /* refresh cards every 5 min */</script>{% endblock %}

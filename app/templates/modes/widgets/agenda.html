@@ -1,0 +1,7 @@
+<h3>Coming up</h3>
+{% if not events %}<p class="w-empty">Nothing on the calendar this week.</p>{% endif %}
+{% set ns = namespace(day="") %}
+{% for e in events %}
+  {% if e.day_label != ns.day %}<div class="w-day">{{ e.day_label | upper }}</div>{% set ns.day = e.day_label %}{% endif %}
+  <div class="w-ev"><i style="background: {{ e.color }}"></i><span class="t">{{ e.time_label or "All day" }}</span><span>{{ e.title }}</span></div>
+{% endfor %}

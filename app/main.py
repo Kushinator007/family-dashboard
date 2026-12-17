@@ -15,10 +15,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import lists, messages, notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
+from app import schedules, widgets, lists, messages, notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -208,6 +208,8 @@ def display(request: Request) -> HTMLResponse:
             ctx = _display_context(conn)
         elif mode == "calendar":
             ctx = calendar.month_view(conn, date.today())
+        elif mode == "family":
+            ctx = widgets.context(conn)
         elif mode == "notes":
             ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS,
                    "lists": lists.all_lists(conn, display_only=True)[:2]}
@@ -358,8 +360,11 @@ def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResp
         wx = weather.current(conn)
         wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
         current_mode = modes.current(conn)
+        family_layout = widgets.layout(conn)
+        sched = schedules.all_schedules(conn)
     return templates.TemplateResponse(request, "settings.html", {
-        "modes": modes.MODES, "current_mode": current_mode,
+        "modes": modes.MODES, "current_mode": current_mode, "family_layout": family_layout,
+        "WIDGETS": widgets.WIDGETS, "schedules": sched, "DAYS": schedules.DAYS,
         "PHOTO_MINUTES": settings.PHOTO_MINUTES, "NIGHT_DIM": settings.NIGHT_DIM,
         "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
         "saved": saved, "error": error[:200]})
@@ -374,6 +379,43 @@ def phone_set_mode(request: Request, mode: str = Form(""), csrf_token: str = For
         chosen = modes.set_mode(conn, mode)
         tasks.audit(conn, session["user_id"], "phone", "screen-mode", chosen)
     return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+@app.post("/family-layout")
+def save_family_layout(request: Request, slot0: str = Form(""), slot1: str = Form(""), slot2: str = Form(""),
+                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""),
+                       csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5])
+        tasks.audit(conn, session["user_id"], "phone", "family-layout")
+    return RedirectResponse("/settings?saved=1#family", status_code=303)
+
+
+@app.post("/schedules")
+async def add_schedule(request: Request) -> RedirectResponse:
+    form = await request.form()
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, str(form.get("csrf_token", "")))
+        days = [int(d) for d in form.getlist("days") if str(d).isdigit()]
+        sid = schedules.create(conn, str(form.get("name", "")), days, str(form.get("start", "")),
+                               str(form.get("end", "")), str(form.get("mode", "")))
+        if sid:
+            tasks.audit(conn, session["user_id"], "phone", "schedule-add", sid)
+    err = "" if sid else "&error=Pick+at+least+one+day+and+different+start+and+end+times."
+    return RedirectResponse(f"/settings?saved={1 if sid else 0}{err}#schedules", status_code=303)
+
+
+@app.post("/schedules/{sid}")
+def edit_schedule(request: Request, sid: int, action: str = Form("toggle"), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        (schedules.delete if action == "delete" else schedules.toggle)(conn, sid)
+        tasks.audit(conn, session["user_id"], "phone", f"schedule-{action}", sid)
+    return RedirectResponse("/settings#schedules", status_code=303)
 
 
 @app.post("/settings")

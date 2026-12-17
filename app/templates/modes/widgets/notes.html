@@ -1,0 +1,4 @@
+<div class="w-notes">
+  {% for n in notes %}<div class="sticky{% if n.color == 'white' %} light{% endif %}" style="--bg: {{ note_colors[n.color] }}; --tilt: {{ [-1.2, 0.8, 0.6, -0.9][loop.index0 % 4] }}deg"><p>{{ n.body }}</p></div>{% endfor %}
+  {% if not notes %}<p class="w-empty">Sticky notes from the Notes tab.</p>{% endif %}
+</div>

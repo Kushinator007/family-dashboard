@@ -1,0 +1,3 @@
+<h3>Reminders</h3>
+{% if not open %}<p class="w-empty">Nothing to do.</p>{% endif %}
+<ul class="w-list">{% for t in open %}<li class="{% if t.important %}imp-row{% endif %}"><span class="box"></span>{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}{% if t.due_time %} <span class="t">{{ t.due_time | hm12 }}</span>{% endif %}</li>{% endfor %}</ul>

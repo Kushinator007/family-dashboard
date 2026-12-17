@@ -17,6 +17,47 @@
     {% endfor %}
   </form>
 
+  <h2 id="family">Family dashboard</h2>
+  <p class="hint">Choose the six cards (top row left to right, then bottom row).</p>
+  <form method="post" action="/family-layout" class="family-form">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <div class="slots">
+    {% for i in range(6) %}
+      <label>{{ ["Top left", "Top middle", "Top right", "Bottom left", "Bottom middle", "Bottom right"][i] }}
+        <select name="slot{{ i }}">{% for k, v in WIDGETS.items() %}<option value="{{ k }}" {% if family_layout[i] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    {% endfor %}
+    </div>
+    <button type="submit">Save layout</button>
+  </form>
+
+  <h2 id="schedules">Schedules</h2>
+  <p class="hint">Show a screen automatically at set times. Picking a screen above wins for 30 minutes.
+    Outside every schedule the screen shows the Dashboard.</p>
+  {% if schedules %}
+  <ul class="sched-list">
+    {% for sc in schedules %}
+    <li class="{% if not sc.enabled %}off{% endif %}"><b>{{ sc.name }}</b>: {{ modes[sc.mode].label if sc.mode in modes else sc.mode }},
+      {{ sc.start_time | hm12 }} to {{ sc.end_time | hm12 }}, {{ sc.day_names | join(" ") }}
+      <form method="post" action="/schedules/{{ sc.id }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button class="link" name="action" value="toggle">{{ "Pause" if sc.enabled else "Resume" }}</button>
+        <button class="link danger" name="action" value="delete">Delete</button>
+      </form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/schedules" class="sched-form">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label>Name <input name="name" maxlength="40" placeholder="Morning calendar"></label>
+    <label>Screen <select name="mode">{% for key, m in modes.items() if m.ready %}<option value="{{ key }}">{{ m.label }}</option>{% endfor %}</select></label>
+    <div class="row2">
+      <label>From <input type="time" name="start" value="07:00" required></label>
+      <label>To <input type="time" name="end" value="09:00" required></label>
+    </div>
+    <div class="days">{% for d in DAYS %}<label class="inline"><input type="checkbox" name="days" value="{{ loop.index0 }}" checked> {{ d }}</label>{% endfor %}</div>
+    <button type="submit">Add schedule</button>
+  </form>
+
   <form method="post" action="/settings">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
 
