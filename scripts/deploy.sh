@@ -3,7 +3,7 @@
 # Default ref: origin/main. Backs up first, updates, checks health, and rolls the
 # code back automatically if the new version doesn't come up healthy.
 set -uo pipefail
-cd /opt/family-dashboard
+cd /opt/family-dashboard || exit 1
 REF="${1:-origin/main}"
 PREV=$(git rev-parse HEAD)
 

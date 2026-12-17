@@ -23,9 +23,9 @@ PY
 
 # 2. Config needed to rebuild the Pi: secrets, kiosk flags, and Caddy's local CA
 #    (restoring the CA means phones don't need to re-trust a new certificate).
-tar -czf "$DEST/config-$STAMP.tar.gz" -C / \
-  etc/family-dashboard \
-  $( [ -d /var/lib/caddy/.local/share/caddy/pki ] && echo var/lib/caddy/.local/share/caddy/pki )
+CONFIG_PATHS=(etc/family-dashboard)
+[ -d /var/lib/caddy/.local/share/caddy/pki ] && CONFIG_PATHS+=(var/lib/caddy/.local/share/caddy/pki)
+tar -czf "$DEST/config-$STAMP.tar.gz" -C / "${CONFIG_PATHS[@]}"
 
 # 3. Wallpaper photos: mirrored (not dated); new ones are added, nothing is removed.
 for sub in photos thumbs; do
