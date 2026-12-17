@@ -1,5 +1,8 @@
 # Full-screen modes
 
+> **Paused 2026-12-17.** Anton approved the FamilyFrame integration; its existing clock, photo/album, calendar and
+> notes screens will be adapted instead of rebuilt here. The specs below stay the requirements for those screens.
+
 The wall screen shows one **mode** at a time. **Dashboard** is the usual screen (clock, weather, events, reminders).
 Admins (Anton, Zach) switch modes on the admin page (`/admin` → *Screen mode*, over Tailscale). The screen follows within ~10 s.
 

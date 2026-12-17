@@ -113,3 +113,11 @@ RAM 904 Mi total, 620 Mi available; swap 903 Mi; disk 108 G free; 38.6 °C.
 Power-cut test (2026-12-16): cut 1 recovered in 82 s; cut 2 left a white screen (Chromium never requested /display). Fixed with lock cleanup + heartbeat watchdog (v0.1.1); Re-test with v0.1.1: cut 1 = 83 s; cut 2 hung again and the watchdog recovered it at 230 s. v0.1.2 cuts the watchdog threshold to 75 s and logs Chromium output (`journalctl -t chromium`) to find the root cause. Crash recovery, LAN exposure and throttling checks passed.
 
 Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 378 Mi available, 103 Mi swap used. 24 h check pending.
+
+## FamilyFrame integration (approved 2026-12-17)
+- [x] Anton approved A1, A2, I1-I7, D1-D4 (see DECISIONS.md)
+- [ ] Zach merges `main` (v0.12.1) into `familyframe-dev`
+- [ ] A-1 Tailscale household access (Zach's PR, Anton deploys)
+- [ ] Pi benchmark + 24 h soak (needs the Pi)
+- [ ] I-1a schema migrations 009-013 (rehearse on a backup copy first)
+- [ ] Full-screen modes from FamilyFrame, styled to Anton's theme and colours (docs/MODES.md)
