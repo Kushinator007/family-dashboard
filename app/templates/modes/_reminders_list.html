@@ -1,0 +1,25 @@
+<section class="now">
+  {% if not open and not done_today %}<p class="empty">Nothing to do. Enjoy the day!</p>{% endif %}
+  <ul>
+    {% for t in open %}
+    <li{% if t.important %} class="important"{% endif %}>
+      <button class="check" hx-post="/display/tasks/{{ t.id }}/toggle" hx-swap="none" aria-label="Mark done"></button>
+      <span class="title" hx-get="/display/tasks/{{ t.id }}" hx-target="#detail" hx-swap="innerHTML">{% if t.important %}<span class="imp">!</span> {% endif %}{{ t.title }}{% if t.repeat %} <span class="repeat" aria-label="repeats">↻</span>{% endif %}</span>
+      {% if t.assignee_name %}<span class="who" style="background: {{ t.assignee_color }}">{{ t.assignee_name }}</span>{% endif %}
+      {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{% if t.due_date == today %}{{ (t.due_time | hm12) or "today" }}{% else %}{{ t.due_date | short_date }}{% endif %}</span>{% endif %}
+    </li>
+    {% endfor %}
+    {% if open_more %}<li class="more">+{{ open_more }} more on the phone</li>{% endif %}
+    {% for t in done_today %}
+    <li class="done"><button class="check checked" hx-post="/display/tasks/{{ t.id }}/toggle" hx-swap="none" aria-label="Mark not done">✓</button>
+      <span class="title">{{ t.title }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+<aside class="later">
+  <h2>Later</h2>
+  {% if later %}<ul>
+    {% for t in later %}<li><i style="background: {{ t.assignee_color or '#e53935' }}"></i><span class="title">{{ t.title }}</span>
+      <span class="due">{{ t.due_date | short_date }}</span></li>{% endfor %}
+  </ul>{% else %}<p class="w-empty">Nothing scheduled.</p>{% endif %}
+</aside>

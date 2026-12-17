@@ -1,4 +1,5 @@
 <nav class="tabs">
+  <a href="/screen" {% if active == "screen" %}class="on"{% endif %}>Screen</a>
   <a href="/tasks" {% if active == "tasks" %}class="on"{% endif %}>Reminders</a>
   <a href="/calendar" {% if active == "calendar" %}class="on"{% endif %}>Calendar</a>
   <a href="/notes" {% if active == "notes" %}class="on"{% endif %}>Notes</a>

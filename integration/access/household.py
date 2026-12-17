@@ -28,7 +28,7 @@ from app.main import via_https, via_tailnet
 
 HOUSEHOLD_NAME = "Household"
 NO_LOGIN = "!"  # not a valid hash: auth.verify_password() returns False for it
-LANDING = "/tasks"
+LANDING = "/screen"
 
 
 def household_user_id(conn) -> int:

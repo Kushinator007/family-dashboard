@@ -183,7 +183,7 @@ def assignee_or_none(conn, value: str | None) -> int | None:
 
 @app.get("/", include_in_schema=False)
 def root(request: Request) -> RedirectResponse:
-    return RedirectResponse("/display" if is_local(request) else "/tasks", status_code=303)
+    return RedirectResponse("/display" if is_local(request) else "/screen", status_code=303)
 
 
 def _display_context(conn) -> dict:
@@ -192,8 +192,8 @@ def _display_context(conn) -> dict:
         "events": calendar.agenda(conn, date.today(), 3)[:5],
         "weather": weather.current(conn),
         "units": settings.get_all(conn)["units"],
-        "open": open_all[:8],
-        "open_more": max(0, len(open_all) - 8),
+        "open": open_all[:6],
+        "open_more": max(0, len(open_all) - 6),
         "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), date.today().isoformat())[:6],
         "today": date.today().isoformat(),
     }
@@ -213,14 +213,67 @@ def display(request: Request) -> HTMLResponse:
         elif mode == "notes":
             ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS,
                    "lists": lists.all_lists(conn, display_only=True)[:2]}
+        elif mode == "reminders":
+            ctx = _reminders_context(conn)
+        elif mode == "messages":
+            ctx = {"msgs": _recent_messages(conn)}
         else:
             ctx = {}
+        dock = settings.get_all(conn)["dock"]
     if mode == "dashboard" or not modes.MODES[mode]["ready"]:
         name = "display.html" if mode == "dashboard" else "modes/placeholder.html"
     else:
         name = f"modes/{mode}.html"
     return templates.TemplateResponse(request, name, {"version": VERSION, "mode": mode,
-                                                      "mode_info": modes.MODES[mode], **ctx})
+                                                      "mode_info": modes.MODES[mode],
+                                                      **dock_context(dock, mode), **ctx})
+
+
+def dock_context(dock_setting: str, mode: str) -> dict:
+    """What the dock partial (_dock.html) needs: the buttons and whether it shows on this screen."""
+    return {"mode": mode, "dock_on": modes.dock_visible(dock_setting, mode),
+            "dock_items": [(k, modes.DOCK_LABELS.get(k, modes.MODES[k]["label"])) for k in modes.DOCK]}
+
+
+def _reminders_context(conn) -> dict:
+    today = date.today().isoformat()
+    open_all = tasks.open_tasks(conn, today)
+    return {"open": open_all[:7], "open_more": max(0, len(open_all) - 7),
+            "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), today)[:2],
+            "later": tasks.upcoming(conn, today)[:6], "today": today}
+
+
+def _recent_messages(conn) -> list:
+    active_ids = {m["id"] for m in messages.active(conn)}
+    rows = conn.execute("SELECT m.*, u.color AS color FROM messages m LEFT JOIN users u ON u.id = m.created_by "
+                        "ORDER BY m.created_at DESC, m.id DESC LIMIT 6").fetchall()
+    return [dict(r, live=r["id"] in active_ids) for r in rows]
+
+
+@app.get("/display/reminders", response_class=HTMLResponse)
+def display_reminders(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = _reminders_context(conn)
+    return templates.TemplateResponse(request, "modes/_reminders_list.html", ctx)
+
+
+@app.get("/display/messages", response_class=HTMLResponse)
+def display_messages(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = {"msgs": _recent_messages(conn)}
+    return templates.TemplateResponse(request, "modes/_messages_list.html", ctx)
+
+
+@app.post("/display/mode")
+def display_switch_mode(request: Request, mode: str = Form("")) -> Response:
+    """A tap on the screen's dock. Kiosk only (require_local), like the other kiosk taps; htmx reloads the page."""
+    require_local(request)
+    with db.get_conn() as conn:
+        chosen = modes.set_mode(conn, mode)
+        tasks.audit(conn, None, "kiosk", "screen-mode", chosen)
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
 
 
 @app.get("/display/mode.json")
@@ -281,7 +334,8 @@ def display_toggle(request: Request, task_id: int) -> HTMLResponse:
         tasks.toggle(conn, task_id, None)
         tasks.audit(conn, None, "kiosk", "toggle", task_id)
         ctx = _display_context(conn)
-    return templates.TemplateResponse(request, "_display_tasks.html", ctx)
+    # Reminders mode swaps nothing and reloads its own list on this event (no inline script: CSP).
+    return templates.TemplateResponse(request, "_display_tasks.html", ctx, headers={"HX-Trigger": "tasks-changed"})
 
 
 @app.post("/api/v1/display/ping", status_code=204)
@@ -366,19 +420,78 @@ def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResp
         "modes": modes.MODES, "current_mode": current_mode, "family_layout": family_layout,
         "WIDGETS": widgets.WIDGETS, "schedules": sched, "DAYS": schedules.DAYS,
         "PHOTO_MINUTES": settings.PHOTO_MINUTES, "NIGHT_DIM": settings.NIGHT_DIM,
+        "DOCK_SETTINGS": modes.DOCK_SETTINGS,
         "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
         "saved": saved, "error": error[:200]})
 
 
 @app.post("/screen-mode")
-def phone_set_mode(request: Request, mode: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
-    """Any household phone may switch the screen (Anton, 2026-12-17)."""
+def phone_set_mode(request: Request, mode: str = Form(""), back: str = Form(""),
+                   csrf_token: str = Form("")) -> RedirectResponse:
+    """Any household phone may switch the screen (Anton, 2026-12-17). Start = that mode, Stop = the dashboard."""
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         chosen = modes.set_mode(conn, mode)
         tasks.audit(conn, session["user_id"], "phone", "screen-mode", chosen)
+    if back == "/screen" or (back.startswith("/screen/") and back[8:] in modes.MODES):
+        return RedirectResponse(back + "?saved=1", status_code=303)
     return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+# ---------- screen pages (phones): a Home page for the dashboard, one page per mode (docs/DESIGN.md) ----------
+
+SCREEN_OPTIONS = {"dock": modes.DOCK_SETTINGS, "photo_minutes": settings.PHOTO_MINUTES}
+
+
+def _screen_context(conn, session) -> dict:
+    s = settings.get_all(conn)
+    current = modes.current(conn)
+    try:
+        left = int(float(s["mode_set_at"]) + modes.RETURN_AFTER - time.time())
+    except ValueError:
+        left = 0
+    return {"session": session, "s": s, "modes": modes.MODES, "current_mode": current,
+            "dock_items": dock_context(s["dock"], current)["dock_items"],
+            "minutes_left": max(0, left // 60 + 1) if current != modes.DEFAULT and left > 0 else 0,
+            "DOCK_SETTINGS": modes.DOCK_SETTINGS, "PHOTO_MINUTES": settings.PHOTO_MINUTES,
+            "theater_count": len(photos.album_ids(conn, "theater")), "photo_count": len(photos.all_photos(conn))}
+
+
+@app.get("/screen", response_class=HTMLResponse)
+def screen_home(request: Request, saved: int = 0) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        ctx = _screen_context(conn, session)
+    return templates.TemplateResponse(request, "screen.html", {**ctx, "saved": saved})
+
+
+@app.get("/screen/{mode}")
+def screen_mode_page(request: Request, mode: str, saved: int = 0) -> Response:
+    if mode not in modes.MODES or mode == modes.DEFAULT:
+        return RedirectResponse("/screen", status_code=303)
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        ctx = _screen_context(conn, session)
+    return templates.TemplateResponse(request, "screen_mode.html", {**ctx, "mode": mode, "m": modes.MODES[mode],
+                                                                    "saved": saved})
+
+
+@app.post("/screen/options")
+async def save_screen_options(request: Request) -> RedirectResponse:
+    """Per-mode options on the screen pages. Only whitelisted settings; others are left as they are."""
+    form = await request.form()
+    back = str(form.get("back", "/screen"))
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, str(form.get("csrf_token", "")))
+        values = {k: str(form[k]) for k, allowed in SCREEN_OPTIONS.items() if k in form and str(form[k]) in allowed}
+        if values:
+            settings.put(conn, **values)
+            tasks.audit(conn, session["user_id"], "phone", "screen-options", ",".join(sorted(values)))
+    if not (back == "/screen" or (back.startswith("/screen/") and back[8:] in modes.MODES)):
+        back = "/screen"
+    return RedirectResponse(back + "?saved=1", status_code=303)
 
 
 @app.post("/family-layout")
@@ -421,7 +534,7 @@ def edit_schedule(request: Request, sid: int, action: str = Form("toggle"), csrf
 @app.post("/settings")
 def save_settings(request: Request, night_enabled: str = Form(""), night_start: str = Form(""),
                   night_end: str = Form(""), place: str = Form(""), units: str = Form("F"),
-                  photo_minutes: str = Form("5"), night_dim: str = Form("82"),
+                  photo_minutes: str = Form("5"), night_dim: str = Form("82"), dock: str = Form("auto"),
                   csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
@@ -430,7 +543,8 @@ def save_settings(request: Request, night_enabled: str = Form(""), night_start: 
     error = ""
     values = {"night_enabled": "1" if night_enabled else "0", "units": "C" if units == "C" else "F",
               "photo_minutes": photo_minutes if photo_minutes in settings.PHOTO_MINUTES else "5",
-              "night_dim": night_dim if night_dim in settings.NIGHT_DIM else "82"}
+              "night_dim": night_dim if night_dim in settings.NIGHT_DIM else "82",
+              "dock": dock if dock in modes.DOCK_SETTINGS else "auto"}
     start, end = settings.valid_hhmm(night_start), settings.valid_hhmm(night_end)
     if start and end:
         values.update(night_start=start, night_end=end)
@@ -820,7 +934,7 @@ def login_form(request: Request) -> Response:
             if auth.load_session(conn, request.cookies.get(auth.COOKIE_NAME)) is None:
                 token = auth.create_session(conn, household_user_id(conn))
                 tasks.audit(conn, None, "tailnet", "household-login", request.client.host if request.client else "?")
-                response = RedirectResponse("/tasks", status_code=303)
+                response = RedirectResponse("/screen", status_code=303)
                 response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
                                     httponly=True, samesite="lax", secure=True)
                 return response
@@ -847,7 +961,7 @@ def login(request: Request, name: str = Form(...), password: str = Form(...)) ->
         auth.clear_failures(client)
         token = auth.create_session(conn, user["id"])
         tasks.audit(conn, user["id"], "phone", "login")
-    response = RedirectResponse("/admin" if via_tailnet(request) else "/tasks", status_code=303)
+    response = RedirectResponse("/admin" if via_tailnet(request) else "/screen", status_code=303)
     response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
                         httponly=True, samesite="lax", secure=via_https(request))
     return response

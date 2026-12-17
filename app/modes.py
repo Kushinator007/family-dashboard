@@ -7,10 +7,24 @@ MODES = {
     "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": True},
     "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": True},
     "family":    {"label": "Family dashboard", "hint": "Six cards you choose: clock, photo, calendar, lists...", "ready": True},
-    "notes":     {"label": "Notes", "hint": "Noticeboard of sticky notes", "ready": True},
+    "notes":     {"label": "Notes & lists", "hint": "Noticeboard of sticky notes and shared lists", "ready": True},
+    "reminders": {"label": "Reminders", "hint": "Today's reminders, full screen", "ready": True},
+    "messages":  {"label": "Messages", "hint": "Recent family messages, full screen", "ready": True},
     "health":    {"label": "Health", "hint": "Steps, heart rate, strain (placeholders for now)", "ready": False},
 }
 DEFAULT = "dashboard"
+# The dock along the bottom of the wall screen (docs/DESIGN.md): Home first, then the full-screen modes.
+DOCK = ["dashboard", "photo", "clock", "reminders", "notes", "messages", "calendar", "health"]
+DOCK_LABELS = {"dashboard": "Home", "photo": "Theater", "notes": "Notes"}
+DOCK_SETTINGS = {"auto": "Show, but hide in Theater", "show": "Always show", "hide": "Hide (tap the bottom edge to show)"}
+
+
+def dock_visible(setting: str, mode: str) -> bool:
+    if setting == "hide":
+        return False
+    if setting == "show":
+        return True
+    return mode != "photo"
 RETURN_AFTER = 30 * 60  # seconds a full-screen mode stays before the screen goes back to the dashboard
 
 

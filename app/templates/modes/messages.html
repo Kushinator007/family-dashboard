@@ -1,0 +1,7 @@
+{% extends "modes/_base.html" %}
+{% block content %}
+<main class="msgmode">
+  <header><h1>Messages</h1><span class="clock" id="clock">--:--</span><span class="date" id="date" hidden></span></header>
+  <div class="cols" hx-get="/display/messages" hx-trigger="every 30s" hx-swap="innerHTML">{% include "modes/_messages_list.html" %}</div>
+</main>
+{% endblock %}

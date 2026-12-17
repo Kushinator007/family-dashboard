@@ -17,6 +17,7 @@ DEFAULTS = {
     "mode_set_at": "0",
     "family_layout": "",         # JSON list of 6 widget keys (app/widgets.py)
     "album_background": "",      # comma-separated photo ids, max 5 (empty = all photos rotate)
+    "dock": "auto",              # dock on the wall screen: auto (hidden in theater), show, hide (app/modes.py)
     "album_theater": "",         # comma-separated photo ids for photo mode, max 5 (empty = all photos)          # unix time a full-screen mode was chosen (auto-return after 30 min)
 }
 PHOTO_MINUTES = {"0.5": "Every 30 seconds", "1": "Every minute", "5": "Every 5 minutes", "15": "Every 15 minutes",

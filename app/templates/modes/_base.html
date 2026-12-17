@@ -8,9 +8,10 @@
   <link rel="stylesheet" href="/static/modes.css">
   <script src="/static/htmx.min.js" defer></script>
 </head>
-<body data-mode="{{ mode }}" class="mode-{{ mode }}"{% block bodyattrs %}{% endblock %}>
+<body data-mode="{{ mode }}" class="mode-{{ mode }} {{ 'dock-on' if dock_on else 'dock-off' }}"{% block bodyattrs %}{% endblock %}>
   {# Shared by every full-screen mode: night dimming, reminder pop-ups, heartbeat, mode switching. #}
   {% block content %}{% endblock %}
+  {% include "_dock.html" %}
   <div class="night" id="night" hidden></div>
   <div id="detail"></div>
   <div id="message" hx-get="/display/message" hx-trigger="load, every 15s" hx-swap="innerHTML"></div>
@@ -20,6 +21,7 @@
   <script src="/static/night.js"></script>
   <script src="/static/alerts.js"></script>
   <script src="/static/mode.js"></script>
+  <script src="/static/dock.js"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

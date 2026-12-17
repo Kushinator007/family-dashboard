@@ -61,6 +61,12 @@
   <form method="post" action="/settings">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
 
+    <h2 id="dock">Dock</h2>
+    <label>Buttons along the bottom of the screen
+      <select name="dock">{% for k, label in DOCK_SETTINGS.items() %}<option value="{{ k }}" {% if k == s.dock %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <p class="hint">The dock switches the screen with a tap. Hide it for an uncluttered screen; a tap on the bottom edge brings it back for 10 seconds.</p>
+
     <h2>Night mode</h2>
     <label class="inline"><input type="checkbox" name="night_enabled" value="1" {% if s.night_enabled == "1" %}checked{% endif %}>
       Dim the screen at night</label>

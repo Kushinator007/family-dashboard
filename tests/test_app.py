@@ -60,7 +60,7 @@ def test_root_redirects_by_audience():
     with kiosk_client() as c:
         assert c.get("/", follow_redirects=False).headers["location"] == "/display"
     with phone_client() as c:
-        assert c.get("/", follow_redirects=False).headers["location"] == "/tasks"
+        assert c.get("/", follow_redirects=False).headers["location"] == "/screen"
 
 
 # ---------- login ----------
@@ -151,10 +151,10 @@ def test_security_headers():
     assert "default-src 'self'" in r.headers["content-security-policy"]
 
 
-def test_kiosk_shows_more_cue_past_eight(users):
+def test_kiosk_shows_more_cue_past_six(users):
     from app import db, tasks as t
     with db.get_conn() as conn:
         for i in range(10):
             t.create(conn, f"Item {i}", "", None, None, None)
     with kiosk_client() as k:
-        assert "+2 more on the phone" in k.get("/display/tasks").text
+        assert "+4 more on the phone" in k.get("/display/tasks").text

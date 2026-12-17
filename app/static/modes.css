@@ -121,3 +121,47 @@
 .w-count .icon { opacity: .6; }
 .w-count .big { font-size: 84px; font-weight: 300; line-height: 1.05; color: #fff; }
 .w-count b { color: #e53935; }
+
+/* Room for the dock (docs/DESIGN.md) in each full-screen mode. */
+body.dock-on .calmode, body.dock-on .notesmode, body.dock-on .remmode, body.dock-on .msgmode { padding-bottom: 78px; }
+body.dock-on .familymode { padding-bottom: 74px; }
+body.dock-on .clockmode { padding-bottom: 64px; }
+body.dock-on .clockmode .analog { height: 62vh; width: 62vh; }
+body.dock-on .placeholder { padding-bottom: 64px; box-sizing: border-box; }
+
+/* Reminders mode: today's list big on the left, "Later" on the right. Important = bold with a red "!". */
+.remmode { height: 100%; display: flex; flex-direction: column; padding: 18px 28px 30px; box-sizing: border-box; }
+.remmode header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.remmode h1 { font-size: 40px; font-weight: 500; margin: 0; }
+.remmode header .clock { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.remmode .cols { flex: 1; display: flex; gap: 24px; min-height: 0; }
+.remmode .now { flex: 1.8; overflow: hidden; }
+.remmode .later { flex: 1; background: #121212; border-radius: 18px; padding: 14px 18px; overflow: hidden; }
+.remmode .later h2 { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 1.4px; opacity: .6; text-transform: uppercase; }
+.remmode .now ul, .remmode .later ul { list-style: none; margin: 0; padding: 0; }
+.remmode .now li { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid #222; font-size: 27px; }
+.remmode .now li .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remmode .now li.important .title { font-weight: 700; }
+.remmode .now li.done .title { text-decoration: line-through; opacity: .45; }
+.remmode .later li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid #222; font-size: 17px; }
+.remmode .later li .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remmode .later li .due { font-size: 14px; }
+.remmode .later li i { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
+
+/* Messages mode: the newest message large, earlier ones in a column. Sender in their colour. */
+.msgmode { height: 100%; display: flex; flex-direction: column; padding: 18px 28px 30px; box-sizing: border-box; }
+.msgmode header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.msgmode h1 { font-size: 40px; font-weight: 500; margin: 0; }
+.msgmode header .clock { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.msgmode .cols { flex: 1; display: flex; gap: 24px; min-height: 0; }
+.msgmode .latest { flex: 1.7; background: #121212; border-radius: 20px; padding: 26px 30px; display: flex; flex-direction: column;
+  justify-content: center; border-left: 6px solid var(--c, #e53935); overflow: hidden; }
+.msgmode .latest .text { font-size: 44px; font-weight: 600; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.msgmode .latest .meta { font-size: 20px; opacity: .7; margin-top: 18px; }
+.msgmode .earlier { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.msgmode .earlier .m { background: #121212; border-radius: 14px; padding: 10px 14px; border-left: 4px solid var(--c, #555); }
+.msgmode .earlier .m.old { opacity: .55; }
+.msgmode .earlier p { margin: 0; font-size: 18px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.msgmode .earlier .meta { font-size: 13px; opacity: .6; margin-top: 4px; }
+.msgmode .empty { font-size: 26px; opacity: .6; }
+.w-clock .clock { white-space: nowrap; font-size: 56px; }

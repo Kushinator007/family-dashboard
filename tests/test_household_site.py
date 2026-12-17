@@ -14,7 +14,7 @@ def client(addr="100.101.102.103", headers=HOUSEHOLD):
 def test_household_phone_is_signed_in_and_can_add_reminder(users):
     with client() as c:
         r = c.get("/login", follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"] == "/tasks"
+        assert r.status_code == 303 and r.headers["location"] == "/screen"
         assert "secure" in r.headers["set-cookie"].lower() and "httponly" in r.headers["set-cookie"].lower()
         page = c.get("/tasks").text
         assert "Household" in page
