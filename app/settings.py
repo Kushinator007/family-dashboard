@@ -14,6 +14,7 @@ DEFAULTS = {
     "photo_minutes": "5",    # how often the wallpaper changes
     "night_dim": "82",       # night-mode darkness in % (60 = dim, 95 = nearly off)
     "screen_mode": "dashboard",  # see app/modes.py
+    "mode_set_at": "0",          # unix time a full-screen mode was chosen (auto-return after 30 min)
 }
 PHOTO_MINUTES = {"0.5": "Every 30 seconds", "1": "Every minute", "5": "Every 5 minutes", "15": "Every 15 minutes",
                  "60": "Every hour", "1440": "Once a day"}

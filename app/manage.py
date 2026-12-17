@@ -14,7 +14,7 @@ import sys
 
 from app import auth, db, tasks
 
-COLORS = ["#4f8cc9", "#c9744f", "#5fa86b", "#a45fc9", "#c94f6d"]
+COLORS = ["#8e44ad", "#f08c00", "#2e9d4f", "#2f80ed", "#6c757d"]   # purple, orange, green, blue, grey
 
 
 def _prompt_password() -> str:
@@ -37,6 +37,7 @@ def main(argv=None) -> int:
     sub.add_parser("list-users")
     s = sub.add_parser("set-password"); s.add_argument("name")
     r = sub.add_parser("remove-user"); r.add_argument("name")
+    sc = sub.add_parser("set-color"); sc.add_argument("name"); sc.add_argument("color", help="purple, orange, green, blue, grey or #rrggbb")
     sr = sub.add_parser("set-role"); sr.add_argument("name"); sr.add_argument("role", choices=["admin", "family"])
     args = p.parse_args(argv)
 
@@ -71,6 +72,14 @@ def main(argv=None) -> int:
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (user["id"],))
             tasks.audit(conn, None, "cli", "set-password", args.name)
             print("Password changed; that person's phones must log in again.")
+        elif args.cmd == "set-color":
+            named = {"purple": "#8e44ad", "orange": "#f08c00", "green": "#2e9d4f", "blue": "#2f80ed", "grey": "#6c757d"}
+            color = named.get(args.color.lower(), args.color)
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+                print("Colour must be purple, orange, green, blue, grey or look like #4f8cc9."); return 1
+            conn.execute("UPDATE users SET color = ? WHERE id = ?", (color, user["id"]))
+            tasks.audit(conn, None, "cli", "set-color", f"{args.name}={color}")
+            print(f"{args.name} is now {color}.")
         elif args.cmd == "set-role":
             conn.execute("UPDATE users SET role = ? WHERE id = ?", (args.role, user["id"]))
             tasks.audit(conn, None, "cli", "set-role", f"{args.name}={args.role}")

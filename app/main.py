@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from app import admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -178,7 +178,7 @@ def _display_context(conn) -> dict:
 def display(request: Request) -> HTMLResponse:
     require_local(request)
     with db.get_conn() as conn:
-        mode = modes.valid(settings.get_all(conn)["screen_mode"])
+        mode = modes.current(conn)
         ctx = _display_context(conn) if mode == "dashboard" else {}
     if mode == "dashboard" or not modes.MODES[mode]["ready"]:
         name = "display.html" if mode == "dashboard" else "modes/placeholder.html"
@@ -192,7 +192,7 @@ def display(request: Request) -> HTMLResponse:
 def display_mode(request: Request) -> JSONResponse:
     require_local(request)
     with db.get_conn() as conn:
-        return JSONResponse({"mode": modes.valid(settings.get_all(conn)["screen_mode"])})
+        return JSONResponse({"mode": modes.current(conn)})
 
 
 @app.get("/display/tasks", response_class=HTMLResponse)
@@ -479,7 +479,7 @@ def admin_page(request: Request, done: str = "") -> HTMLResponse:
         sync = calendar.sync_status(conn)
         wx = weather.current(conn)
         wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
-        current_mode = modes.valid(settings.get_all(conn)["screen_mode"])
+        current_mode = modes.current(conn)
     now = time.monotonic()
     ctx = {"session": session, "s": admin.summary(), "version": VERSION,
            "app_uptime": round(now - STARTED_AT),
@@ -506,8 +506,8 @@ def admin_set_mode(request: Request, mode: str = Form(""), csrf_token: str = For
     with db.get_conn() as conn:
         session = require_admin(request, conn)
         check_csrf(session, csrf_token)
-        settings.put(conn, screen_mode=modes.valid(mode))
-        tasks.audit(conn, session["user_id"], "admin", "screen-mode", modes.valid(mode))
+        chosen = modes.set_mode(conn, mode)
+        tasks.audit(conn, session["user_id"], "admin", "screen-mode", chosen)
     return RedirectResponse("/admin?done=mode", status_code=303)
 
 

@@ -7,7 +7,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 
 MAX_TITLE = 200
-LOCAL_COLOR = "#e0a340"
+LOCAL_COLOR = "#e53935"   # events for everyone (no owner): red accent
 
 
 def parse_form(day: str, start_time: str, end_time: str) -> tuple[str, str | None, bool] | None:

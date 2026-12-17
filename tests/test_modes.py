@@ -58,7 +58,24 @@ def test_family_cannot_switch(users):
 def test_every_mode_renders(users):
     for key in modes.MODES:
         with db.get_conn() as conn:
-            settings.put(conn, screen_mode=key)
+            modes.set_mode(conn, key)
         with kiosk_client() as k:
             r = k.get("/display")
             assert r.status_code == 200 and f'data-mode="{key}"' in r.text
+
+
+def test_full_screen_mode_returns_to_dashboard_after_30_min(users):
+    with db.get_conn() as conn:
+        modes.set_mode(conn, "clock", now=1000)
+        assert modes.current(conn, now=1000 + 29 * 60) == "clock"
+        assert modes.current(conn, now=1000 + 30 * 60) == "dashboard"
+        assert settings.get_all(conn)["screen_mode"] == "dashboard"
+
+
+def test_set_color(users):
+    import pytest
+    from app import manage
+    manage.main(["set-color", "Mom", "orange"])
+    with db.get_conn() as conn:
+        assert conn.execute("SELECT color FROM users WHERE name='Mom'").fetchone()[0] == "#f08c00"
+    assert manage.main(["set-color", "Mom", "notacolor"]) == 1

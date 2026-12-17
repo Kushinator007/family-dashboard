@@ -17,16 +17,18 @@ Admins (Anton, Zach) switch modes on the admin page (`/admin` → *Screen mode*,
 
 ## Defaults decided (2026-12-17)
 - Only admins switch modes (Anton said: only him and Zach). Family phones don't see mode controls.
-- A mode stays until changed (no automatic return).
-- Night dimming and reminder pop-ups appear over every mode.
+- Anton (2026-12-17): a full-screen mode returns to the dashboard after **30 minutes** (`modes.RETURN_AFTER`, v0.12).
+- Night dimming and reminder pop-ups appear over every mode (Anton confirmed).
+- Theme everywhere: black and white with red accents ("!", overdue, shared family events). Person colors:
+  set per account with `app.manage set-color` (Anton purple, Mom orange, Dad green, Zach blue).
 - Switching is phone-only for now (touch isn't working on the temporary monitor); on-screen buttons later.
 
 ## Photo mode (`photo`)
 Anton: full-screen slideshow or a single constant photo, taking over the whole screen.
 - Albums: two lists, each up to **5 photos**, picked from the uploaded photos on the phone's Photos tab:
   - *Background album*: used as the dashboard wallpaper (today: all photos rotate).
-  - *Full-screen album*: used by photo mode.
-  - Open question: exactly these two lists, or several named albums of up to 5? (Assume two until Anton says.)
+  - *Theater album*: used by photo mode (full screen).
+  - Anton confirmed: exactly these two albums. The background album may hold a single static photo.
 - One photo in an album = constant photo; more = slideshow using the Settings interval (30 s to daily).
 - Per-photo fit/fill setting is reused. Small clock in a corner is optional (ask).
 
@@ -38,9 +40,8 @@ Anton: analog and digital clock across the whole screen.
 ## Calendar mode (`calendar`)
 Anton: current month, screen-wide: large month title, a grid of the dates as numbers; a date changes color if
 something is scheduled that day; a small side list of upcoming calendar items that drive those colors.
-- Sources: local events + Google calendars (`calendar_cache`) + dated reminders.
-- Open: per-person colors vs one highlight color (default: the event's/person's color, dot or fill);
-  side list = events and dated reminders together (default yes, next ~10).
+- Sources: local events + Google calendars (`calendar_cache`). **No reminders** (Anton, 2026-12-17).
+- Dates use the person's color; shared family events are red. Side list = upcoming calendar events only.
 
 ## Notes mode (`notes`)
 Anton: full-screen digital sticky notes, easy to change, stack and remove ("notes stack").
