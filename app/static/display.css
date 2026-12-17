@@ -75,3 +75,5 @@ body.has-photo .tasks { background: rgba(0, 0, 0, .55); backdrop-filter: none; }
 .detail-title { font-size: 40px; font-weight: 600; }
 .detail-meta { font-size: 22px; opacity: .7; margin-top: 4px; }
 .detail-notes { font-size: 26px; margin-top: 14px; white-space: pre-wrap; max-height: 240px; overflow: hidden; }
+
+#tasks li.more { opacity: .75; font-style: italic; }

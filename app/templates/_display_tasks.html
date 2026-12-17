@@ -11,6 +11,7 @@
     {% if t.due_date %}<span class="due{% if t.due_date < today %} overdue{% elif t.due_date == today %} today{% endif %}">{% if t.due_date == today %}{{ (t.due_time | hm12) or "today" }}{% else %}{{ t.due_date | short_date }}{% if t.due_time %} {{ t.due_time | hm12 }}{% endif %}{% endif %}</span>{% endif %}
   </li>
   {% endfor %}
+  {% if open_more %}<li class="more">+{{ open_more }} more on the phone</li>{% endif %}
   {% for t in done_today %}
   <li class="done">
     <button class="check checked" hx-post="/display/tasks/{{ t.id }}/toggle" hx-target="#tasks" aria-label="Mark not done">✓</button>

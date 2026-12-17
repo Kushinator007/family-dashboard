@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from app import admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.12.0"
+VERSION = "0.12.1"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -164,11 +164,13 @@ def root(request: Request) -> RedirectResponse:
 
 
 def _display_context(conn) -> dict:
+    open_all = tasks.open_tasks(conn, date.today().isoformat())
     return {
         "events": calendar.agenda(conn, date.today(), 3)[:5],
         "weather": weather.current(conn),
         "units": settings.get_all(conn)["units"],
-        "open": tasks.open_tasks(conn, date.today().isoformat())[:8],
+        "open": open_all[:8],
+        "open_more": max(0, len(open_all) - 8),
         "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), date.today().isoformat())[:6],
         "today": date.today().isoformat(),
     }
