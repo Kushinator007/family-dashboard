@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Design directions{% endblock %}
+{% block content %}
+<h1>Design directions</h1>
+<p class="lede"><span class="kind ref">REFERENCE</span> Screenshots of the original FamilyFrame implementation's real screens,
+rendered with each direction's appearance settings and generated demo content (no real photos or people).
+Regenerate with <code>scripts/reference_shots.py</code>. Each row is one screen; each column one direction.</p>
+{% set url = sets.url %}{% set local = sets.local %}{% set sets = sets.dirs %}
+{% if not sets %}
+<p class="note">No screenshots yet. Start the reference (<code>python scripts/dev.py --reference</code>), then run
+<code>python scripts/reference_shots.py</code>.</p>
+{% else %}
+{% set names = [] %}{% for files in sets.values() %}{% for f in files %}{% if f not in names %}{% set _ = names.append(f) %}{% endif %}{% endfor %}{% endfor %}
+{% set sizes = [] %}{% for f in names %}{% set sz = f.split('-')[0] ~ '-' ~ f.split('-')[1] %}{% if sz not in sizes %}{% set _ = sizes.append(sz) %}{% endif %}{% endfor %}
+<p class="muted">{% if local %}Full local set from <code>.devoutput/directions/</code>.{% else %}Curated set committed in <code>docs/screenshots/directions/</code> (1024 × 600 and iPhone only). Run the script for every size.{% endif %}</p>
+<div class="row">
+  <label>Show <select id="sizefilter">{% for sz in sizes|sort %}<option value="{{ sz }}" {% if sz == 'display-1024x600' %}selected{% endif %}>{{ sz.replace('-', ' ') }}</option>{% endfor %}</select></label>
+</div>
+<table class="matrix">
+  <thead><tr><th>Screen</th>{% for d in sets %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for f in names|sort %}
+  <tr data-size="{{ f.split('-')[0] }}-{{ f.split('-')[1] }}">
+    <th>{{ f.split('-', 2)[2].rsplit('.', 1)[0].replace('-', ' ') }}</th>
+    {% for d, files in sets.items() %}
+    <td>{% if f in files %}<a href="{{ url }}/{{ d }}/{{ f }}" target="_blank" rel="noopener"><img loading="lazy" src="{{ url }}/{{ d }}/{{ f }}" alt="{{ d }}: {{ f }}"></a>{% else %}<span class="muted">n/a</span>{% endif %}</td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+  const f = document.getElementById("sizefilter");
+  function apply() { document.querySelectorAll("tr[data-size]").forEach(r => r.hidden = r.dataset.size !== f.value); }
+  if (f) { f.addEventListener("change", apply); apply(); }
+</script>
+{% endblock %}

@@ -104,6 +104,35 @@
 
 ## Next: one mode per thread/PR, in this order (docs/MODES.md)
 1. Clock mode  2. Photo mode + albums  3. Calendar mode  4. Notes mode  5. Health placeholders
+## Development environment and FamilyFrame integration (branch `familyframe-dev`, not on the Pi)
+- [x] Workstation launcher `scripts/dev.py`, touchscreen simulator, phone preview, gallery, simulated hardware
+- [x] Browser tests (Playwright) and axe accessibility checks; baseline screenshots
+- [x] Original FamilyFrame (pi-display-ui) inspected, tests re-run (84 + 5 pass); reference instance + studio
+- [x] Branch synchronised with `main` up to 0.10 (2026-12-16); dev tools now wrap the production app without changing it
+- [x] Integration plan for Anton: `docs/proposals/INTEGRATION-PLAN.md`; decisions in `docs/DECISIONS.md` (Proposed)
+- [x] Studio: production states with demo data, every screen of the original, appearance controls, phone pages; demo reset (`dev.py --reset-demo`)
+- [x] Proposed visual fixes V1-V5 (now V6) for the original (patch + before/after); responsive production display proposal; finding P-1 (800×480)
+- [x] Pi benchmark/soak plan and security review written (`docs/proposals/PI-BENCHMARK.md`, `SECURITY-REVIEW.md`)
+- [x] Staged FamilyFrame migrations 009-013 (additive, `integration/`, not applied) with a rehearsal on synthetic data:
+      upgrade keeps every value, v0.10 still logs everyone in, backup/restore, failed and interrupted migration
+- [x] `db.migrate()` atomic per migration; tests close SQLite connections explicitly (Windows workaround removed)
+- [x] Security: real Caddy config checked on loopback (23 checks); S1 in the original proven and its fix staged;
+      cookies isolated between the three local instances
+- [x] Phone ↔ display workflow tests (reminders both ways, photo upload, login required, restart keeps data)
+- [x] Studio: compare original and fixes side by side, clean window, screenshots; visual fix V6 (minimum label size);
+      finding P-2 (kiosk shows 8 reminders, no "+N more")
+- [x] Product model simplified (one shared appliance): Tailscale household access staged (A1, `integration/access/`),
+      touchscreen Wi-Fi reuse planned (A2); studio simulates Wi-Fi, internet and Tailscale failures; V7 Wi-Fi panel fixes
+- [x] Pre-hardware product work on the original + patch (`familyframe-product.patch`): phone preview of the frame
+      (Home, Frame, live while editing), widget look and text size, weather and "on this day" widgets, holiday
+      countdowns, V8 widget fixes, touchscreen Wi-Fi forget and saved reconnect, account pages hidden from family phones
+- [x] Product browser tests (13: shared content, uploads, calendar, dashboards, schedules, offline, restart,
+      backup/restore, Wi-Fi, access), workstation soak harness, reproducible frontend build; Linux CI staged (inactive)
+- [x] Hardware-readiness checklist: `docs/HARDWARE-READINESS.md`
+- [ ] Anton decides A1, A2 and I1-I6: checklist in `docs/proposals/FAMILYFRAME-REVIEW.md`
+- [ ] First milestone after approval: A-1 Tailscale household access (small; works on v0.10)
+- [ ] Pi benchmark and 24 h soak run, needs Anton's go-ahead and the Pi
+- [ ] Then I-1a "schema only" (`INTEGRATION-PLAN.md` §6, §9)
 
 ## Later (Phases 3-4)
 Notifications, PIR motion wake, voice, wearable (WHOOP/NOOP) research.

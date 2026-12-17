@@ -32,6 +32,8 @@ scripts/        pi-setup (install), deploy (update+rollback), backup, health
 - Tests: `.venv/bin/python -m pytest` (uses a throwaway DB via `DASHBOARD_DB`)
 - Run locally: `DASHBOARD_DB=/tmp/dev.db .venv/bin/uvicorn app.main:app --reload` → http://127.0.0.1:8000/display
 - Add a local user: `DASHBOARD_DB=/tmp/dev.db .venv/bin/python -m app.manage add-user Test`
+- Dev environment with simulator and demo data (Mac or Windows): `python scripts/dev.py` → http://127.0.0.1:8000/dev (see `docs/DEVELOPMENT.md`)
+- Browser tests need `requirements-e2e.txt`; they are skipped without it.
 
 ## Workflow
 - `main` is what runs on the Pi. Work on branches, open a PR, merge when tests pass.

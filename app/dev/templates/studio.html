@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Studio{% endblock %}
+{% block body_class %}studio{% endblock %}
+{% block content %}
+<h1 class="visually-hidden">Studio</h1>
+<div class="studio-wrap">
+<aside class="sidebar" aria-label="Studio controls">
+
+  <section class="sb" aria-labelledby="sb-screen">
+    <h2 id="sb-screen">Touchscreen</h2>
+    <div class="seg" role="radiogroup" aria-label="Touchscreen shows">
+      <label><input type="radio" name="screensrc" value="prod"> Production</label>
+      <label><input type="radio" name="screensrc" value="proposal"> Proposal</label>
+      <label><input type="radio" name="screensrc" value="ref"> Original</label>
+      <label><input type="radio" name="screensrc" value="fixes"> Original + fixes</label>
+      <label><input type="radio" name="screensrc" value="compare"> Compare original / fixes</label>
+    </div>
+    <p class="hint" id="screenhint"></p>
+    <label class="field">Size
+      <select id="preset">
+        {% for p in display_presets %}<option value="{{ p.w }}x{{ p.h }}">{{ p.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <span class="row" role="group" aria-label="Orientation">
+      <button type="button" data-orient="landscape" aria-pressed="true">Landscape</button>
+      <button type="button" data-orient="portrait" aria-pressed="false">Portrait</button>
+      <button type="button" id="reloadscreen" title="Reload the touchscreen frame">Reload</button>
+    </span>
+    <div class="row">
+      <button type="button" id="cleanwin" title="Open the screen alone in a window of exactly this size (F11 for fullscreen)">Clean window</button>
+      <button type="button" id="shotscreen" title="Save a PNG at the real size to .devoutput/screenshots/">Screenshot</button>
+    </div>
+  </section>
+
+  <section class="sb" id="prodsection" aria-labelledby="sb-prod">
+    <h2 id="sb-prod">Production: show</h2>
+    <p class="hint">Forces a state in the demo data, whatever the time of day. Night mode starts <b>off</b>.</p>
+    <div class="btns" id="prodstates"></div>
+    <div class="row"><button type="button" id="prodreset" class="warn">Reset demo data</button></div>
+    <p class="hint">Tap a reminder on the screen for its detail card; tap the circle to tick it off.</p>
+  </section>
+
+  <section class="sb" id="refsection" aria-labelledby="sb-ref">
+    <h2 id="sb-ref">Original: screen</h2>
+    <p class="nowline" id="refnow"></p>
+    <label class="field">Show
+      <select id="scene"></select>
+    </label>
+    <div class="row">
+      <button type="button" id="prev" title="Previous screen">◀ Prev</button>
+      <button type="button" id="next" title="Next screen">Next ▶</button>
+      <button type="button" id="back" title="Stop forcing a screen; schedules and night mode apply again">Back to schedule</button>
+    </div>
+    <p class="hint">A screen you pick here stays until you change it; schedules and night mode can't replace it.</p>
+    <h3>Appearance</h3>
+    <div class="row wrap" id="directions"></div>
+    <div id="appearance" class="grid2"></div>
+    <h3>Events <span class="simbadge">SIMULATED</span></h3>
+    <div class="btns">
+      <button type="button" data-msg="banner">Message (banner)</button>
+      <button type="button" data-msg="fullscreen">Message (full screen)</button>
+      <button type="button" data-mock="reminder">Event reminder</button>
+      <button type="button" data-mock="wifi-down">Wi-Fi down</button>
+      <button type="button" data-mock="wifi-up">Wi-Fi back</button>
+      <button type="button" data-mock="internet-down">Internet out</button>
+      <button type="button" data-mock="internet-up">Internet back</button>
+      <button type="button" data-mock="tailscale-down">Tailscale off</button>
+      <button type="button" data-mock="tailscale-up">Tailscale on</button>
+      <button type="button" data-mock="time-unsynced">Clock unsynced</button>
+      <button type="button" data-mock="time-synced">Clock synced</button>
+    </div>
+    <div class="row"><button type="button" id="refreset" class="warn">Restore defaults</button></div>
+    <p class="hint">Restore defaults: usual schedule, direction A, no messages. For brand-new demo data run
+      <code>python scripts/dev.py --stop</code> then <code>python scripts/dev.py --reference --reset-demo</code>.</p>
+  </section>
+  <section class="sb" id="refmissing" hidden>
+    <h2>Original FamilyFrame</h2>
+    <p></p>
+  </section>
+
+  <section class="sb" aria-labelledby="sb-phone">
+    <h2 id="sb-phone">Phone</h2>
+    <div class="seg" role="radiogroup" aria-label="Phone shows">
+      <label><input type="radio" name="phonesrc" value="prod"> Production</label>
+      <label><input type="radio" name="phonesrc" value="ref"> Original</label>
+    </div>
+    <label class="field">Page <select id="phonepage"></select></label>
+    <label class="field">Device
+      <select id="phonepreset">
+        {% for p in phone_presets %}<option value="{{ p.w }}x{{ p.h }}">{{ p.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <p class="hint" id="phonehint"></p>
+    <div class="row"><button type="button" id="shotphone" title="Save a PNG of the phone page to .devoutput/screenshots/">Screenshot</button></div>
+  </section>
+
+  <section class="sb">
+    <h2>Hardware <span class="simbadge">SIMULATED</span></h2>
+    <p class="hint">Brightness, sleep, Wi-Fi, storage, temperature and power are in the
+      <a href="/dev/simulator">touchscreen simulator</a>. Nothing here touches real hardware.</p>
+  </section>
+
+  <p class="legend">
+    <span class="kind prod">PRODUCTION</span> runs on the Pi today ·
+    <span class="kind proposal">PROPOSAL</span> dev-only, not deployed ·
+    <span class="kind ref">ORIGINAL</span> pi-display-ui (pinned commit) beside this repo, not approved ·
+    <span class="simbadge">SIMULATED</span> fake hardware or events
+  </p>
+</aside>
+
+<div class="studio-body">
+  <section class="spane" aria-label="Touchscreen">
+    <div class="panehead"><span class="kind" id="screenkind"></span><span class="muted" id="screeninfo"></span>
+      <a id="screenopen" target="_blank" rel="noopener">open ↗</a></div>
+    <div class="spane-stage" id="screenstage">
+      <div class="bezel" id="sbezel"><div class="screen" id="sscreen"><iframe id="sframe" title="Touchscreen"></iframe></div></div>
+      <div class="bezel" id="sbezel2" hidden><div class="screen" id="sscreen2"><iframe id="sframe2" title="Touchscreen, original with fixes"></iframe></div></div>
+    </div>
+  </section>
+  <section class="ppane" aria-label="Phone">
+    <div class="panehead"><span class="kind" id="phonekind"></span><span class="muted" id="phoneinfo"></span>
+      <a id="phoneopen" target="_blank" rel="noopener">open ↗</a></div>
+    <div class="phone" id="phone"><iframe id="pframe" title="Phone"></iframe></div>
+  </section>
+</div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span></span> <a target="_blank" rel="noopener" hidden>open</a></div>
+{% endblock %}
+{% block scripts %}<script src="/dev/static/studio.js"></script>{% endblock %}

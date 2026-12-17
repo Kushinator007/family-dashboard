@@ -14,3 +14,11 @@ secrets.env
 *.env
 !secrets.env.example
 .DS_Store
+# Dev-only reference instance of the original FamilyFrame (scripts/reference.py)
+.reference/
+# Dev-only generated screenshots (scripts/reference_shots.py)
+.devoutput/
+.devdata/
+
+# Dev-only tools downloaded on the workstation (e.g. Caddy for scripts/proxy_check.py)
+.devtools/

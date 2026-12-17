@@ -1,0 +1,1353 @@
+diff --git a/backend/familyframe/demo.py b/backend/familyframe/demo.py
+index 9830aa6..a5c9a43 100644
+--- a/backend/familyframe/demo.py
++++ b/backend/familyframe/demo.py
+@@ -127,6 +127,10 @@ def seed_demo(st: "AppState", photos: int = 14) -> dict:
+ 
+     tzname = st.settings.get("timezone")
+     today = datetime.now(timezone.utc).astimezone(__import__("zoneinfo").ZoneInfo(tzname)).date()
++    # one demo photo "from a year ago today" so the On this day widget has something to show
++    first = db.one("SELECT id FROM photos ORDER BY id LIMIT 1 OFFSET 2")
++    if first:
++        db.run("UPDATE photos SET taken_at = ? WHERE id = ?", f"{today.year - 1}-{today:%m-%d}T11:00", first["id"])
+     cal = db.one("SELECT id FROM calendars ORDER BY id LIMIT 1")["id"]
+     cats = {r["name"]: r["id"] for r in db.all("SELECT id, name FROM event_categories")}
+ 
+diff --git a/backend/familyframe/deps.py b/backend/familyframe/deps.py
+index 8ba9710..ed53312 100644
+--- a/backend/familyframe/deps.py
++++ b/backend/familyframe/deps.py
+@@ -65,9 +65,12 @@ def is_display_context(request: Request) -> bool:
+     """Requests made by the kiosk page (fetch, <img>, EventSource all carry its Referer)."""
+     if request.headers.get("x-ff-client") == "display":
+         return True
+-    from urllib.parse import urlparse
+-    ref = urlparse(request.headers.get("referer", "")).path
+-    return ref in ("/display", "/display/", "/display.html")
++    from urllib.parse import parse_qs, urlparse
++    ref = urlparse(request.headers.get("referer", ""))
++    # The phone app's preview (/display?preview) is the display page running on a phone: it uses the phone's session.
++    if "preview" in parse_qs(ref.query, keep_blank_values=True):
++        return False
++    return ref.path in ("/display", "/display/", "/display.html")
+ 
+ 
+ def session_cookie_name(request: Request) -> str:
+diff --git a/backend/familyframe/hardware/mock.py b/backend/familyframe/hardware/mock.py
+index 837e272..c75a926 100644
+--- a/backend/familyframe/hardware/mock.py
++++ b/backend/familyframe/hardware/mock.py
+@@ -71,6 +71,8 @@ class MockHardware(Hardware):
+             if net is None:
+                 raise HelperError(f"Could not find a network called “{ssid}”.", "not_found")
+             expected, signal, _ = net
++            if password is None and ssid in self.saved:
++                password = self.saved[ssid]      # a saved network reconnects without asking again (like NetworkManager)
+             if signal < 10:
+                 raise HelperError(f"“{ssid}” did not respond. Move the frame closer to the router.", "timeout")
+             if expected is not None and password != expected:
+diff --git a/backend/familyframe/main.py b/backend/familyframe/main.py
+index a3ece10..da4f893 100644
+--- a/backend/familyframe/main.py
++++ b/backend/familyframe/main.py
+@@ -61,6 +61,8 @@ def create_app(cfg: Config | None = None) -> FastAPI:
+         res = seed_demo(st)
+         if not res.get("skipped"):
+             log.info("demo content created: %s", res)
++        # demo only: a fixed weather reading for the weather widget (the unified app uses production's weather service)
++        st.demo_weather = {"temp": 41, "code": 3, "high": 46, "low": 33, "rain": 40, "text": "Overcast"}
+ 
+     @asynccontextmanager
+     async def lifespan(app: FastAPI):
+diff --git a/backend/familyframe/routers/display.py b/backend/familyframe/routers/display.py
+index c9ebbe3..5ae422f 100644
+--- a/backend/familyframe/routers/display.py
++++ b/backend/familyframe/routers/display.py
+@@ -20,7 +20,9 @@ from ..services.settings import ADMIN_ONLY_WRITE, SettingsError
+ router = APIRouter(prefix="/api", tags=["display"])
+ 
+ WIDGET_TYPES = {"photo", "clock", "date", "month", "agenda", "notes", "note", "checklist", "message", "countdown",
+-                "birthdays", "text"}
++                "birthdays", "text", "weather", "memories"}
++WIDGET_LOOKS = {"card", "plain", "tint"}   # appearance of the widget's tile
++WIDGET_SIZES = {"s", "m", "l"}             # text size inside the tile
+ LAYOUTS = {"photo-clock", "split", "calendar-focus", "clock-agenda", "noticeboard", "multi"}
+ 
+ 
+@@ -48,6 +50,8 @@ def _validate_scene(b: SceneIn) -> None:
+         for slot, w in (b.config.get("widgets") or {}).items():
+             if not isinstance(w, dict) or w.get("type") not in WIDGET_TYPES:
+                 raise HTTPException(422, f"Unknown widget in slot {slot}")
++            if w.get("look", "card") not in WIDGET_LOOKS or w.get("size", "m") not in WIDGET_SIZES:
++                raise HTTPException(422, f"Unknown widget appearance in slot {slot}")
+ 
+ 
+ @router.post("/scenes")
+@@ -162,6 +166,16 @@ def delete_schedule(sid: int, request: Request, p: Principal = Depends(household
+     return {"ok": True}
+ 
+ 
++# ---------------------------------------------------------------- weather (read-only)
++@router.get("/weather")
++def get_weather(request: Request, p: Principal = Depends(any_user)):
++    """Current weather for the weather widget: {temp, code, high, low, rain, text} or null.
++    The original has no weather source (no external services). In the unified app this returns production's
++    `app/weather.py` `current()` (Open-Meteo, refreshed by its systemd timer); here only demo data is shown."""
++    st = get_state(request)
++    return {"weather": getattr(st, "demo_weather", None), "units": getattr(st, "demo_units", "F")}
++
++
+ # ---------------------------------------------------------------- program & overrides
+ @router.get("/program")
+ def get_program(request: Request, p: Principal = Depends(any_user)):
+diff --git a/backend/familyframe/routers/photos.py b/backend/familyframe/routers/photos.py
+index 8299a89..d6547bd 100644
+--- a/backend/familyframe/routers/photos.py
++++ b/backend/familyframe/routers/photos.py
+@@ -4,12 +4,15 @@ import asyncio
+ import hashlib
+ import random
+ 
++from datetime import date
++from zoneinfo import ZoneInfo
++
+ from fastapi import APIRouter, Depends, HTTPException, Request
+ from fastapi.responses import FileResponse
+ from pydantic import BaseModel, Field
+ from starlette.requests import ClientDisconnect
+ 
+-from ..db import iso, rows
++from ..db import iso, rows, utcnow
+ from ..deps import Principal, any_user, get_state, household
+ from ..services.photos import UUID_RE, PhotoError, photo_dict
+ 
+@@ -135,6 +138,36 @@ def slideshow(request: Request, albums: str | None = None, favorites: bool | Non
+             "dates": s["show_photo_date"]}
+ 
+ 
++@router.get("/api/photos/memories")
++def memories(request: Request, days: int = 3, p: Principal = Depends(any_user)):
++    """"On this day": photos taken within `days` of today's date in earlier years, newest year first.
++    Uses every photo (not only the slideshow albums); photos without a known date are skipped."""
++    st = get_state(request)
++    days = max(0, min(days, 14))
++    tz = ZoneInfo(st.settings.get("timezone"))
++    today = utcnow().astimezone(tz).date()
++    rs = st.db.all("SELECT id, uuid, width, height, caption, taken_at, favorite, fit, dominant FROM photos "
++                   "WHERE missing = 0 AND taken_at IS NOT NULL ORDER BY taken_at DESC, id")
++    items = []
++    for r in rs:
++        try:
++            taken = date.fromisoformat(r["taken_at"][:10])
++        except ValueError:
++            continue
++        if taken.year >= today.year:
++            continue
++        try:
++            same_day = taken.replace(year=today.year)
++        except ValueError:          # 29 February in a non-leap year
++            same_day = date(today.year, 3, 1)
++        if abs((same_day - today).days) <= days:
++            items.append({"id": r["id"], "url": f"/media/display/{r['uuid']}.jpg", "blur": f"/media/blur/{r['uuid']}.jpg",
++                          "w": r["width"], "h": r["height"], "caption": r["caption"], "taken_at": r["taken_at"],
++                          "favorite": bool(r["favorite"]), "fit": r["fit"], "color": r["dominant"],
++                          "years_ago": today.year - taken.year})
++    return {"items": items[:30], "today": today.isoformat()}
++
++
+ @router.post("/api/photos/upload")
+ async def upload_photo(request: Request, filename: str = "photo.jpg", album_id: int | None = None,
+                        caption: str = "", p: Principal = Depends(household)):
+diff --git a/backend/familyframe/routers/system.py b/backend/familyframe/routers/system.py
+index b7feca8..454f7ab 100644
+--- a/backend/familyframe/routers/system.py
++++ b/backend/familyframe/routers/system.py
+@@ -191,7 +191,8 @@ class ForgetIn(BaseModel):
+ 
+ 
+ @router.post("/network/forget")
+-def network_forget(body: ForgetIn, request: Request, p: Principal = Depends(admin_only)):
++def network_forget(body: ForgetIn, request: Request, p: Principal = Depends(any_user)):
++    _net_admin(request, p)   # an admin, or the touchscreen itself (same rule as connecting)
+     try:
+         get_state(request).network.forget(body.ssid)
+     except HelperError as e:
+diff --git a/backend/tests/test_product_additions.py b/backend/tests/test_product_additions.py
+new file mode 100644
+index 0000000..07e1690
+--- /dev/null
++++ b/backend/tests/test_product_additions.py
+@@ -0,0 +1,62 @@
++"""Proposed additions (family-dashboard docs/proposals/patches/familyframe-visual-fixes.patch): phone preview session,
++on-this-day memories, weather contract, widget appearance validation."""
++from __future__ import annotations
++
++from datetime import datetime, timedelta, timezone
++from zoneinfo import ZoneInfo
++
++from conftest import jpeg_bytes, make_member, upload
++
++
++def _today(app):
++    return datetime.now(timezone.utc).astimezone(ZoneInfo(app.state.ff.settings.get("timezone"))).date()
++
++
++def test_preview_page_uses_the_phone_session(app, admin, display):
++    """Requests from /display?preview (the phone app's preview) use the phone's cookie, not the kiosk's."""
++    me = admin.get("/api/auth/me", headers={"Referer": "http://frame.local/display?preview"}).json()
++    assert me["authenticated"] and me["role"] == "admin"
++    # the kiosk page itself still uses the display cookie
++    me = display.get("/api/auth/me", headers={"Referer": "http://frame.local/display"}).json()
++    assert me["role"] == "display"
++    # a phone without a display cookie gets no display session from a plain /display referer
++    me = admin.get("/api/auth/me", headers={"Referer": "http://frame.local/display"}).json()
++    assert not me["authenticated"]
++
++
++def test_memories_returns_earlier_years_around_today(app, admin):
++    db = app.state.ff.db
++    today = _today(app)
++    ids = [upload(admin, jpeg_bytes(color=(i * 40, 90, 120)), name=f"m{i}.jpg").json()["photo"]["id"] for i in range(4)]
++    db.run("UPDATE photos SET taken_at = ? WHERE id = ?", f"{today.year - 2}-{today:%m-%d}T10:00", ids[0])       # 2 years ago
++    db.run("UPDATE photos SET taken_at = ? WHERE id = ?", f"{today.year}-{today:%m-%d}T09:00", ids[1])           # this year: no
++    far = today + timedelta(days=40)
++    db.run("UPDATE photos SET taken_at = ? WHERE id = ?", f"{far.year - 1}-{far:%m-%d}T10:00", ids[2])           # wrong season
++    db.run("UPDATE photos SET taken_at = NULL WHERE id = ?", ids[3])                                              # no date
++    r = admin.get("/api/photos/memories?days=3").json()
++    assert [i["id"] for i in r["items"]] == [ids[0]]
++    assert r["items"][0]["years_ago"] == 2 and r["items"][0]["url"].startswith("/media/display/")
++
++
++def test_memories_and_weather_need_a_session(client):
++    assert client.get("/api/photos/memories").status_code == 401
++    assert client.get("/api/weather").status_code == 401
++
++
++def test_weather_is_empty_without_a_source(admin):
++    assert admin.get("/api/weather").json() == {"weather": None, "units": "F"}
++
++
++def test_widget_appearance_and_new_widget_types(app, admin):
++    ok = {"layout": "split", "widgets": {"main": {"type": "memories"}, "side1": {"type": "weather", "look": "tint", "size": "l"},
++                                         "side2": {"type": "countdown", "config": {"source": "holidays"}, "look": "plain"}}}
++    assert admin.post("/api/scenes", {"name": "New widgets", "type": "dashboard", "config": ok}).status_code == 200
++    for bad in ({"type": "weather", "look": "neon"}, {"type": "weather", "size": "xxl"}, {"type": "radio"}):
++        cfg = {"layout": "split", "widgets": {"main": bad}}
++        assert admin.post("/api/scenes", {"name": "Bad", "type": "dashboard", "config": cfg}).status_code == 422
++
++
++def test_member_can_customise_dashboards(app, admin):
++    mum = make_member(app, admin)
++    cfg = {"layout": "clock-agenda", "widgets": {"main": {"type": "clock", "size": "l"}, "side1": {"type": "agenda"}}}
++    assert mum.post("/api/scenes", {"name": "Mum's board", "type": "dashboard", "config": cfg}).status_code == 200
+diff --git a/frontend/src/app/components/DisplayPreview.svelte b/frontend/src/app/components/DisplayPreview.svelte
+new file mode 100644
+index 0000000..9dcc270
+--- /dev/null
++++ b/frontend/src/app/components/DisplayPreview.svelte
+@@ -0,0 +1,52 @@
++<script lang="ts">
++  /**
++   * A live, scaled-down copy of the frame's screen: the real display page in preview mode (display?preview),
++   * rendered at the frame's own resolution and shrunk to fit. Read-only; it uses this phone's session.
++   *   follow (default) — whatever the frame is showing right now
++   *   sceneId          — one saved screen
++   *   draft            — an unsaved screen from an editor (sent with postMessage on every change)
++   */
++  interface Props {
++    draft?: { type: string; name?: string; config: Record<string, any> } | null;
++    sceneId?: number | null;
++    width?: number;
++    height?: number;
++    label?: string;
++  }
++  let { draft = null, sceneId = null, width = 1024, height = 600, label = 'Preview of the frame' }: Props = $props();
++
++  let frame = $state<HTMLIFrameElement>();
++  let boxW = $state(0);
++  let ready = $state(0);   // bumps each time the embedded display says it is ready
++  const w = $derived(width > 0 ? width : 1024);
++  const h = $derived(height > 0 ? height : 600);
++  const scale = $derived(boxW ? boxW / w : 0);
++  const src = $derived(`/display?preview${sceneId != null ? `&scene=${sceneId}` : ''}`);
++  const draftJson = $derived(draft ? JSON.stringify(draft) : null);
++
++  $effect(() => {
++    const onMsg = (e: MessageEvent) => {
++      if (e.origin === location.origin && e.source === frame?.contentWindow && e.data?.type === 'ff-preview-ready') ready++;
++    };
++    window.addEventListener('message', onMsg);
++    return () => window.removeEventListener('message', onMsg);
++  });
++  $effect(() => {
++    const scene = draftJson ? JSON.parse(draftJson) : null;
++    if (ready) frame?.contentWindow?.postMessage({ type: 'ff-preview-scene', scene }, location.origin);
++  });
++</script>
++
++<div class="pv" bind:clientWidth={boxW} style:aspect-ratio="{w} / {h}" role="img" aria-label={label}>
++  {#if scale}
++    {#key src}
++      <iframe bind:this={frame} {src} title={label} tabindex="-1" aria-hidden="true"
++              style:width="{w}px" style:height="{h}px" style:transform="scale({scale})"></iframe>
++    {/key}
++  {/if}
++</div>
++
++<style>
++  .pv { position: relative; width: 100%; overflow: hidden; border-radius: var(--r-md); background: #111; box-shadow: 0 0 0 5px #1c1a18, var(--shadow-1); margin: 5px 0; }
++  iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
++</style>
+diff --git a/frontend/src/app/pages/Frame.svelte b/frontend/src/app/pages/Frame.svelte
+index b426d7c..9e416f2 100644
+--- a/frontend/src/app/pages/Frame.svelte
++++ b/frontend/src/app/pages/Frame.svelte
+@@ -11,6 +11,7 @@
+   import Row from '../components/Row.svelte';
+   import Sheet from '../components/Sheet.svelte';
+   import ProgramEditor from '../components/ProgramEditor.svelte';
++  import DisplayPreview from '../components/DisplayPreview.svelte';
+   import FrameAppearance from './FrameAppearance.svelte';
+   import FrameSlideshow from './FrameSlideshow.svelte';
+   import ScheduleEditor from './ScheduleEditor.svelte';
+@@ -67,6 +68,7 @@
+ {:else}
+   <Page title="Frame" subtitle={disp?.online ? `Showing ${current?.name ?? '…'}` : 'The frame is offline'}>
+     <div class="remote card">
++      <DisplayPreview width={disp?.width} height={disp?.height} label="What the frame is showing now" />
+       <div class="ctl">
+         <button class="btn icon ghost" aria-label="Previous" onclick={() => cmd('previous')}><SkipBack size={20} /></button>
+         {#if disp?.paused}<button class="btn icon ghost" aria-label="Resume" onclick={() => cmd('resume')}><Play size={20} /></button>
+diff --git a/frontend/src/app/pages/Home.svelte b/frontend/src/app/pages/Home.svelte
+index 4f8b1c4..e3203ae 100644
+--- a/frontend/src/app/pages/Home.svelte
++++ b/frontend/src/app/pages/Home.svelte
+@@ -6,6 +6,7 @@
+   import { program, scenes, upcoming, lists, recent, status, uploads } from '../data.svelte';
+   import { sceneIcon, tz, today, h24, hourNow } from '../scene-meta';
+   import MessageSheet from './MessageSheet.svelte';
++  import DisplayPreview from '../components/DisplayPreview.svelte';
+   import { Settings2, ImagePlus, MessageSquareText, SkipBack, SkipForward, Pause, Play, Undo2, ChevronRight, WifiOff, HardDrive } from '@lucide/svelte';
+ 
+   let picker: HTMLInputElement;
+@@ -55,6 +56,9 @@
+       <span class="muted small">{disp?.online ? 'Frame is on' : 'Frame is offline'}</span>
+       {#if p?.source === 'schedule'}<span class="chip">{p.label}</span>{/if}
+     </div>
++    <a class="pvlink" href="#/frame" aria-label="Open the frame controls">
++      <DisplayPreview width={disp?.width} height={disp?.height} label="What the frame is showing now" />
++    </a>
+     <p class="now">
+       <span class="muted">Now showing</span>
+       <strong>{current?.name ?? '—'}</strong>
+@@ -167,6 +171,7 @@
+   .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+   .dot.on { background: var(--success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 20%, transparent); }
+   .chip { margin-left: auto; font-size: 0.75rem; font-weight: 600; background: var(--accent-soft); color: var(--accent); padding: 3px 10px; border-radius: var(--r-full); }
++  .pvlink { display: block; margin-top: 10px; }
+   .now { display: flex; flex-direction: column; margin-top: 10px; }
+   .now strong { font-family: var(--font-display); font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+   .fctl { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+diff --git a/frontend/src/app/pages/SceneEditor.svelte b/frontend/src/app/pages/SceneEditor.svelte
+index 446c584..b36f6e2 100644
+--- a/frontend/src/app/pages/SceneEditor.svelte
++++ b/frontend/src/app/pages/SceneEditor.svelte
+@@ -1,7 +1,7 @@
+ <script lang="ts">
+   import { api } from '$lib/api';
+   import type { Scene, SceneType } from '$lib/types';
+-  import { WIDGETS, LAYOUTS } from '../../display/widgets/registry';
++  import { WIDGETS, LAYOUTS, LOOKS, SIZES } from '../../display/widgets/registry';
+   import { router, act, confirm } from '../ui.svelte';
+   import { scenes, albums, lists } from '../data.svelte';
+   import { SCENE_TYPES, sceneIcon } from '../scene-meta';
+@@ -9,6 +9,7 @@
+   import Group from '../components/Group.svelte';
+   import Toggle from '../components/Toggle.svelte';
+   import Segmented from '../components/Segmented.svelte';
++  import DisplayPreview from '../components/DisplayPreview.svelte';
+   import { Trash2, MonitorPlay } from '@lucide/svelte';
+ 
+   let { id }: { id: number | null } = $props();
+@@ -43,7 +44,13 @@
+   }
+   function setWidget(slot: string, wtype: string) {
+     const def = WIDGETS.find((w) => w.type === wtype)!;
+-    config.widgets = { ...config.widgets, [slot]: { type: wtype, config: structuredClone(def.defaults) } };
++    const old = config.widgets?.[slot] ?? {};
++    // a new widget keeps the slot's look and size
++    config.widgets = { ...config.widgets, [slot]: { type: wtype, config: structuredClone(def.defaults), look: old.look, size: old.size } };
++  }
++  function setWidgetLook(slot: string, key: 'look' | 'size', value: string) {
++    const w = config.widgets[slot] ?? structuredClone(layout?.defaults[slot]);
++    config.widgets = { ...config.widgets, [slot]: { ...w, [key]: value } };
+   }
+   function setWidgetConfig(slot: string, key: string, value: unknown) {
+     const w = config.widgets[slot];
+@@ -90,6 +97,7 @@
+           {/each}
+         </div>
+       {/if}
++      <div class="preview"><DisplayPreview draft={{ type, name, config }} label="Preview of this screen" /></div>
+       <label class="field"><span>Name</span><input bind:value={name} maxlength="60" required /></label>
+ 
+       {#if type === 'clock'}
+@@ -146,9 +154,30 @@
+                   <input value={w.config?.text ?? ''} maxlength="140" placeholder="Your message" aria-label="Message text"
+                          onchange={(e) => setWidgetConfig(slot, 'text', e.currentTarget.value)} />
+                 {:else if w.type === 'countdown'}
+-                  <input value={w.config?.title ?? ''} maxlength="60" placeholder="Title (blank = next big day)" aria-label="Countdown title"
+-                         onchange={(e) => setWidgetConfig(slot, 'title', e.currentTarget.value || undefined)} />
+-                  <input type="date" value={w.config?.date ?? ''} aria-label="Countdown date" onchange={(e) => setWidgetConfig(slot, 'date', e.currentTarget.value || undefined)} />
++                  {@const src = w.config?.date ? 'date' : (w.config?.source ?? 'auto')}
++                  <select value={src} aria-label="Count down to"
++                          onchange={(e) => { const v = e.currentTarget.value; setWidgetConfig(slot, 'source', v === 'date' ? undefined : v);
++                                             if (v !== 'date') setWidgetConfig(slot, 'date', undefined);
++                                             else setWidgetConfig(slot, 'date', w.config?.date ?? new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10)); }}>
++                    <option value="auto">Next birthday or big day</option><option value="holidays">Next holiday</option><option value="date">A date I choose</option>
++                  </select>
++                  {#if src === 'date'}
++                    <input value={w.config?.title ?? ''} maxlength="60" placeholder="What is it? (e.g. Summer holiday)" aria-label="Countdown title"
++                           onchange={(e) => setWidgetConfig(slot, 'title', e.currentTarget.value || undefined)} />
++                    <input type="date" value={w.config?.date ?? ''} aria-label="Countdown date" onchange={(e) => setWidgetConfig(slot, 'date', e.currentTarget.value || undefined)} />
++                  {/if}
++                {:else if w.type === 'photo' || w.type === 'memories'}
++                  <select value={w.config?.seconds ?? (w.type === 'photo' ? '' : 12)} aria-label="Change photo every"
++                          onchange={(e) => setWidgetConfig(slot, 'seconds', e.currentTarget.value ? +e.currentTarget.value : undefined)}>
++                    {#if w.type === 'photo'}<option value="">Same as the slideshow</option>{/if}
++                    {#each [8, 12, 20, 30, 60] as sec}<option value={sec}>New photo every {sec} seconds</option>{/each}
++                  </select>
++                {/if}
++                {#if !(w.type === 'photo' || w.type === 'memories' || (config.layout === 'photo-clock'))}
++                  <div class="look">
++                    <Segmented value={w.look ?? 'card'} label="Tile style for {SLOT_NAMES[slot] ?? slot}" options={[...LOOKS]} onchange={(v) => setWidgetLook(slot, 'look', v)} />
++                    <Segmented value={w.size ?? 'm'} label="Text size for {SLOT_NAMES[slot] ?? slot}" options={[...SIZES]} onchange={(v) => setWidgetLook(slot, 'size', v)} />
++                  </div>
+                 {/if}
+               </div>
+             {/each}
+@@ -195,6 +224,10 @@
+   .slot + .slot { border-top: 1px solid var(--line); }
+   .sname { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+   .slot select, .slot input { min-height: 44px; border-radius: var(--r-sm); border: 1.5px solid var(--line-strong); background: var(--bg); color: var(--ink); padding: 0 10px; font: inherit; }
++  /* the preview stays in view while the options below it change */
++  .preview { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 4px 0 8px; }
++  .look { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
++  .look :global(.seg button) { min-height: 34px; font-size: 0.8rem; padding: 0 4px; }
+   .btns { display: flex; gap: 10px; }
+   .btns .btn { gap: 8px; }
+   .danger-text { color: var(--danger); gap: 8px; }
+diff --git a/frontend/src/app/pages/Settings.svelte b/frontend/src/app/pages/Settings.svelte
+index 35f2b98..159faaf 100644
+--- a/frontend/src/app/pages/Settings.svelte
++++ b/frontend/src/app/pages/Settings.svelte
+@@ -12,7 +12,7 @@
+   import SettingsPeople from './SettingsPeople.svelte';
+   import SettingsData from './SettingsData.svelte';
+   import SettingsSystem from './SettingsSystem.svelte';
+-  import { Wifi, Users, HardDrive, Activity, Globe, KeyRound, LogOut, Tag, Clock, UserPlus, Smartphone } from '@lucide/svelte';
++  import { Wifi, Users, HardDrive, Activity, Globe, KeyRound, LogOut, Tag, Clock, Smartphone } from '@lucide/svelte';
+ 
+   const parts = $derived(router.parts);
+   const admin = $derived(session.isAdmin);
+@@ -45,15 +45,19 @@
+ {:else if parts[1] === 'system'}<SettingsSystem />
+ {:else}
+   <Page title="Settings" back="/">
+-    <Group title="This phone">
+-      <Row label={session.me?.name ?? 'You'} hint={admin ? 'Administrator' : 'Family member'} icon={Smartphone} />
+-      <Row label="Change password" icon={KeyRound} onclick={() => (sheet = 'password')} />
+-      <Row label="Sign out" icon={LogOut} onclick={logout} />
+-    </Group>
++    <!-- One shared household website (decisions A1, I6 revised): family phones have no account to manage. Phones get
++         in through Tailscale; who has access is managed in the tailnet by the administrator. Only the admin sees these. -->
++    {#if admin}
++      <Group title="This phone">
++        <Row label={session.me?.name ?? 'You'} hint="Administrator" icon={Smartphone} />
++        <Row label="Change password" icon={KeyRound} onclick={() => (sheet = 'password')} />
++        <Row label="Sign out" icon={LogOut} onclick={logout} />
++      </Group>
+ 
+-    <Group title="Family">
+-      <Row label={admin ? 'People & phones' : 'Invite someone'} hint={admin ? 'Invite family, manage who has access' : 'Show a code to connect another phone'} href="settings/people" icon={admin ? Users : UserPlus} />
+-    </Group>
++      <Group title="Family">
++        <Row label="People & phones" hint="Invite family, manage who has access" href="settings/people" icon={Users} />
++      </Group>
++    {/if}
+ 
+     <Group title="Frame">
+       <Row label="Name" value={settings.value?.device_name ?? ''} icon={Tag} onclick={() => { devName = settings.value?.device_name ?? ''; sheet = 'name'; }} />
+diff --git a/frontend/src/display/Display.svelte b/frontend/src/display/Display.svelte
+index aa47dbd..3ffd5ea 100644
+--- a/frontend/src/display/Display.svelte
++++ b/frontend/src/display/Display.svelte
+@@ -4,7 +4,7 @@
+   import { live } from '$lib/live.svelte';
+   import { session, settings, applyTheme } from '$lib/session.svelte';
+   import { clock, localDate, zoned } from '$lib/time.svelte';
+-  import type { Occurrence, Program, Scene, Settings } from '$lib/types';
++  import type { DisplayStatus, Occurrence, Program, Scene, Settings } from '$lib/types';
+   import { data } from './data.svelte';
+   import PhotoScene from './scenes/PhotoScene.svelte';
+   import ClockScene from './scenes/ClockScene.svelte';
+@@ -35,11 +35,24 @@
+   let lastTouch = Date.now();
+   let viewport = $state({ w: 0, h: 0 });
+ 
++  // Phone preview (display.html?preview): the phone app embeds the real display, scaled down, using the phone's own
++  // session. Read-only: no heartbeat, no remote commands, no touch. It follows the scene the frame reports, a fixed
++  // scene (?scene=<id>), or an unsaved scene that the editor posts with postMessage.
++  const params = new URLSearchParams(location.search);
++  const preview = params.has('preview');
++  const fixedId = params.get('scene') ? Number(params.get('scene')) : null;
++  let draftScene = $state<Scene | null>(null);
++  let followId = $state<number | null>(null);
++
+   const s = $derived(settings.value);
+   const tz = $derived(s?.timezone ?? 'America/New_York');
+   const today = $derived(localDate(clock.now, tz));
+   const programScene = $derived(program?.scenes.length ? program.scenes[rotation % program.scenes.length] : null);
+-  const scene = $derived(localScene ?? programScene?.scene ?? null);
++  const findScene = (id: number | null) =>
++    id == null ? null : (program?.scenes.find((e) => e.scene.id === id)?.scene ?? data.scenes.value?.find((x) => x.id === id) ?? null);
++  const scene = $derived(preview
++    ? (draftScene ?? findScene(fixedId) ?? findScene(followId) ?? programScene?.scene ?? null)
++    : (localScene ?? programScene?.scene ?? null));
+   const softwareDim = $derived(s?._hardware?.brightness === 'software');
+   const brightness = $derived(program?.brightness ?? s?.brightness ?? 100);
+   const night = $derived(!!program?.night || !!scene?.config?.dim);
+@@ -47,6 +60,7 @@
+ 
+   // ---------------------------------------------------------------- boot & auth
+   async function boot() {
++    if (preview) return bootPreview();
+     setClient('display');
+     const hash = new URLSearchParams(location.hash.slice(1));
+     const token = hash.get('token');
+@@ -87,9 +101,35 @@
+     phase = 'ready';
+   }
+ 
++  async function bootPreview() {
++    try {
++      const me = await session.refresh();
++      if (!me.authenticated) { phase = 'unpaired'; return; }
++    } catch {
++      setTimeout(boot, 5000);
++      return;
++    }
++    live.start();
++    clock.start();
++    await settings.load();
++    data.loadAll();
++    await loadProgram();
++    live.on('program', (p: Program) => setProgram(p));
++    live.on('display-status', (d: DisplayStatus) => (followId = d.scene_id));
++    live.onResync(() => loadProgram());
++    window.addEventListener('message', (e) => {
++      if (e.origin !== location.origin || e.data?.type !== 'ff-preview-scene') return;
++      const sc = e.data.scene;
++      draftScene = sc && typeof sc.type === 'string' && typeof sc.config === 'object' ? { id: -1, name: '', ...sc } : null;
++    });
++    window.parent?.postMessage({ type: 'ff-preview-ready' }, location.origin);
++    phase = 'ready';
++  }
++
+   async function loadProgram() {
+     try {
+-      const r = await api.get<{ program: Program }>('/api/program');
++      const r = await api.get<{ program: Program; display?: DisplayStatus }>('/api/program');
++      if (preview) followId = r.display?.online ? r.display.scene_id : null;
+       setProgram(r.program);
+     } catch { /* keep showing what we have: offline is fine */ }
+   }
+@@ -100,6 +140,7 @@
+     const keep = p.scenes.findIndex((e) => e.scene.id === prevId);
+     rotation = keep >= 0 ? keep : 0;
+     if (p.source === 'override') localScene = null; // a remote "show now" wins over local browsing
++    if (preview && p.source === 'override') followId = p.scenes[0]?.scene.id ?? followId;
+     heartbeat();
+   }
+ 
+@@ -108,7 +149,7 @@
+   $effect(() => {
+     void rotation;
+     if (rotTimer) clearTimeout(rotTimer);
+-    if (!program || program.scenes.length < 2 || localScene) return;
++    if (!program || program.scenes.length < 2 || localScene || preview) return;
+     const secs = program.scenes[rotation % program.scenes.length].seconds || 300;
+     rotTimer = setTimeout(() => (rotation = (rotation + 1) % program!.scenes.length), secs * 1000);
+   });
+@@ -161,7 +202,7 @@
+     // Chromium on a 1 GB Pi slowly accumulates memory: reload once a night while asleep/idle.
+     const nightly = setInterval(() => {
+       const z = zoned(new Date(), tz);
+-      if (z.h === 3 && z.mi < 2 && Date.now() - lastTouch > 600_000) location.reload();
++      if (!preview && z.h === 3 && z.mi < 2 && Date.now() - lastTouch > 600_000) location.reload();
+     }, 60_000);
+     return () => { window.removeEventListener('resize', resize); clearInterval(nightly); };
+   });
+@@ -170,7 +211,7 @@
+   // ---------------------------------------------------------------- heartbeat
+   let hbTimer: ReturnType<typeof setInterval> | null = null;
+   function heartbeat() {
+-    if (phase !== 'ready' && !program) return;
++    if (preview || (phase !== 'ready' && !program)) return;
+     api.post('/api/display/heartbeat', {
+       scene_id: scene?.id ?? null, scene_name: scene?.name ?? '', width: viewport.w, height: viewport.h,
+       paused, photo_id: photoId, version: VERSION,
+@@ -209,7 +250,7 @@
+ 
+ <svelte:head><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" /></svelte:head>
+ 
+-<div class="root" role="application" onpointerdowncapture={onRootPointer}>
++<div class="root" class:preview role="application" onpointerdowncapture={onRootPointer}>
+   <div class="frame" style={frameStyle}>
+     {#if phase === 'boot'}
+       <div class="splash">
+@@ -219,9 +260,9 @@
+     {:else if phase === 'unpaired'}
+       <div class="splash">
+         <p class="brand">FamilyFrame</p>
+-        <p class="hint">This page is the frame's own screen.<br />To manage the frame, open <strong>/app</strong> instead.</p>
++        <p class="hint">{#if preview}Open the app to see a preview.{:else}This page is the frame's own screen.<br />To manage the frame, open <strong>/app</strong> instead.{/if}</p>
+       </div>
+-    {:else if session.me && !session.me.has_admin && s}
++    {:else if !preview && session.me && !session.me.has_admin && s}
+       <Setup settings={s} onwifi={() => (panel = 'wifi')} />
+     {:else if s && scene}
+       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+@@ -277,6 +318,7 @@
+   :global(html.kiosk), :global(html.kiosk *) { cursor: none !important; }
+   :global(#root) { height: 100%; }
+   .root { position: fixed; inset: 0; overflow: hidden; background: var(--bg); }
++  .root.preview { pointer-events: none; }
+   .frame { position: absolute; left: 50%; top: 50%; overflow: hidden; background: var(--bg); color: var(--ink); }
+   .stage, .scene-wrap { position: absolute; inset: 0; }
+   .scene-wrap { animation: scenein 700ms var(--ease) both; }
+diff --git a/frontend/src/display/Overlays.svelte b/frontend/src/display/Overlays.svelte
+index 20df33b..71540b6 100644
+--- a/frontend/src/display/Overlays.svelte
++++ b/frontend/src/display/Overlays.svelte
+@@ -6,7 +6,7 @@
+   import { eventTime, relativeDay } from '$lib/time.svelte';
+   import { data } from './data.svelte';
+   import { onDestroy, onMount } from 'svelte';
+-  import { Bell, Heart, WifiOff, CloudOff, Clock3, X } from '@lucide/svelte';
++  import { Bell, Heart, WifiOff, CloudOff, Clock3, Smartphone, X } from '@lucide/svelte';
+ 
+   let { settings, today, sleeping }: { settings: Settings; today: string; sleeping: boolean } = $props();
+ 
+@@ -22,7 +22,8 @@
+   });
+ 
+   // status
+-  let status = $state<{ network?: { mode: string }; time_synced?: boolean | null } | null>(null);
++  let status = $state<{ network?: { mode: string; internet?: boolean | null };
++                         tailscale?: { installed?: boolean; running?: boolean }; time_synced?: boolean | null } | null>(null);
+   let offlineSince = $state<number | null>(null);
+   let now = $state(Date.now());
+   async function loadStatus() {
+@@ -44,6 +45,10 @@
+ 
+   const serverDown = $derived(offlineSince !== null && now - offlineSince > 20_000);
+   const wifiDown = $derived(status?.network && ['disconnected', 'hotspot'].includes(status.network.mode));
++  // Connected to Wi-Fi but the internet is out: the frame works, phones away from home can't reach it.
++  const noInternet = $derived(!wifiDown && status?.network?.internet === false);
++  // Tailscale not running: phones (at home or away) can't open the website.
++  const remoteOff = $derived(!wifiDown && !noInternet && status?.tailscale?.installed === true && status.tailscale.running === false);
+   const timeUnsynced = $derived(status?.time_synced === false);
+ 
+   function dismiss(id: number) {
+@@ -78,10 +83,12 @@
+     </div>
+   {/each}
+ 
+-  {#if serverDown || wifiDown || timeUnsynced}
++  {#if serverDown || wifiDown || noInternet || remoteOff || timeUnsynced}
+     <div class="status">
+       {#if serverDown}<span title="Reconnecting"><CloudOff size="1em" /> Reconnecting…</span>
+-      {:else if wifiDown}<span><WifiOff size="1em" /> Offline</span>{/if}
++      {:else if wifiDown}<span><WifiOff size="1em" /> Offline</span>
++      {:else if noInternet}<span><CloudOff size="1em" /> No internet</span>
++      {:else if remoteOff}<span><Smartphone size="1em" /> Phones can't connect</span>{/if}
+       {#if timeUnsynced}<span><Clock3 size="1em" /> Time not yet confirmed</span>{/if}
+     </div>
+   {/if}
+diff --git a/frontend/src/display/data.svelte.ts b/frontend/src/display/data.svelte.ts
+index d58d70e..fd43109 100644
+--- a/frontend/src/display/data.svelte.ts
++++ b/frontend/src/display/data.svelte.ts
+@@ -1,7 +1,7 @@
+ /** Live data shared by all display scenes and widgets (one fetch per resource, refreshed by SSE). */
+ import { Resource } from '$lib/live.svelte';
+ import { clock, localDate, addDays } from '$lib/time.svelte';
+-import type { List, Message, Note, Occurrence, Scene, Slideshow } from '$lib/types';
++import type { List, Message, Note, Occurrence, Scene, Slide, Slideshow, Weather } from '$lib/types';
+ 
+ class DisplayData {
+   /** A photo a phone asked to show right now (consumed by PhotoScene). */
+@@ -12,6 +12,18 @@ class DisplayData {
+   lists = new Resource<List[]>(() => '/api/lists', ['lists']);
+   messages = new Resource<Message[]>(() => '/api/messages', ['messages']);
+   scenes = new Resource<Scene[]>(() => '/api/scenes', ['scenes']);
++  /** Weather (unified app: production's weather service) and on-this-day photos; loaded only when a widget needs them. */
++  private want = { weather: false, memories: false };
++  weather = new Resource<{ weather: Weather | null; units: 'F' | 'C' }>(() => (this.want.weather ? '/api/weather' : null), ['weather', 'settings']);
++  memories = new Resource<{ items: (Slide & { years_ago: number })[]; today: string }>(
++    () => (this.want.memories ? '/api/photos/memories?days=3' : null), ['photos']);
++
++  /** A widget that needs weather or memories calls this once; nothing is fetched until then. */
++  use(what: 'weather' | 'memories') {
++    if (this.want[what]) return;
++    this.want[what] = true;
++    this[what].load();
++  }
+   /** month occurrences cache keyed by 'YYYY-MM' */
+   private monthCache = new Map<string, Resource<{ occurrences: Occurrence[] }>>();
+   tz = $state('America/New_York');
+@@ -26,6 +38,7 @@ class DisplayData {
+     const day = localDate(clock.now, this.tz);
+     if (this.lastDay && day !== this.lastDay) {
+       this.upcoming.load();
++      if (this.memories.value) this.memories.load();
+       this.monthCache.forEach((r) => r.load());
+     }
+     this.lastDay = day;
+diff --git a/frontend/src/display/panels/AboutPanel.svelte b/frontend/src/display/panels/AboutPanel.svelte
+index ceea874..24b391d 100644
+--- a/frontend/src/display/panels/AboutPanel.svelte
++++ b/frontend/src/display/panels/AboutPanel.svelte
+@@ -9,7 +9,8 @@
+   let qr = $state('');
+   onMount(async () => {
+     status = await api.get('/api/status');
+-    const u = status?.network?.urls?.[0];
++    // Prefer the Tailscale address: it works at home and away (proposal A1).
++    const u = status?.tailscale?.running && status.tailscale.url ? status.tailscale.url : status?.network?.urls?.[0];
+     if (u) qr = (await api.get(`/api/qr?data=${encodeURIComponent(u + '/app/')}`)).svg;
+   });
+ </script>
+@@ -20,7 +21,8 @@
+       <div class="qr">{@html qr}</div>
+       <dl>
+         <dt>Open the app</dt>
+-        <dd>{#each status.network.urls as u}<span>{u}/app</span>{:else}<span class="muted">Not connected to a network</span>{/each}</dd>
++        <dd>{#if status.tailscale?.running && status.tailscale.url}<span>{status.tailscale.url}/app</span>
++            {:else}{#each status.network.urls as u}<span>{u}/app</span>{:else}<span class="muted">Not connected to a network</span>{/each}{/if}</dd>
+         <dt>Network</dt>
+         <dd>{status.network.mode === 'client' ? `Wi-Fi “${status.network.ssid}”` : status.network.mode}</dd>
+         <dt>Clock</dt>
+diff --git a/frontend/src/display/panels/Sheet.svelte b/frontend/src/display/panels/Sheet.svelte
+index 273116a..1fe6387 100644
+--- a/frontend/src/display/panels/Sheet.svelte
++++ b/frontend/src/display/panels/Sheet.svelte
+@@ -24,7 +24,8 @@
+   h2 { font-size: 1.7em; }
+   .close { all: unset; width: var(--tap-display); height: var(--tap-display); display: grid; place-items: center; border-radius: 50%; cursor: pointer; color: var(--ink-2); }
+   .close:active { background: var(--surface); }
+-  .body { padding: 0.6em 1.6em 1.6em; overflow: auto; }
++  /* min-height: 0 lets the body scroll inside the sheet instead of being cut off on short screens */
++  .body { padding: 0.6em 1.6em 1.6em; overflow: auto; min-height: 0; }
+   @keyframes fade { from { opacity: 0; } }
+   @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+ </style>
+diff --git a/frontend/src/display/panels/WifiPanel.svelte b/frontend/src/display/panels/WifiPanel.svelte
+index 69c95a1..3f691fd 100644
+--- a/frontend/src/display/panels/WifiPanel.svelte
++++ b/frontend/src/display/panels/WifiPanel.svelte
+@@ -17,9 +17,11 @@
+   let error = $state('');
+   let hotspotQr = $state('');
+   let urlQr = $state('');
++  let tailscale = $state<{ installed?: boolean; running?: boolean; url?: string | null } | null>(null);
+ 
+   async function loadStatus() {
+     try { status = await api.get('/api/network'); } catch (e: any) { error = e.message; }
++    try { tailscale = (await api.get('/api/status')).tailscale ?? null; } catch { /* status is optional here */ }
+   }
+   async function scan() {
+     scanning = true;
+@@ -27,14 +29,28 @@
+     catch (e: any) { error = e.message; }
+     finally { scanning = false; }
+   }
++  let forgetting = $state<string | null>(null);
++  let usingSaved = $state(false);   // reconnecting to a saved network without asking for its password
+   async function connect() {
+     if (!chosen) return;
+     error = '';
+     try {
+-      await api.post('/api/network/connect', { ssid: chosen.ssid, password: chosen.security ? password : null });
++      await api.post('/api/network/connect', { ssid: chosen.ssid, password: chosen.security && !usingSaved ? password : null });
+       await loadStatus();
+     } catch (e: any) { error = e.message; }
+   }
++  function choose(n: { ssid: string; security: string; saved: boolean }) {
++    error = '';
++    forgetting = null;
++    chosen = n;
++    usingSaved = !!(n.saved && n.security);
++    if (!n.security || usingSaved) connect();
++  }
++  async function forget(ssid: string) {
++    forgetting = null;
++    try { await api.post('/api/network/forget', { ssid }); await loadStatus(); await scan(); }
++    catch (e: any) { error = e.message; }
++  }
+   async function hotspot(on: boolean) {
+     try {
+       status = await api.post('/api/network/hotspot', { on });
+@@ -48,8 +64,14 @@
+ 
+   const off = live.on('network', (s) => {
+     status = { ...(status ?? {}), ...s };
+-    if (s.job?.state === 'connected') { chosen = null; password = ''; }
+-    if (s.job?.state === 'failed') error = s.job.error;
++    api.get('/api/status').then((x) => (tailscale = x.tailscale ?? null)).catch(() => {});
++    if (s.job?.state === 'connected') { chosen = null; password = ''; usingSaved = false; scan(); }
++    if (s.job?.state === 'failed') {
++      error = s.job.error;
++      // a saved password that no longer works: ask for it, unless the network simply didn't answer
++      if (usingSaved && s.job.code === 'auth_failed') usingSaved = false;
++      else if (usingSaved) chosen = null;
++    }
+   });
+   onMount(() => { loadStatus(); scan(); });
+   onDestroy(off);
+@@ -68,30 +90,31 @@
+       </div>
+       <button class="btn ghost" onclick={() => hotspot(false)}>Stop and use this screen instead</button>
+     </div>
+-  {:else if chosen}
++  {:else if chosen && !usingSaved}
+     <div class="pw">
+-      <p class="lead"><Lock size="1em" /> Password for <strong>{chosen.ssid}</strong></p>
++      <!-- Back and Connect sit beside the heading and the field, so the keyboard fits a 600 px screen -->
++      <div class="lead">
++        <span class="grow"><Lock size="1em" /> Password for <strong>{chosen.ssid}</strong></span>
++        <button class="btn ghost" disabled={job?.state === 'connecting'} onclick={() => { chosen = null; password = ''; error = ''; }}>Back</button>
++      </div>
+       <div class="pwfield">
+         <input class="input" readonly value={reveal ? password : '•'.repeat(password.length)} aria-label="Wi-Fi password" />
+         <button class="btn icon ghost" aria-label={reveal ? 'Hide password' : 'Show password'} onclick={() => (reveal = !reveal)}>
+           {#if reveal}<EyeOff />{:else}<Eye />{/if}
+         </button>
++        <button class="btn primary connect" disabled={password.length < 8 || job?.state === 'connecting'} onclick={connect}>Connect</button>
+       </div>
+       {#if error}<p class="err">{error}</p>{/if}
+       {#if job?.state === 'connecting'}
+         <p class="busy"><LoaderCircle class="spin" /> Connecting to {job.ssid}… this can take up to a minute.</p>
+       {:else}
+         <Keyboard bind:value={password} maxlength={63} onenter={connect} />
+-        <div class="actions">
+-          <button class="btn ghost" onclick={() => { chosen = null; password = ''; error = ''; }}>Back</button>
+-          <button class="btn primary" disabled={password.length < 8} onclick={connect}>Connect</button>
+-        </div>
+       {/if}
+     </div>
+   {:else}
+     <div class="current">
+       {#if status?.mode === 'client'}
+-        <Wifi /><div class="grow"><strong>Connected to {status.ssid}</strong><br /><span class="muted">{status.urls?.[0] ?? ''}</span></div>
++        <Wifi /><div class="grow"><strong>Connected to {status.ssid}</strong><br /><span class="muted">{tailscale?.running && tailscale.url ? tailscale.url : (status.urls?.[0] ?? '')}</span></div>
+       {:else if status?.mode === 'ethernet'}
+         <Wifi /><div class="grow"><strong>Connected by cable</strong></div>
+       {:else}
+@@ -99,19 +122,35 @@
+       {/if}
+       <button class="btn icon ghost" aria-label="Scan again" onclick={scan} disabled={scanning}><RefreshCw class={scanning ? 'spin' : ''} /></button>
+     </div>
++    {#if status?.mode === 'client' || status?.mode === 'ethernet'}
++      <dl class="links">
++        <div><dt>Internet</dt><dd class={status.internet === false ? 'bad' : 'good'}>{status.internet === false ? 'Not reachable' : status.internet ? 'Working' : 'Checking…'}</dd></div>
++        {#if tailscale?.installed}
++          <div><dt>Phone access</dt><dd class={tailscale.running ? 'good' : 'bad'}>{tailscale.running ? 'On (Tailscale)' : 'Off: Tailscale is not connected'}</dd></div>
++        {/if}
++      </dl>
++    {/if}
+     {#if job?.state === 'connecting'}<p class="busy"><LoaderCircle class="spin" /> Connecting to {job.ssid}…</p>{/if}
+     {#if job?.state === 'connected'}<p class="ok"><Check size="1em" /> Connected to {job.ssid}.</p>{/if}
+     {#if error}<p class="err">{error}</p>{/if}
+     <ul class="nets">
+       {#each networks as n (n.ssid)}
+         <li>
+-          <button type="button" disabled={n.in_use || job?.state === 'connecting'}
+-                  onclick={() => { if (n.security) { chosen = n; error = ''; } else { chosen = n; connect(); } }}>
++          <button type="button" class="net" disabled={n.in_use || job?.state === 'connecting'} onclick={() => choose(n)}>
+             <span class="sig s{bars(n.signal)}"><i></i><i></i><i></i></span>
+             <span class="grow ssid">{n.ssid}</span>
+             {#if n.in_use}<span class="tag">Connected</span>{:else if n.saved}<span class="tag muted">Saved</span>{/if}
+             {#if n.security}<Lock size="1em" class="muted" />{/if}
+           </button>
++          {#if n.saved || n.in_use}
++            {#if forgetting === n.ssid}
++              <button type="button" class="btn danger forget" onclick={() => forget(n.ssid)}>{n.in_use ? 'Disconnect and forget' : 'Forget'}</button>
++              <button type="button" class="btn ghost forget" onclick={() => (forgetting = null)}>Keep</button>
++            {:else}
++              <button type="button" class="btn ghost forget" disabled={job?.state === 'connecting'} aria-label="Forget {n.ssid}"
++                      onclick={() => (forgetting = n.ssid)}>Forget</button>
++            {/if}
++          {/if}
+         </li>
+       {:else}
+         <li class="muted">{scanning ? 'Looking for networks…' : 'No networks found.'}</li>
+@@ -122,23 +161,35 @@
+ </Sheet>
+ 
+ <style>
+-  .lead { font-size: 1.2em; margin-bottom: 0.8em; display: flex; align-items: center; gap: 0.4em; }
++  .lead { font-size: 1.2em; margin-bottom: 0.6em; display: flex; align-items: center; gap: 0.4em; }
++  .lead .grow { display: flex; align-items: center; gap: 0.4em; }
++  .lead .btn { font-size: 0.9em; min-height: var(--tap-display); min-width: 6em; }
++  .pwfield .btn { flex: none; }
++  .pwfield .connect { min-height: var(--tap-display); min-width: 8em; font-size: 1.1em; }
+   .current { display: flex; align-items: center; gap: 1em; padding: 1em 1.2em; background: var(--surface); border-radius: var(--r-lg); margin-bottom: 1em; }
+-  .nets { list-style: none; margin: 0 0 1em; padding: 0; max-height: 46vh; overflow: auto; }
++  .links { display: flex; gap: 2em; margin: -0.4em 0 1em 0.4em; }
++  .links div { display: flex; gap: 0.5em; }
++  .links dt { color: var(--muted); }
++  .links dd { margin: 0; font-weight: 700; }
++  .links .good { color: var(--success); } .links .bad { color: var(--danger); }
++  .nets { list-style: none; margin: 0 0 0.8em; padding: 0; max-height: 36vh; overflow: auto; }
+   .nets li + li { border-top: 1px solid var(--line); }
+   .nets button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 1em; width: 100%; min-height: var(--tap-display); padding: 0 0.4em; cursor: pointer; font-size: 1.15em; }
+   .nets button:disabled { cursor: default; }
++  .nets li { display: flex; align-items: center; gap: 0.4em; }
++  .nets button.net { flex: 1; width: auto; min-width: 0; }
++  .nets button.forget { width: auto; flex: none; justify-content: center; font-size: 0.95em; font-weight: 600; padding: 0 1em; gap: 0;
++                        min-height: calc(var(--tap-display) * 0.85); border-radius: var(--r-full); background: var(--bg-2); color: var(--ink-2); }
++  .nets button.forget.danger { background: var(--danger); color: #fff; }
+   .ssid { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+   .tag { font-size: 0.75em; font-weight: 700; color: var(--success); }
+   .sig { display: flex; align-items: flex-end; gap: 3px; height: 1em; }
+   .sig i { width: 5px; background: var(--line-strong); border-radius: 2px; }
+   .sig i:nth-child(1) { height: 40%; } .sig i:nth-child(2) { height: 70%; } .sig i:nth-child(3) { height: 100%; }
+   .s1 i:nth-child(1), .s2 i:nth-child(-n+2), .s3 i { background: var(--ink); }
+-  .pwfield { display: flex; gap: 0.6em; margin-bottom: 1em; }
++  .pwfield { display: flex; gap: 0.6em; margin-bottom: 0.6em; }
+   .pwfield .input { font-size: 1.4em; letter-spacing: 0.08em; min-height: var(--tap-display); }
+-  .actions { display: flex; justify-content: space-between; margin-top: 1.2em; }
+-  .actions .btn { min-height: var(--tap-display); min-width: 8em; font-size: 1.1em; }
+-  .err { color: var(--danger); margin: 0.6em 0; font-weight: 600; }
++  .err { color: var(--danger); margin: 0.3em 0 0.6em; font-weight: 600; }
+   .ok { color: var(--success); margin: 0.6em 0; font-weight: 600; display: flex; gap: 0.4em; align-items: center; }
+   .busy { display: flex; align-items: center; gap: 0.6em; margin: 0.8em 0; color: var(--ink-2); }
+   .busy :global(.spin), :global(.spin) { animation: spin 1.1s linear infinite; }
+diff --git a/frontend/src/display/scenes/CalendarScene.svelte b/frontend/src/display/scenes/CalendarScene.svelte
+index 9ffedfa..43b6dd8 100644
+--- a/frontend/src/display/scenes/CalendarScene.svelte
++++ b/frontend/src/display/scenes/CalendarScene.svelte
+@@ -130,16 +130,16 @@
+   .week section.past { opacity: 0.6; }
+   .week section.today { outline: 2px solid var(--accent); }
+   .week h3 { display: flex; flex-direction: column; margin-bottom: 0.9em; font-family: var(--font-ui); }
+-  .wd { font-size: 0.75em; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
++  .wd { font-size: max(0.75em, 12px); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+   .dn { font-family: var(--font-display); font-size: 2.1em; font-weight: 400; line-height: 1.1; }
+   .today .dn { color: var(--accent); }
+   .week ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5em; }
+   .week li button { all: unset; box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 0.1em; padding: 0.45em 0.55em;
+                     border-radius: 8px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); cursor: pointer; }
+   .week li.allday button { background: var(--c); color: #fff; border-left: 0; }
+-  .t { font-size: 0.8em; font-weight: 700; opacity: 0.8; }
++  .t { font-size: max(0.8em, 12px); font-weight: 700; opacity: 0.8; }
+   .ti { font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; }
+-  .lo { font-size: 0.78em; opacity: 0.75; display: flex; gap: 0.25em; align-items: center; }
++  .lo { font-size: max(0.78em, 12px); opacity: 0.75; display: flex; gap: 0.25em; align-items: center; }
+   @media (orientation: portrait) {
+     .week { grid-template-columns: 1fr; grid-auto-rows: minmax(0, auto); overflow: hidden; }
+     .week section { display: grid; grid-template-columns: 4em 1fr; gap: 1em; padding: 0.7em 0.9em; }
+diff --git a/frontend/src/display/scenes/DashboardScene.svelte b/frontend/src/display/scenes/DashboardScene.svelte
+index 81d3fb7..6b3078f 100644
+--- a/frontend/src/display/scenes/DashboardScene.svelte
++++ b/frontend/src/display/scenes/DashboardScene.svelte
+@@ -1,19 +1,20 @@
+ <script lang="ts">
+   import type { Scene, Settings } from '$lib/types';
+   import Widget from '../widgets/Widget.svelte';
+-  import { LAYOUTS } from '../widgets/registry';
++  import { LAYOUTS, type WidgetEntry } from '../widgets/registry';
+ 
+   interface Props { scene: Scene; settings: Settings; today: string; paused?: boolean; onerror?: (m: string) => void; }
+   let { scene, settings, today, paused = false, onerror }: Props = $props();
+   const layout = $derived(LAYOUTS.find((l) => l.id === scene.config.layout) ?? LAYOUTS[1]);
+-  const widgets = $derived({ ...layout.defaults, ...(scene.config.widgets ?? {}) } as Record<string, { type: string; config?: any }>);
++  const widgets = $derived({ ...layout.defaults, ...(scene.config.widgets ?? {}) } as Record<string, WidgetEntry>);
++  const BARE = new Set(['photo', 'memories']);
+ </script>
+ 
+ <div class="scene dash layout-{layout.id}">
+   {#each layout.slots as slot}
+     {@const w = widgets[slot]}
+     {#if w}
+-      <div class="slot slot-{slot}" class:bare={w.type === 'photo' || (layout.id === 'photo-clock' && slot === 'overlay')}>
++      <div class="slot slot-{slot} look-{w.look ?? 'card'} size-{w.size ?? 'm'}" class:bare={BARE.has(w.type) || (layout.id === 'photo-clock' && slot === 'overlay')}>
+         <Widget type={w.type} config={w.config} {settings} {today} {paused} {onerror} />
+       </div>
+     {/if}
+@@ -23,6 +24,11 @@
+ <style>
+   .scene { position: absolute; inset: 0; background: var(--bg); display: grid; gap: 2.2vmin; padding: 2.6vmin; font-size: max(0.85rem, 2.1vmin); }
+   .slot { position: relative; min-width: 0; min-height: 0; background: var(--surface); border-radius: var(--r-lg); padding: 1.3em 1.5em; overflow: hidden; }
++  /* per-widget appearance (chosen in the phone app): tile style and text size */
++  .slot.look-plain { background: none; padding: 0.6em 0.8em; }
++  .slot.look-tint { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); }
++  .slot.size-s { font-size: 0.88em; }
++  .slot.size-l { font-size: 1.2em; }
+   .slot.bare { padding: 0; background: #0d0b09; }
+ 
+   /* photo + clock: full-bleed photo, clock floating bottom-left */
+diff --git a/frontend/src/display/scenes/PhotoScene.svelte b/frontend/src/display/scenes/PhotoScene.svelte
+index cfd0e62..16a138f 100644
+--- a/frontend/src/display/scenes/PhotoScene.svelte
++++ b/frontend/src/display/scenes/PhotoScene.svelte
+@@ -66,6 +66,9 @@
+ <style>
+   .scene { position: absolute; inset: 0; }
+   .clock-overlay { position: absolute; top: 4.5vmin; right: 5vmin; pointer-events: none; }
++  /* V5: soft scrim in the clock's corner so white text stays readable on light photos. */
++  .clock-overlay::before { content: ''; position: absolute; inset: -6vmin -6vmin -8vmin -14vmin; z-index: -1;
++    background: radial-gradient(closest-side, rgb(0 0 0 / 0.32), transparent); }
+   .empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 1em; text-align: center; padding: 2em; color: var(--ink-2); background: var(--bg); }
+   .empty :global(svg) { color: var(--accent); }
+diff --git a/frontend/src/display/widgets/ChecklistCard.svelte b/frontend/src/display/widgets/ChecklistCard.svelte
+index d06272f..5203165 100644
+--- a/frontend/src/display/widgets/ChecklistCard.svelte
++++ b/frontend/src/display/widgets/ChecklistCard.svelte
+@@ -56,8 +56,12 @@
+   header { display: flex; align-items: center; gap: 0.55em; padding-bottom: 0.6em; margin-bottom: 0.3em; border-bottom: 2px solid var(--lc); }
+   .icon { color: var(--lc); display: grid; font-size: 1.2em; }
+   h2 { font-size: 1.35em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+-  .count { font-size: 0.8em; color: var(--muted); font-weight: 600; }
+-  ul { list-style: none; padding: 0; margin: 0; overflow: hidden; min-height: 0; }
++  .count { font-size: max(0.8em, 12px); color: var(--muted); font-weight: 600; }
++  /* V1: rows that don't fit wrap into a second column, which is clipped, so no row is ever cut in half.
++     The header's "N left" still counts every open item. */
++  ul { list-style: none; padding: 0; margin: 0; overflow: hidden; min-height: 0; flex: 1 1 0;
++       display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; column-gap: 100%; }
++  li { width: 100%; flex: none; }
+   li + li { border-top: 1px solid var(--line); }
+   button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 0.8em; width: 100%;
+            min-height: max(var(--tap-display), 2.6em); padding: 0.15em 0; cursor: pointer; }
+diff --git a/frontend/src/display/widgets/StickyNote.svelte b/frontend/src/display/widgets/StickyNote.svelte
+index aee87ca..c5dc52c 100644
+--- a/frontend/src/display/widgets/StickyNote.svelte
++++ b/frontend/src/display/widgets/StickyNote.svelte
+@@ -21,6 +21,9 @@
+   h3 { font-family: var(--font-ui); font-weight: 700; font-size: 1em; }
+   p { font-family: var(--font-display); font-size: 1.15em; line-height: 1.3; white-space: pre-line; overflow: hidden;
+       display: -webkit-box; -webkit-line-clamp: 6; line-clamp: 6; -webkit-box-orient: vertical; }
+-  .by { margin-top: auto; font-size: 0.78em; opacity: 0.65; font-weight: 600; }
++  /* V2: clamp to the space available (the dashboard widget is the size container). */
++  @container (max-height: 300px) { p { -webkit-line-clamp: 4; line-clamp: 4; } }
++  @container (max-height: 220px) { p { -webkit-line-clamp: 2; line-clamp: 2; } }
++  .by { margin-top: auto; font-size: max(0.78em, 12px); opacity: 0.65; font-weight: 600; }
+   .pin { position: absolute; top: 0.55em; right: 0.6em; opacity: 0.55; }
+ </style>
+diff --git a/frontend/src/display/widgets/Widget.svelte b/frontend/src/display/widgets/Widget.svelte
+index 9d48f70..7f78067 100644
+--- a/frontend/src/display/widgets/Widget.svelte
++++ b/frontend/src/display/widgets/Widget.svelte
+@@ -15,7 +15,8 @@
+   import ChecklistCard from './ChecklistCard.svelte';
+   import StickyNote from './StickyNote.svelte';
+   import { clock, daysBetween, dayName, monthName, zoned, addDays, parseLocal } from '$lib/time.svelte';
+-  import { Cake, Heart, MessageCircleHeart, Hourglass } from '@lucide/svelte';
++  import { Cake, Heart, MessageCircleHeart, Hourglass, Sun, CloudSun, Cloud, CloudFog, CloudDrizzle, CloudRain, CloudSnow, CloudLightning, Umbrella, History } from '@lucide/svelte';
++  import { nextHoliday } from '$lib/holidays';
+ 
+   interface Props {
+     type: string;
+@@ -41,11 +42,25 @@
+   const list = $derived(config.list_id ? lists.find((l) => l.id === config.list_id) : (lists.find((l) => l.pinned) ?? lists[0]));
+   const shownNotes = $derived(notes.filter((n) => n.kind !== 'reminder').slice(0, config.max ?? 4));
+   const celebrations = $derived(occ.filter((o) => o.kind !== 'event').slice(0, 4));
++  // Countdown: a fixed date, the next holiday, or (default) the next birthday, anniversary or one-off all-day event.
++  // Repeating all-day events (bin day…) are skipped: counting down to them isn't useful. Falls back to the next holiday.
+   const countdown = $derived.by(() => {
+-    if (config.date) return { title: config.title ?? 'Countdown', date: config.date as string };
+-    const next = occ.find((o) => o.start.slice(0, 10) > today && (config.category_id ? o.category_id === config.category_id : o.all_day));
+-    return next ? { title: next.title, date: next.start.slice(0, 10) } : null;
++    if (config.date) return { title: config.title || 'Countdown', date: config.date as string };
++    if (config.source === 'holidays') return nextHoliday(today);
++    const next = occ.find((o) => o.start.slice(0, 10) > today &&
++      (config.category_id ? o.category_id === config.category_id : o.kind !== 'event' || (o.all_day && !o.recurring)));
++    return next ? { title: next.title, date: next.start.slice(0, 10) } : nextHoliday(today);
+   });
++  const cdays = $derived(countdown ? daysBetween(today, countdown.date) : 0);
++
++  // Weather and on-this-day photos are fetched only when such a widget is on screen.
++  $effect(() => { if (type === 'weather' || type === 'memories') data.use(type); });
++  const wx = $derived(type === 'weather' ? data.weather.value?.weather ?? null : null);
++  const WX_ICONS: [number, any][] = [[0, Sun], [2, CloudSun], [3, Cloud], [48, CloudFog], [57, CloudDrizzle], [67, CloudRain],
++    [77, CloudSnow], [82, CloudRain], [86, CloudSnow], [99, CloudLightning]];
++  const WxIcon = $derived(wx ? (WX_ICONS.find(([max]) => wx.code <= max)?.[1] ?? Cloud) : Cloud);
++  const mem = $derived(type === 'memories' ? data.memories.value?.items ?? [] : []);
++  let memSlide = $state<{ years_ago?: number } | null>(null);
+ </script>
+ 
+ <div class="widget w-{type}">
+@@ -102,10 +117,14 @@
+     </div>
+   {:else if type === 'countdown'}
+     <div class="countdown">
+-      {#if countdown}
++      {#if countdown && cdays === 0}
++        <Hourglass size="1.2em" />
++        <span class="cdnum today">Today</span>
++        <span class="cdlabel"><strong>{countdown.title}</strong></span>
++      {:else if countdown}
+         <Hourglass size="1.2em" />
+-        <span class="cdnum">{daysBetween(today, countdown.date)}</span>
+-        <span class="cdlabel">days until <strong>{countdown.title}</strong></span>
++        <span class="cdnum">{cdays}</span>
++        <span class="cdlabel">{cdays === 1 ? 'day' : 'days'} until <strong>{countdown.title}</strong></span>
+       {:else}<div class="placeholder">Nothing to count down to</div>{/if}
+     </div>
+   {:else if type === 'birthdays'}
+@@ -116,12 +135,30 @@
+           {@const p = parseLocal(o.start)}
+           <li>
+             {#if o.kind === 'birthday'}<Cake size="1.1em" />{:else}<Heart size="1.1em" />{/if}
+-            <span class="grow">{o.title}{#if o.years} <span class="muted">turns {o.years}</span>{/if}</span>
++            <span class="grow">{o.title}{#if o.years}<span class="muted years">turns {o.years}</span>{/if}</span>
+             <span class="when">{daysBetween(today, o.start.slice(0, 10)) === 0 ? 'Today!' : `${monthName(p.mo, true)} ${p.d}`}</span>
+           </li>
+         {:else}<li class="muted">No birthdays soon</li>{/each}
+       </ul>
+     </div>
++  {:else if type === 'weather'}
++    {#if wx}
++      <div class="weather">
++        <div class="wnow"><WxIcon size="1em" class="wicon" /><span class="wtemp">{wx.temp}°</span></div>
++        <span class="wtext">{wx.text}</span>
++        <span class="whl">H {wx.high}° · L {wx.low}°{#if wx.rain != null && wx.rain >= 30}<span class="wrain"><Umbrella size="1em" /> {wx.rain}%</span>{/if}</span>
++      </div>
++    {:else}
++      <div class="placeholder">{data.weather.value ? 'Weather appears once a town is set in Settings' : ''}</div>
++    {/if}
++  {:else if type === 'memories'}
++    {#if mem.length}
++      <Slideshow slides={mem} seconds={config.seconds ?? 12} fit="crop" transition="fade" captions={false} dates={false} compact {paused}
++                 onchange={(sl) => (memSlide = sl as any)} />
++      <div class="memlabel"><History size="1em" /> On this day{#if memSlide?.years_ago}&nbsp;· {memSlide.years_ago === 1 ? 'a year ago' : `${memSlide.years_ago} years ago`}{/if}</div>
++    {:else}
++      <div class="placeholder"><History size="1.6em" />No photos from this day in earlier years</div>
++    {/if}
+   {:else}
+     <div class="placeholder">Unknown widget “{type}”</div>
+   {/if}
+@@ -134,7 +171,10 @@
+   .analog { height: 100%; padding: 4%; display: grid; place-items: center; }
+   .analog :global(svg) { max-height: 100%; aspect-ratio: 1; }
+   .wtitle { font-size: 1.35em; margin-bottom: 0.7em; }
+-  .scroll { height: 100%; overflow: hidden; }
++  .scroll { height: 100%; overflow: hidden; display: flex; flex-direction: column; }
++  /* V2: an agenda shows only whole days that fit (the first day always shows) instead of cutting an event in half. */
++  .scroll :global(.agenda) { flex: 1 1 0; min-height: 0; flex-wrap: wrap; align-content: flex-start; column-gap: 100%; overflow: hidden; }
++  .scroll :global(.agenda > section) { width: 100%; }
+   .month { height: 100%; display: flex; flex-direction: column; }
+   .month .grid { flex: 1; min-height: 0; }
+   .date { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+@@ -152,5 +192,17 @@
+   .celebrations { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.7em; }
+   .celebrations li { display: flex; align-items: center; gap: 0.6em; }
+   .celebrations :global(svg) { color: var(--accent); flex: none; }
+-  .when { font-weight: 600; font-size: 0.9em; color: var(--ink-2); }
++  .when { font-weight: 600; font-size: max(0.9em, 13px); color: var(--ink-2); }
++  .years { margin-left: 0.45em; }
++  .cdnum.today { font-size: 26cqmin; }
++  .cdlabel { font-size: max(0.95rem, 7cqmin); line-height: 1.25; }
++  .weather { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 0.25em; }
++  .wnow { display: flex; align-items: center; gap: 0.18em; font-family: var(--font-display); font-size: max(2.2rem, 30cqmin); line-height: 1; }
++  .wnow :global(.wicon) { color: var(--accent); font-size: 0.8em; }
++  .wtext { font-size: max(1rem, 9cqmin); color: var(--ink); font-weight: 600; }
++  .whl { font-size: max(0.9rem, 7cqmin); color: var(--ink-2); display: flex; gap: 0.8em; align-items: center; flex-wrap: wrap; }
++  .wrain { display: inline-flex; gap: 0.25em; align-items: center; }
++  .memlabel { position: absolute; left: 0.8em; bottom: 0.8em; display: inline-flex; align-items: center; gap: 0.4em; padding: 0.35em 0.8em;
++              border-radius: var(--r-full); background: rgb(0 0 0 / 0.55); color: #fff; font-weight: 600; font-size: max(0.85rem, 5cqmin); }
++  .placeholder :global(svg) { display: block; margin: 0 auto 0.4em; color: var(--accent); }
+ </style>
+diff --git a/frontend/src/display/widgets/registry.ts b/frontend/src/display/widgets/registry.ts
+index f49bc44..b06dff8 100644
+--- a/frontend/src/display/widgets/registry.ts
++++ b/frontend/src/display/widgets/registry.ts
+@@ -22,8 +22,23 @@ export const WIDGETS: WidgetDef[] = [
+   { type: 'text', label: 'Personal message', description: 'A fixed greeting you write', defaults: { text: 'Welcome home' } },
+   { type: 'countdown', label: 'Countdown', description: 'Days until the next big day', defaults: {} },
+   { type: 'birthdays', label: 'Birthdays', description: 'Upcoming birthdays and anniversaries', defaults: {} },
++  { type: 'weather', label: 'Weather', description: 'Now, high and low, chance of rain', defaults: {} },
++  { type: 'memories', label: 'On this day', description: 'Photos taken on this date in earlier years', defaults: { seconds: 12 } },
+ ];
+ 
++/** Appearance of a widget's tile, chosen per slot (stored beside `type` as `look` and `size`). */
++export const LOOKS = [
++  { value: 'card', label: 'Card' },
++  { value: 'plain', label: 'Plain' },
++  { value: 'tint', label: 'Colour' },
++] as const;
++export const SIZES = [
++  { value: 's', label: 'Small' },
++  { value: 'm', label: 'Normal' },
++  { value: 'l', label: 'Large' },
++] as const;
++export type WidgetEntry = { type: string; config?: Record<string, any>; look?: 'card' | 'plain' | 'tint'; size?: 's' | 'm' | 'l' };
++
+ export interface LayoutDef {
+   id: string;
+   label: string;
+diff --git a/frontend/src/lib/components/Agenda.svelte b/frontend/src/lib/components/Agenda.svelte
+index 23138ae..27ef0f5 100644
+--- a/frontend/src/lib/components/Agenda.svelte
++++ b/frontend/src/lib/components/Agenda.svelte
+@@ -62,13 +62,13 @@
+ 
+ <style>
+   .agenda { display: flex; flex-direction: column; gap: 1.1em; }
+-  h3 { font-family: var(--font-ui); font-size: 0.72em; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5em; }
++  h3 { font-family: var(--font-ui); font-size: max(0.72em, 12px); font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: var(--muted); margin-bottom: 0.5em; }
+   h3.today { color: var(--accent); }
+   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.55em; }
+   button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 4px 5.2em 1fr; column-gap: 0.75em; align-items: baseline; cursor: pointer; }
+   button:disabled { cursor: default; }
+   .bar { align-self: stretch; border-radius: 2px; }
+-  .time { font-size: 0.85em; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
++  .time { font-size: max(0.85em, 13px); color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+   .title { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 0.35em; }
+   .title :global(svg) { flex: none; color: var(--accent); }
+   .title :global(.rep) { color: var(--muted); }
+diff --git a/frontend/src/lib/components/DigitalClock.svelte b/frontend/src/lib/components/DigitalClock.svelte
+index 225aa36..e91f5e6 100644
+--- a/frontend/src/lib/components/DigitalClock.svelte
++++ b/frontend/src/lib/components/DigitalClock.svelte
+@@ -30,7 +30,7 @@
+   .clock { display: flex; flex-direction: column; line-height: 1; color: inherit; }
+   .time { display: flex; align-items: baseline; font-family: var(--font-display); font-weight: 400;
+           font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.035em; }
+-  .ampm { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.06em; margin-left: 0.35em; font-size: 0.22em; opacity: 0.7; }
++  .ampm { font-family: var(--font-ui); font-weight: 600; letter-spacing: 0.06em; margin-left: 0.35em; font-size: max(0.22em, 12px); opacity: 0.7; }
+   .sec { font-size: 0.4em; opacity: 0.55; margin-left: 0.05em; }
+   .date { font-family: var(--font-ui); font-weight: 500; letter-spacing: 0.01em; color: var(--ink-2); }
+ 
+@@ -40,11 +40,14 @@
+   .large .time { font-size: 24cqmin; font-weight: 350; }
+   .large .date { font-size: 6.5cqmin; margin-top: 0.7em; }
+ 
+-  .compact .time { font-size: max(2.4rem, 26cqmin); font-weight: 420; }
++  /* V2/V6: in a wide, short card (portrait dashboards) also size by height, never smaller than before. */
++  .compact .time { font-size: max(2.4rem, 26cqmin, min(42cqh, 15cqw)); font-weight: 420; }
+   .compact .date { font-size: max(0.95rem, 7.5cqmin); margin-top: 0.45em; }
+ 
+-  .overlay { color: var(--on-photo); text-shadow: 0 2px 12px rgb(0 0 0 / 0.35); }
+-  .overlay .time { font-size: max(3rem, 11vmin); font-weight: 380; }
++  /* V4: readable across a room (was 11vmin, ~66 px at 1024x600). V5: a tight dark halo plus a soft glow keeps
++     white text legible over bright skies without a visible box. */
++  .overlay { color: var(--on-photo); text-shadow: 0 1px 2px rgb(0 0 0 / 0.55), 0 2px 18px rgb(0 0 0 / 0.5); }
++  .overlay .time { font-size: max(3.5rem, 17vmin); font-weight: 380; }
+   .overlay .date { color: var(--on-photo); opacity: 0.92; font-size: max(1rem, 2.8vmin); margin-top: 0.4em; }
+ 
+   .minimal .time { font-family: var(--font-ui); font-weight: 200; letter-spacing: -0.02em; font-size: min(18vmin, 14vw); }
+diff --git a/frontend/src/lib/components/MonthGrid.svelte b/frontend/src/lib/components/MonthGrid.svelte
+index aeb2e07..9f25158 100644
+--- a/frontend/src/lib/components/MonthGrid.svelte
++++ b/frontend/src/lib/components/MonthGrid.svelte
+@@ -62,7 +62,8 @@
+                 {#each evs.slice(0, 3) as o}
+                   <span class="ev" class:allday={o.all_day} style:--c={o.color}>{o.title}</span>
+                 {/each}
+-                {#if evs.length > 3}<span class="more">+{evs.length - 3} more</span>{/if}
++                {#if evs.length > 3}<span class="more more3">+{evs.length - 3} more</span>{/if}
++                {#if evs.length > 2}<span class="more more2">+{evs.length - 2} more</span>{/if}
+               </span>
+             {:else if evs.length}
+               <span class="dotrow">
+@@ -79,7 +80,7 @@
+ <style>
+   .month { display: flex; flex-direction: column; height: 100%; min-height: 0; container-type: size; }
+   .head { display: grid; grid-template-columns: repeat(7, 1fr); padding-bottom: 0.5em; }
+-  .head div { text-align: center; font-size: 0.72em; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
++  .head div { text-align: center; font-size: max(0.72em, 12px); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+   .weeks { flex: 1; display: grid; min-height: 0; border-top: 1px solid var(--line); }
+   .week { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--line); min-height: 0; }
+   .day {
+@@ -93,10 +94,17 @@
+   .today .num { background: var(--accent); color: var(--accent-ink); }
+   .selected { background: var(--accent-soft); }
+   .evs { display: flex; flex-direction: column; gap: 0.18em; min-height: 0; }
+-  .ev { font-size: 0.72em; line-height: 1.25; padding: 0.12em 0.4em; border-radius: 5px; white-space: nowrap; overflow: hidden;
++  /* V3: event text was 0.72em (~10-11 px at 1024x600); now at least 14 px. Short grids show two titles + "+N". */
++  .ev { font-size: max(0.9em, 14px); line-height: 1.25; padding: 0.12em 0.4em; border-radius: 5px; white-space: nowrap; overflow: hidden;
+         text-overflow: ellipsis; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 9%, transparent); }
+   .ev.allday { background: var(--c); color: #fff; border-left: 0; }
+-  .more { font-size: 0.68em; color: var(--muted); padding-left: 0.4em; }
++  .more { font-size: max(0.8em, 12px); color: var(--muted); padding-left: 0.4em; }
++  .more2 { display: none; }
++  @container (max-height: 520px) {
++    .ev:nth-child(3) { display: none; }
++    .more3 { display: none; }
++    .more2 { display: block; }
++  }
+   .dots .day { align-items: center; padding: 0.2em; }
+   .dotrow { display: flex; gap: 3px; }
+   .dot { width: 6px; height: 6px; border-radius: 50%; }
+diff --git a/frontend/src/lib/holidays.ts b/frontend/src/lib/holidays.ts
+new file mode 100644
+index 0000000..dc72322
+--- /dev/null
++++ b/frontend/src/lib/holidays.ts
+@@ -0,0 +1,34 @@
++/**
++ * Built-in holiday dates for the countdown widget (no network, no account). The list is deliberately short and
++ * US-centred (the household's calendar can add any other day as an all-day event or birthday instead).
++ */
++export interface Holiday { title: string; date: string }
++
++const pad = (n: number) => String(n).padStart(2, '0');
++/** The n-th given weekday (0 = Sunday) of a month, e.g. the 4th Thursday of November. */
++function nthWeekday(y: number, month: number, weekday: number, n: number): string {
++  const first = new Date(Date.UTC(y, month - 1, 1)).getUTCDay();
++  const day = 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
++  return `${y}-${pad(month)}-${pad(day)}`;
++}
++
++export function holidaysOf(y: number): Holiday[] {
++  return [
++    { title: "New Year's Day", date: `${y}-01-01` },
++    { title: "Valentine's Day", date: `${y}-02-14` },
++    { title: "Mother's Day", date: nthWeekday(y, 5, 0, 2) },
++    { title: "Father's Day", date: nthWeekday(y, 6, 0, 3) },
++    { title: 'Independence Day', date: `${y}-07-04` },
++    { title: 'Halloween', date: `${y}-10-31` },
++    { title: 'Thanksgiving', date: nthWeekday(y, 11, 4, 4) },
++    { title: 'Christmas Eve', date: `${y}-12-24` },
++    { title: 'Christmas', date: `${y}-12-25` },
++    { title: "New Year's Eve", date: `${y}-12-31` },
++  ];
++}
++
++/** The next holiday on or after `today` (YYYY-MM-DD). */
++export function nextHoliday(today: string): Holiday {
++  const y = Number(today.slice(0, 4));
++  return [...holidaysOf(y), ...holidaysOf(y + 1)].find((h) => h.date >= today)!;
++}
+diff --git a/frontend/src/lib/types.ts b/frontend/src/lib/types.ts
+index c50e1a6..918143d 100644
+--- a/frontend/src/lib/types.ts
++++ b/frontend/src/lib/types.ts
+@@ -227,3 +227,13 @@ export interface NetworkStatus {
+   job: { state: 'idle' | 'connecting' | 'connected' | 'failed'; ssid?: string; error?: string; code?: string };
+   managed: boolean;
+ }
++
++/** Current weather (same fields as production's app/weather.py current()). */
++export interface Weather {
++  temp: number;
++  code: number;
++  high: number;
++  low: number;
++  rain: number | null;
++  text: string;
++}

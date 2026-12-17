@@ -1,0 +1,57 @@
+# STAGED, NOT ACTIVE. Linux validation for the Pi's software stack, for Anton to review.
+# It runs only if copied to .github/workflows/ (a new CI service for this repository: needs Anton's approval).
+# Not yet run anywhere: the workstation has no Linux (no WSL or Docker), so the first run is its own test.
+#
+# Debian Trixie containers on x86-64 and on arm64 (GitHub's ubuntu-24.04-arm runners; same CPU architecture as the
+# Pi 3B+ running 64-bit Raspberry Pi OS, not the same hardware). Checks what can be checked without a Pi:
+#   - Python dependencies install from requirements.txt with Trixie's Python, and the test suite passes
+#   - the staged migrations upgrade a synthetic v8 database without changing a value (integration/rehearsal.py)
+#   - the systemd units parse (systemd-analyze verify, with the app installed at /opt/family-dashboard)
+#   - the Caddyfile is valid for Trixie's Caddy, and the shell scripts pass shellcheck
+#   - pi-setup.sh's install steps run as far as they can in a container (no systemd running, no kiosk)
+# Not covered: Chromium kiosk, touch, Wi-Fi/NetworkManager/polkit, Tailscale, memory and timing on the Pi.
+name: Linux validation (staged)
+on:
+  workflow_dispatch:
+  pull_request:
+jobs:
+  trixie:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages (as pi-setup.sh installs them, minus Chromium)
+        run: |
+          apt-get update -q
+          apt-get install -y -q python3 python3-venv curl caddy shellcheck systemd sqlite3
+      - name: App venv at the Pi's path
+        run: |
+          mkdir -p /opt && cp -a "$GITHUB_WORKSPACE" /opt/family-dashboard
+          cd /opt/family-dashboard
+          python3 -m venv .venv
+          .venv/bin/pip install -q --upgrade pip
+          .venv/bin/pip install -q -r requirements.txt -r requirements-dev.txt
+          .venv/bin/python --version
+      - name: Tests (browser tests skip without requirements-e2e.txt)
+        run: cd /opt/family-dashboard && .venv/bin/python -m pytest -q
+      - name: Migration rehearsal on synthetic data
+        run: cd /opt/family-dashboard && .venv/bin/python -m integration.rehearsal
+      - name: systemd units
+        run: |
+          id dashboard || useradd --system --no-create-home dashboard
+          cd /opt/family-dashboard
+          systemd-analyze verify deploy/systemd/*.service deploy/systemd/*.timer
+      - name: Caddy
+        run: caddy validate --config /opt/family-dashboard/deploy/caddy/Caddyfile --adapter caddyfile
+      - name: Shell scripts
+        run: shellcheck -S warning /opt/family-dashboard/scripts/*.sh
+      - name: App starts and answers on 127.0.0.1 only
+        run: |
+          cd /opt/family-dashboard
+          export DASHBOARD_DB=/tmp/ci.db
+          .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 & sleep 5
+          curl -fsS http://127.0.0.1:8000/healthz

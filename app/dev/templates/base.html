@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Dev{% endblock %} · Family Dashboard (development)</title>
+  <link rel="stylesheet" href="/dev/static/dev.css">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header class="devbar">
+    <span class="devbadge" title="These pages exist only in the dev server (app.dev.server). The Pi runs app.main:app and never serves them.">DEV</span>
+    <nav aria-label="Development tools">
+      <a href="/dev">Home</a>
+      <a href="/dev/studio">Studio</a>
+      <a href="/dev/simulator">Touchscreen simulator</a>
+      <a href="/dev/phone">Phone + display</a>
+      <a href="/dev/gallery">Gallery</a>
+      <a href="/dev/directions">Design directions</a>
+      <a href="/display" target="_blank" rel="noopener">/display ↗</a>
+    </nav>
+  </header>
+  <main class="devmain">{% block content %}{% endblock %}</main>
+  <script src="/dev/static/dev.js"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

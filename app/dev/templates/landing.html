@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Family Dashboard: development environment</h1>
+<p class="lede">Everything below runs the real app. The touchscreen and phone pages are frames around the
+real routes, and the hardware is simulated in memory, so nothing on this computer is changed.</p>
+
+<div class="cards">
+  <a class="card" href="/dev/studio">
+    <h2>Studio</h2><code>/dev/studio</code>
+    <p>Touchscreen and phone side by side. Switch between production, proposals and the reference
+      (original FamilyFrame), change resolution, direction and screen, and simulate conditions.</p>
+  </a>
+  <a class="card" href="/dev/directions">
+    <h2>Design directions</h2><code>/dev/directions</code>
+    <p>Warm, modern and photography-first directions compared screen by screen at each resolution.</p>
+  </a>
+  <a class="card" href="/dev/proposals/clock" target="_blank" rel="noopener">
+    <h2>Proposal: scalable clock</h2><code>/dev/proposals/clock</code>
+    <p>Drop-in replacement for the production clock's CSS that scales to any screen and portrait.</p>
+  </a>
+  <a class="card" href="/display" target="_blank" rel="noopener">
+    <h2>Frame display</h2><code>/display</code>
+    <p>The real kiosk page, exactly what Chromium shows on the Pi. Use your browser's fullscreen (F11).</p>
+  </a>
+  <a class="card" href="/dev/simulator">
+    <h2>Touchscreen simulator</h2><code>/dev/simulator</code>
+    <p>The display at a chosen resolution and orientation, with simulated brightness, sleep, Wi-Fi, storage,
+      temperature and power controls.</p>
+  </a>
+  <a class="card" href="/dev/phone">
+    <h2>Phone + display</h2><code>/dev/phone</code>
+    <p>The phone app at iPhone, Android, tablet or desktop size next to the live display.</p>
+  </a>
+  <a class="card" href="/dev/gallery">
+    <h2>Interface gallery</h2><code>/dev/gallery</code>
+    <p>Every existing view at once, plus a list of views that don't exist yet.</p>
+  </a>
+  <a class="card" href="/" target="_blank" rel="noopener">
+    <h2>Phone app</h2><code>/</code>
+    <p>Not built yet (Milestone 2). Today <code>/</code> redirects to <code>/display</code>.</p>
+  </a>
+  <a class="card" href="/healthz" target="_blank" rel="noopener">
+    <h2>Health check</h2><code>/healthz</code>
+    <p>The endpoint the kiosk launcher polls before opening Chromium.</p>
+  </a>
+</div>
+
+<section class="panel">
+  <h2>Simulated hardware <span class="simbadge">SIMULATED</span></h2>
+  <div id="hwsummary" class="hwsummary" aria-live="polite">Loading…</div>
+  <p class="muted">Change these from the <a href="/dev/simulator">simulator</a>. State is shared by every open window
+    and is reset when the server restarts.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  Dev.pollHardware(s => { document.getElementById("hwsummary").innerHTML = Dev.summaryHtml(s); });
+</script>
+{% endblock %}

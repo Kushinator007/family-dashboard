@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Touchscreen simulator{% endblock %}
+{% block body_class %}sim{% endblock %}
+{% block content %}
+<aside class="controls" id="controls" aria-label="Simulator controls">
+  <fieldset>
+    <legend>Screen</legend>
+    <label>Resolution
+      <select id="preset">
+        {% for p in display_presets %}<option value="{{ p.w }}x{{ p.h }}">{{ p.label }}</option>{% endfor %}
+        <option value="custom">Custom…</option>
+      </select>
+    </label>
+    <div class="row" id="customsize" hidden>
+      <label>W <input id="cw" type="number" min="200" max="4000" value="1024"></label>
+      <label>H <input id="ch" type="number" min="200" max="4000" value="600"></label>
+    </div>
+    <div class="row" role="group" aria-label="Orientation">
+      <button type="button" data-orient="landscape">Landscape</button>
+      <button type="button" data-orient="portrait">Portrait</button>
+    </div>
+    <label>Scale
+      <select id="scale">
+        <option value="fit">Fit to window</option>
+        <option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="showtouch" checked> Show touches</label>
+    <div class="row">
+      <button type="button" id="clean" title="Hide all controls (press Esc to return)">Clean display mode</button>
+      <button type="button" id="fullscreen">Fullscreen</button>
+      <button type="button" id="reload">Reload page</button>
+    </div>
+    <p class="muted" id="sizeinfo"></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Panel <span class="simbadge">SIMULATED</span></legend>
+    <label>Brightness <output id="brightout"></output>
+      <input type="range" id="brightness" min="5" max="100" step="5">
+    </label>
+    <p class="muted" id="brightnote"></p>
+    <div class="row">
+      <button type="button" id="sleep">Screen off</button>
+      <button type="button" id="wake">Screen on</button>
+    </div>
+    <p class="muted">When the screen is off, a tap on it wakes it.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Network <span class="simbadge">SIMULATED</span></legend>
+    <label class="check"><input type="checkbox" data-path="wifi.connected"> Wi-Fi connected</label>
+    <label class="check"><input type="checkbox" data-path="internet"> Internet reachable</label>
+    <label class="check"><input type="checkbox" data-path="tailscale.connected"> Tailscale connected</label>
+    <label>Join network
+      <select id="ssid"></select>
+    </label>
+    <label>Password <input id="wifipw" type="password" autocomplete="off" placeholder="any text works"></label>
+    <label class="check"><input type="checkbox" data-path="wifi_next_connect_fails"> Make next join fail</label>
+    <button type="button" id="join">Join (simulated)</button>
+    <p class="muted" id="joinresult" aria-live="polite"></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>System <span class="simbadge">SIMULATED</span></legend>
+    <label>CPU temperature °C <input type="number" data-path="cpu_temp_c" step="0.5"></label>
+    <label>Memory used MB (of 904) <input type="number" data-path="memory_used_mb"></label>
+    <label>Storage free GB <input type="number" data-path="storage_free_gb" step="0.1"></label>
+    <div class="row">
+      <button type="button" data-power="reboot">Reboot</button>
+      <button type="button" data-power="shutdown">Shut down</button>
+      <button type="button" data-power="power_on">Power on</button>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Capabilities <span class="simbadge">SIMULATED</span></legend>
+    <label class="check"><input type="checkbox" data-path="capabilities.touch"> Touch input</label>
+    <label class="check"><input type="checkbox" data-path="capabilities.brightness_control"> Software brightness</label>
+    <label class="check"><input type="checkbox" data-path="capabilities.wifi"> Wi-Fi adapter</label>
+    <label class="check"><input type="checkbox" data-path="capabilities.tailscale"> Tailscale installed</label>
+    <label class="check"><input type="checkbox" data-path="capabilities.motion_sensor"> Motion sensor fitted</label>
+    <button type="button" id="hwreset">Reset simulated hardware</button>
+  </fieldset>
+
+  <details>
+    <summary>Raw simulated state</summary>
+    <pre id="raw"></pre>
+  </details>
+</aside>
+
+<section class="stage" id="stage" aria-label="Simulated touchscreen">
+  <div class="bezel" id="bezel">
+    <div class="screen" id="screen">
+      <iframe id="frame" src="/display" title="Display at simulated resolution"></iframe>
+      <div class="overlay dim" id="dim"></div>
+      <div class="overlay off" id="off" hidden><span>Screen off (simulated). Tap to wake.</span></div>
+      <div class="overlay notice" id="powernotice" hidden><span id="powertext"></span></div>
+      <div class="overlay touches" id="touches"></div>
+    </div>
+  </div>
+  <div class="statusline" id="statusline" aria-live="polite"></div>
+  <button type="button" class="exitclean" id="exitclean">Exit clean mode (Esc)</button>
+</section>
+{% endblock %}
+{% block scripts %}<script src="/dev/static/simulator.js"></script>{% endblock %}

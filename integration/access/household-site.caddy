@@ -1,0 +1,27 @@
+# STAGED (proposal A1). Appended to deploy/caddy/Caddyfile at adoption; not used on the Pi yet.
+#
+# The shared household website, for phones signed in to Tailscale, at home or away:
+#     https://famdash.<tailnet>.ts.net
+# * Certificate: Caddy asks tailscaled for a real certificate for the *.ts.net name. Needs HTTPS
+#   certificates enabled in the Tailscale admin console and TS_PERMIT_CERT_UID=caddy in
+#   /etc/default/tailscaled. No CA profile on the phones.
+# * The tailnet name is set in Caddy's environment (FD_TAILNET, e.g. "tail1234" from the admin
+#   console), so it stays out of Git.
+# * Same two locks as the admin site: Caddy answers only Tailscale addresses and overwrites the
+#   marker header; the app checks the marker *and* the real Tailscale client address.
+# * No Funnel, no port forwarding: the name resolves only inside the tailnet (MagicDNS).
+https://famdash.{$FD_TAILNET}.ts.net {
+	tls {
+		get_certificate tailscale
+	}
+	@tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	handle @tailnet {
+		encode gzip
+		reverse_proxy 127.0.0.1:8000 {
+			header_up X-Dashboard-Via tailnet
+		}
+	}
+	handle {
+		respond "Forbidden" 403
+	}
+}

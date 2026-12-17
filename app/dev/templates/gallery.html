@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Gallery{% endblock %}
+{% block content %}
+<h1>Interface gallery</h1>
+<p class="lede">Each tile is a real route of the production app with the dev demo data, rendered at its native
+size and scaled down. Phone tiles sign in as a demo user first. Dashed tiles explain views that are reached another
+way. The original FamilyFrame's screens are in the <a href="/dev/studio">Studio</a> and
+<a href="/dev/directions">Design directions</a>.</p>
+{% for group, items in groups.items() %}
+<h2>{{ group }}</h2>
+<div class="gallery">
+  {% for item in items %}
+  {% if item.url %}
+  <figure class="tile">
+    <div class="thumb" data-w="{{ item.w }}" data-h="{{ item.h }}">
+      <iframe src="{{ item.src }}" width="{{ item.w }}" height="{{ item.h }}" title="{{ item.title }}" loading="lazy" tabindex="-1"></iframe>
+    </div>
+    <figcaption><a href="{{ item.src }}" target="_blank" rel="noopener">{{ item.title }}</a>
+      <span class="muted">{{ item.w }} × {{ item.h }}</span>
+      {% if item.note %}<br><span class="muted">{{ item.note }}</span>{% endif %}</figcaption>
+  </figure>
+  {% else %}
+  <figure class="tile missing">
+    <div class="thumb empty"><span>{{ item.title }}</span></div>
+    <figcaption>{{ item.title }}<br><span class="muted">{{ item.missing }}</span></figcaption>
+  </figure>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script>
+  function fit() {
+    document.querySelectorAll(".thumb[data-w]").forEach(t => {
+      const w = +t.dataset.w, h = +t.dataset.h, s = t.clientWidth / w;
+      t.style.height = (h * s) + "px";
+      t.firstElementChild.style.transform = `scale(${s})`;
+    });
+  }
+  addEventListener("resize", fit); fit();
+</script>
+{% endblock %}
