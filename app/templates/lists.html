@@ -2,8 +2,8 @@
 {% block title %}Lists{% endblock %}
 {% block body %}
 <main>
-  {% set active = "lists" %}{% include "_nav.html" %}
-
+  {% set active = page %}{% include "_nav.html" %}
+  {% if page == "messages" %}
   <h1 id="messages">Message to the screen</h1>
   <form method="post" action="/messages" class="msg-form">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
@@ -25,6 +25,7 @@
   </ul>
   {% endif %}
 
+  {% else %}
   <h1>Lists</h1>
   <p class="hint">Shared lists. The first two shown on screen appear beside the notes in Notes mode; tap an item on the screen to tick it.</p>
   {% for l in lists %}
@@ -73,6 +74,7 @@
     </div>
     <button class="primary" type="submit">Create list</button>
   </form>
+  {% endif %}
   {% endif %}
 </main>
 {% endblock %}

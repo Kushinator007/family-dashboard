@@ -10,7 +10,8 @@ change it only when Anton decides something new. Specs for each mode's content s
 - Important reminders: bold text with a red "!" in front; no colour change.
 
 ## Wall screen organisation (Anton, 2026-12-17)
-- **Landing page = Home**: the six family cards (clock, photo, coming up, list, sticky notes, month by default;
+- **Landing page = Home**: the six family cards (clock, photo, coming up, weather, sticky notes, month by default,
+  weather replacing the list on 2026-12-17;
   chosen in Settings & admin → Home screen). This replaced the earlier clock-and-reminders dashboard (2026-12-17).
 - A **dock** sits centred along the bottom of every screen: Home, Theater, Clock, Reminders, Notes, Messages,
   Calendar, Health. A tap switches the screen (once touch works); phones can do the same.
@@ -37,8 +38,17 @@ change it only when Anton decides something new. Specs for each mode's content s
 - **No tab bar.** The phone's landing page (`/screen`) is a card with what's on the wall now (minutes until it goes
   back to Home, **Back to Home**) and then only tiles: Theater, Clock, Reminders, Notes, Messages, Calendar, Health,
   and **Settings & admin**. Every other page has a "‹ back" link to the tile it came from.
-- **Settings & admin** holds Home screen management (the six cards, the dock setting), schedules, night mode,
-  photo interval, weather, and the admin page link (admins over Tailscale).
+- **Settings & admin** holds Home screen management (the six cards, the dock setting), schedules, night mode and the
+  admin page link (admins over Tailscale). Photo and weather settings live on their own tile pages (Anton, 2026-12-17).
+- Tiles: Theater, Clock, Reminders, Notes, Messages, Calendar, Weather, Health, Settings & admin.
+- The status card says "Showing on the wall screen" / "Not on the wall screen" and the clock time when the wall goes
+  back to Home by itself, instead of a countdown.
+- **Theater page**: pick the Home screen photo (one photo on Home's photo card); choose **One photo** or
+  **Slideshow** for Theater; tap photos to pick the static photo or the slideshow photos (up to 5); slide change every
+  **30 sec, 1 min or 5 min**; upload photos straight into the slideshow. "Manage all photos" keeps fit and delete.
+- **Notes page**: make a sticky note and a new list right there; links to edit all notes and all lists.
+  Messages has its own page (`/messages`).
+- **Weather page**: current weather, town and °F/°C.
 - Each mode has its own page (`/screen/<mode>`) with **Start** / **Stop** and that mode's options. Options so far:
   Theater: photo interval and theater album; Clock: timer and stopwatch; other modes link to where their content is
   edited. Anton decides which

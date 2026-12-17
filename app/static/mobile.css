@@ -141,3 +141,16 @@ main a { color: inherit; }
 .big-time small { font-size: 14px; color: var(--red); font-weight: 600; }
 .chips-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .chips-form .chip { padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 600; }
+.big-time small.plain { color: inherit; font-weight: 400; font-size: 18px; }
+/* Theater page: photo pickers and segmented buttons. */
+.pick-grid { list-style: none; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pick-grid form { margin: 0; }
+.pick { position: relative; display: block; width: 100%; padding: 0; border: 3px solid transparent; border-radius: 10px; background: none; overflow: hidden; }
+.pick img { display: block; width: 100%; aspect-ratio: 1024 / 600; object-fit: cover; }
+.pick.on { border-color: var(--red); }
+.pick .mark { position: absolute; top: 4px; right: 4px; min-width: 22px; height: 22px; border-radius: 11px; background: var(--red); color: #fff; font-size: 13px; font-weight: 700; line-height: 22px; text-align: center; padding: 0 4px; }
+.seg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
+.seg button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 600; }
+.seg button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.seg-label { width: 100%; font-size: 14px; opacity: .65; }
+.dropzone { border: 2px dashed var(--line); border-radius: 14px; padding: 16px; text-align: center; }

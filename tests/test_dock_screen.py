@@ -69,9 +69,9 @@ def test_phone_screen_pages(users):
         login(c)
         assert c.get("/", follow_redirects=False).headers["location"] == "/screen"
         page = c.get("/screen").text
-        assert "On the screen now" in page and 'href="/screen/clock"' in page
+        assert "Wall screen" in page and 'href="/screen/clock"' in page
         page = c.get("/screen/clock").text
-        assert "Start" in page and "Not showing" in page
+        assert "Start" in page and "Not on the wall screen" in page
         r = c.post("/screen-mode", data={"mode": "clock", "back": "/screen/clock", "csrf_token": csrf(c)},
                    follow_redirects=False)
         assert r.headers["location"] == "/screen/clock?saved=1"
@@ -170,3 +170,77 @@ def test_phone_home_has_tiles_and_no_tab_bar(users):
         r = c.post("/screen/options", data={"dock": "show", "back": "/settings", "csrf_token": csrf(c)},
                    follow_redirects=False)
         assert r.headers["location"] == "/settings?saved=1#dock"
+
+
+def test_weather_page_saves_only_weather(users, monkeypatch):
+    from app import weather
+    monkeypatch.setattr(weather, "geocode", lambda place: {"place": "Pittsburgh, PA", "lat": "40.4", "lon": "-80"})
+    monkeypatch.setattr(weather, "refresh", lambda conn: None)
+    with phone_client() as c:
+        login(c)
+        assert 'href="/weather"' in c.get("/screen").text
+        assert 'name="place"' in c.get("/weather").text and 'name="place"' not in c.get("/settings").text
+        r = c.post("/settings", data={"section": "weather", "place": "Pittsburgh", "units": "C", "csrf_token": csrf(c)},
+                   follow_redirects=False)
+        assert r.headers["location"].startswith("/weather?saved=1")
+        c.post("/settings", data={"section": "weather", "place": "Nowhere", "csrf_token": "wrong"})
+    with db.get_conn() as conn:
+        s = settings.get_all(conn)
+    assert s["weather_place"] == "Pittsburgh, PA" and s["units"] == "C" and s["night_start"] == "22:00"
+
+
+def test_night_section_keeps_weather_and_photos(users):
+    with db.get_conn() as conn:
+        settings.put(conn, weather_place="Town", photo_minutes="0.5")
+    with phone_client() as c:
+        login(c)
+        c.post("/settings", data={"section": "night", "night_start": "21:00", "night_end": "06:00", "csrf_token": csrf(c)})
+    with db.get_conn() as conn:
+        s = settings.get_all(conn)
+    assert s["night_start"] == "21:00" and s["weather_place"] == "Town" and s["photo_minutes"] == "0.5"
+
+
+def test_notes_tile_makes_notes_and_lists_and_messages_page(users):
+    with phone_client() as c:
+        login(c)
+        page = c.get("/screen/notes").text
+        assert 'action="/notes"' in page and 'action="/lists"' in page
+        c.post("/notes", data={"body": "Hello", "color": "yellow", "csrf_token": csrf(c)})
+        c.post("/lists", data={"name": "Groceries", "kind": "shopping", "color": "sage", "csrf_token": csrf(c)})
+        page = c.get("/screen/notes").text
+        assert "Sticky notes (1)" in page and "Lists (1)" in page
+        msgs = c.get("/messages").text
+        assert 'action="/messages"' in msgs and "New list" not in msgs
+        assert 'action="/messages"' not in c.get("/lists").text
+
+
+def _photo_ids(n):
+    from app import photos
+    with db.get_conn() as conn:
+        return [conn.execute("INSERT INTO photos (filename, width, height) VALUES (?, 10, 10)", (f"p{i}.jpg",)).lastrowid
+                for i in range(n)]
+
+
+def test_theater_page_home_static_and_slideshow(users):
+    from app import photos
+    a, b, c3 = _photo_ids(3)
+    with phone_client() as c:
+        login(c)
+        page = c.get("/screen/photo").text
+        assert "Home screen photo" in page and 'name="album" value="theater"' in page and "30 sec" in page
+        tok = csrf(c)
+        c.post("/screen/photo", data={"action": "home", "photo_id": b, "csrf_token": tok})
+        c.post("/screen/photo", data={"action": "slide", "photo_id": a, "csrf_token": tok})
+        c.post("/screen/photo", data={"action": "slide", "photo_id": c3, "csrf_token": tok})
+        c.post("/screen/options", data={"photo_minutes": "0.5", "back": "/screen/photo", "csrf_token": tok})
+        with db.get_conn() as conn:
+            assert photos.album_ids(conn, "background") == [b] and photos.album_ids(conn, "theater") == [a, c3]
+            assert settings.get_all(conn)["photo_minutes"] == "0.5"
+        c.post("/screen/photo", data={"action": "static", "photo_id": c3, "csrf_token": tok})
+        c.post("/screen/photo", data={"action": "home", "photo_id": a, "csrf_token": "wrong"})
+    with db.get_conn() as conn:
+        s = settings.get_all(conn)
+        assert s["theater_style"] == "static" and photos.album_ids(conn, "theater")[0] == c3
+        assert photos.album_ids(conn, "background") == [b]
+    with kiosk_client() as k:
+        assert [p["url"] for p in k.get("/display/photos.json?album=theater").json()["photos"]] == ["/media/photos/p2.jpg"]

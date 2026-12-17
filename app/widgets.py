@@ -19,7 +19,7 @@ WIDGETS = {
     "countdown": "Countdown to the next holiday or event",
     "onthisday": "On this day (photo from a year ago)",
 }
-DEFAULT_LAYOUT = ["clock", "photo", "agenda", "list", "notes", "month"]
+DEFAULT_LAYOUT = ["clock", "photo", "agenda", "weather", "notes", "month"]  # Anton, 2026-12-17: weather instead of the list
 SLOTS = 6
 
 

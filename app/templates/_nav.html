@@ -1,7 +1,7 @@
 {# Phone pages (Anton, 2026-12-17): no tab bar. Home is a grid of tiles (/screen); every other page has a back link. #}
 {% set back = {"tasks": ("/screen/reminders", "Reminders"), "calendar": ("/screen/calendar", "Calendar"),
-               "notes": ("/screen/notes", "Notes"), "lists": ("/screen/notes", "Notes"), "photos": ("/screen/photo", "Theater"),
-               "settings": ("/screen", "Home"), "mode": ("/screen", "Home")} %}
+               "notes": ("/screen/notes", "Notes"), "lists": ("/screen/notes", "Notes"), "messages": ("/screen/messages", "Messages"), "photos": ("/screen/photo", "Theater"),
+               "settings": ("/screen", "Home"), "weather": ("/screen", "Home"), "mode": ("/screen", "Home")} %}
 <nav class="topbar">
   {% if active in back %}<a class="back" href="{{ back[active][0] }}">‹ {{ back[active][1] }}</a>{% else %}<span class="brand">Family</span>{% endif %}
   <form method="post" action="/logout">

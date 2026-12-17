@@ -21,11 +21,13 @@ DEFAULTS = {
     "clock_timer_total": "",
     "clock_sw_start": "",        # stopwatch: unix time it was started (empty = paused/stopped)
     "clock_sw_acc": "",          # stopwatch: seconds counted before the last pause
+    "theater_style": "slideshow",  # Theater: "static" (one photo) or "slideshow" (album_theater, photo_minutes)
     "dock": "auto",              # dock on the wall screen: auto (hidden in theater), show, hide (app/modes.py)
     "album_theater": "",         # comma-separated photo ids for photo mode, max 5 (empty = all photos)          # unix time a full-screen mode was chosen (auto-return after 30 min)
 }
 PHOTO_MINUTES = {"0.5": "Every 30 seconds", "1": "Every minute", "5": "Every 5 minutes", "15": "Every 15 minutes",
                  "60": "Every hour", "1440": "Once a day"}
+THEATER_INTERVALS = {"0.5": "30 sec", "1": "1 min", "5": "5 min"}   # Anton, 2026-12-17
 NIGHT_DIM = {"60": "A little dim", "82": "Dim", "95": "Nearly off"}
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 

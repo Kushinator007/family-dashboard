@@ -57,7 +57,7 @@
   </form>
 
   <form method="post" action="/settings">
-    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="section" value="night">
 
     <h2>Night mode</h2>
     <label class="inline"><input type="checkbox" name="night_enabled" value="1" {% if s.night_enabled == "1" %}checked{% endif %}>
@@ -71,24 +71,8 @@
     </label>
     <p class="hint">While dimmed, tap the screen once to brighten it for a minute.</p>
 
-    <h2>Photos</h2>
-    <label>Change the photo
-      <select name="photo_minutes">{% for k, label in PHOTO_MINUTES.items() %}<option value="{{ k }}" {% if k == s.photo_minutes %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    </label>
-
-    <h2>Weather</h2>
-    <label>Town <input name="place" value="{{ s.weather_place }}" placeholder="e.g. Brooklyn, New York" maxlength="100" autocomplete="off"></label>
-    <div class="row2">
-      <label class="inline"><input type="radio" name="units" value="F" {% if s.units != "C" %}checked{% endif %}> °F</label>
-      <label class="inline"><input type="radio" name="units" value="C" {% if s.units == "C" %}checked{% endif %}> °C</label>
-    </div>
-    {% if weather %}<p class="hint">Now: {{ weather.temp }}°{{ s.units }} {{ weather.text }}, high {{ weather.high }}° low {{ weather.low }}°.</p>
-    {% elif s.weather_place and weather_error %}<p class="hint">Weather not available yet ({{ weather_error[:80] }}). It retries every 30 minutes.</p>
-    {% elif not s.weather_place %}<p class="hint">Leave empty to hide the weather.</p>{% endif %}
-
     <button class="primary" type="submit">Save</button>
   </form>
-  <p class="hint">Weather by <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
   {% if session.role == "admin" and request.headers.get("x-dashboard-via") == "tailnet" %}
   <h2>Admin</h2>
   <a class="bigbtn" href="/admin">System status, updates and accounts ›</a>

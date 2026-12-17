@@ -3,7 +3,7 @@ Specs for each mode: docs/MODES.md. A mode marked ready=False shows a simple pla
 
 MODES = {
     "dashboard": {"label": "Home", "hint": "Six family cards you choose: clock, photo, calendar, lists...", "ready": True},
-    "photo":     {"label": "Photos", "hint": "Theater album, full screen", "ready": True},
+    "photo":     {"label": "Theater", "hint": "One photo or a slideshow across the whole screen", "ready": True},
     "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": True},
     "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": True},
     "notes":     {"label": "Notes & lists", "hint": "Noticeboard of sticky notes and shared lists", "ready": True},
