@@ -92,3 +92,22 @@ On a freshly flashed card: install as in sections 3-4, copy the backup files ove
 | Power problems | `vcgencmd get_throttled` (want `throttled=0x0`) |
 | Leave kiosk to use the desktop | plug in a keyboard, Alt+F4 closes Chromium (it relaunches in 3 s); `ssh famdash` and `mv ~/.config/labwc/autostart ~/autostart.off` then reboot to disable |
 | Boot drops to `(initramfs)` | first boot was interrupted; re-flash the card |
+
+## Household access over Tailscale (decision A1, v0.14)
+
+Phones on Tailscale open `https://famdash.<tailnet>.ts.net` and are signed in automatically as the shared
+"Household" person (no password; normal session + CSRF). The home-Wi-Fi site and its CA stay as a fallback.
+`/admin` still needs the admin password and stays on `:8090`.
+
+One-time setup (Anton):
+1. Tailscale admin console → **DNS**: MagicDNS on, then **Enable HTTPS** (certificates for `*.ts.net`).
+2. Admin console → Machines → `famdash` → **Share…**, invite each parent's Tailscale account (they install the
+   Tailscale app on their iPhones and accept). Sharing gives them only this machine.
+3. On the Pi, one line at a time (`tailXXXX` is the part of the machine name before `.ts.net`):
+   - `echo 'FD_TAILNET=tailXXXX' | sudo tee /etc/family-dashboard/tailnet.env`
+   - `/opt/family-dashboard/scripts/deploy.sh`
+4. On each iPhone: Tailscale app → Settings → **VPN On Demand** on, then open the address in Safari and
+   Add to Home Screen.
+
+Revoke a phone: remove the share or the device in the Tailscale admin console.
+Optional tighter policy: `integration/access/tailnet-policy.example.hujson` (parents: port 443 only).

@@ -146,7 +146,8 @@ Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 37
 ## FamilyFrame integration (approved 2026-12-17)
 - [x] Anton approved A1, A2, I1-I7, D1-D4 (see DECISIONS.md)
 - [ ] Zach merges `main` (v0.12.1) into `familyframe-dev`
-- [ ] A-1 Tailscale household access (Zach's PR, Anton deploys)
+- [x] Zach's branch merged into main; his migrations adopted as 010-014 (2026-12-17)
+- [x] v0.14: A-1 Tailscale household access switched on (Anton: Tailscale steps in DEPLOYMENT.md); Linux CI active
 - [ ] Pi benchmark + 24 h soak (needs the Pi)
 - [ ] I-1a schema migrations 009-013 (rehearse on a backup copy first)
 - [x] v0.13: Clock, Calendar, Photo (theater albums), Notes modes built in this app after FamilyFrame's screenshots; phone mode switch

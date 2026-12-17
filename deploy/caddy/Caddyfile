@@ -24,6 +24,7 @@ https://famdash.local {
 	reverse_proxy 127.0.0.1:8000 {
 		# Marks the request as coming from the LAN; overwrites any client-sent value.
 		header_up X-Dashboard-Via lan
+		header_up -X-Dashboard-Site
 	}
 }
 
@@ -35,9 +36,15 @@ http://:8090 {
 	handle @tailnet {
 		reverse_proxy 127.0.0.1:8000 {
 			header_up X-Dashboard-Via tailnet
+			header_up -X-Dashboard-Site
 		}
 	}
 	handle {
 		respond "Forbidden" 403
 	}
 }
+
+# Household site (decision A1): https://famdash.<tailnet>.ts.net for phones on Tailscale, no password.
+# Written by scripts/pi-setup.sh only when /etc/family-dashboard/tailnet.env sets FD_TAILNET, so the
+# tailnet name stays out of Git. See docs/DEPLOYMENT.md "Household access over Tailscale".
+import /etc/caddy/sites/*.caddy

@@ -33,7 +33,10 @@ def verify_password(password: str, stored: str) -> bool:
         return False
     if scheme != "scrypt":
         return False
-    digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), dklen=32, **_SCRYPT)
+    try:
+        digest = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt_hex), dklen=32, **_SCRYPT)
+    except ValueError:      # damaged hash (Zach's review): refuse instead of crashing
+        return False
     return hmac.compare_digest(digest.hex(), digest_hex)
 
 

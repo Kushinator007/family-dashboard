@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from app import notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -122,7 +122,28 @@ def via_tailnet(request: Request) -> bool:
 
 
 def via_https(request: Request) -> bool:
-    return request.headers.get(LAN_HEADER) == "lan" or request.url.scheme == "https"
+    return (request.headers.get(LAN_HEADER) == "lan" or request.url.scheme == "https"
+            or via_household_site(request))
+
+
+SITE_HEADER = "x-dashboard-site"
+HOUSEHOLD_NAME = "Household"
+
+
+def via_household_site(request: Request) -> bool:
+    """Caddy's household site (https://famdash.<tailnet>.ts.net, Tailscale addresses only) adds
+    X-Dashboard-Site: household; the other sites strip it. Decision A1 (2026-12-17)."""
+    return request.headers.get(SITE_HEADER) == "household" and via_tailnet(request)
+
+
+def household_user_id(conn) -> int:
+    """The shared, non-login "Household" person phones use over Tailscale. Can never sign in with a password."""
+    row = conn.execute("SELECT id FROM users WHERE name = ?", (HOUSEHOLD_NAME,)).fetchone()
+    uid = row["id"] if row else conn.execute(
+        "INSERT INTO users (name, role, password_hash, color) VALUES (?, 'family', '!', '#e53935')",
+        (HOUSEHOLD_NAME,)).lastrowid
+    conn.execute("UPDATE users SET disabled = 1 WHERE id = ?", (uid,))
+    return uid
 
 
 def require_local(request: Request) -> None:
@@ -146,7 +167,9 @@ def check_csrf(session, token: str | None) -> None:
 
 
 def family_members(conn):
-    return conn.execute("SELECT id, name, color FROM users ORDER BY name").fetchall()
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(users)")}
+    hidden = " WHERE disabled = 0" if "disabled" in cols else ""
+    return conn.execute(f"SELECT id, name, color FROM users{hidden} ORDER BY name").fetchall()
 
 
 def assignee_or_none(conn, value: str | None) -> int | None:
@@ -633,7 +656,17 @@ def healthz() -> dict:
 # ---------- login ----------
 
 @app.get("/login", response_class=HTMLResponse)
-def login_form(request: Request) -> HTMLResponse:
+def login_form(request: Request) -> Response:
+    if via_household_site(request):
+        # A1: a phone on the household site with no session is signed in as the shared Household person.
+        with db.get_conn() as conn:
+            if auth.load_session(conn, request.cookies.get(auth.COOKIE_NAME)) is None:
+                token = auth.create_session(conn, household_user_id(conn))
+                tasks.audit(conn, None, "tailnet", "household-login", request.client.host if request.client else "?")
+                response = RedirectResponse("/tasks", status_code=303)
+                response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
+                                    httponly=True, samesite="lax", secure=True)
+                return response
     with db.get_conn() as conn:
         members = family_members(conn)
     return templates.TemplateResponse(request, "login.html", {"members": members, "error": None})

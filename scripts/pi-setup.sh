@@ -46,8 +46,23 @@ install -m 644 deploy/systemd/family-dashboard-calsync.service deploy/systemd/fa
 systemctl daemon-reload
 systemctl enable --now family-dashboard-calsync.timer family-dashboard-backup.timer family-dashboard-weather.timer
 
-echo "==> Caddy (HTTPS for phones on the LAN)"
+echo "==> Caddy (HTTPS for phones on the LAN; household site over Tailscale if configured)"
 install -m 644 deploy/caddy/Caddyfile /etc/caddy/Caddyfile
+install -d -m 755 /etc/caddy/sites
+FD_TAILNET=""
+[ -f /etc/family-dashboard/tailnet.env ] && . /etc/family-dashboard/tailnet.env
+if [[ "$FD_TAILNET" =~ ^[a-z0-9-]+$ ]]; then
+  sed "s/__TAILNET__/$FD_TAILNET/" deploy/caddy/household.caddy.template > /etc/caddy/sites/household.caddy
+  # Let Caddy ask tailscaled for the *.ts.net certificate.
+  if ! grep -q '^TS_PERMIT_CERT_UID=caddy' /etc/default/tailscaled 2>/dev/null; then
+    echo 'TS_PERMIT_CERT_UID=caddy' >> /etc/default/tailscaled
+    systemctl restart tailscaled
+    sleep 3
+  fi
+  echo "    household site: https://famdash.$FD_TAILNET.ts.net"
+else
+  rm -f /etc/caddy/sites/household.caddy
+fi
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null
 systemctl enable caddy >/dev/null
 systemctl reload-or-restart caddy
