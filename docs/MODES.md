@@ -5,6 +5,9 @@
 > source (`pi-display-ui`) wasn't available, so Anton chose to build them here now; FamilyFrame's screens can replace
 > them later under I2/I3. Health is still a placeholder. Any phone switches modes from Settings → Screen.
 
+> **Dock and phone pages (2026-12-17):** a dock along the bottom of the screen switches modes with a tap, and each
+> mode has a phone page with Start/Stop at `/screen/<mode>`. New modes: Reminders and Messages. Layout rules: `docs/DESIGN.md`.
+
 The wall screen shows one **mode** at a time. **Dashboard** is the usual screen (clock, weather, events, reminders).
 Admins (Anton, Zach) switch modes on the admin page (`/admin` → *Screen mode*, over Tailscale). The screen follows within ~10 s.
 
@@ -26,7 +29,7 @@ Admins (Anton, Zach) switch modes on the admin page (`/admin` → *Screen mode*,
 - Night dimming and reminder pop-ups appear over every mode (Anton confirmed).
 - Theme everywhere: black and white with red accents ("!", overdue, shared family events). Person colors:
   set per account with `app.manage set-color` (Anton purple, Mom orange, Dad green, Zach blue).
-- Switching is phone-only for now (touch isn't working on the temporary monitor); on-screen buttons later.
+- Switching: the phone's Screen pages, or the dock on the screen itself (`POST /display/mode`, kiosk only via `require_local`).
 
 ## Photo mode (`photo`)
 Anton: full-screen slideshow or a single constant photo, taking over the whole screen.

@@ -1,26 +1,38 @@
 {% extends "modes/_base.html" %}
 {% block content %}
-<main class="calmode">
-  <header>
+{# Calendar mode (Anton, 2026-12-17): the month on the left (big title, small dates, dots in the person's colour),
+   today and what's coming up on the right. Calendar events only, no reminders. #}
+<main class="calmode split">
+  <section class="cal-month">
     <h1>{{ month_name }} <span class="yr">{{ year }}</span></h1>
-    <span class="clock" id="clock">--:--</span><span class="date" id="date" hidden></span>
-  </header>
-  {% set max_chips = 3 if weeks|length > 5 else 4 %}
-  <table>
-    <thead><tr>{% for w in weekdays %}<th>{{ w }}</th>{% endfor %}</tr></thead>
-    <tbody>
-      {% for week in weeks %}<tr style="height: {{ (100 / weeks|length) | round(2) }}%">
-        {% for c in week %}
-        <td class="{% if c.other %}other{% endif %}{% if c.today %} today{% endif %}">
-          <span class="num">{{ c.day }}</span>
-          {% for e in c.events[:max_chips] %}
-          <span class="chip{% if not e.all_day %} timed{% endif %}" style="--c: {{ e.color }}">{{ e.title }}</span>
+    <table>
+      <thead><tr>{% for w in weekdays %}<th>{{ w[:1] }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for week in weeks %}<tr>
+          {% for c in week %}
+          <td class="{% if c.other %}other{% endif %}{% if c.today %} today{% endif %}">
+            <span class="num">{{ c.day }}</span>
+            <span class="dots">{% for e in c.events[:3] %}<i style="background: {{ e.color }}"></i>{% endfor %}</span>
+          </td>
           {% endfor %}
-          {% if c.events|length > max_chips %}<span class="more">+{{ c.events|length - max_chips }} more</span>{% endif %}
-        </td>
-        {% endfor %}
-      </tr>{% endfor %}
-    </tbody>
-  </table>
+        </tr>{% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="cal-side">
+    <header class="cal-today">
+      <div><div class="dow">{{ today_date.strftime("%A") }}</div><div class="mon">{{ today_date.strftime("%B") }}</div></div>
+      <div class="big">{{ today_date.day }}</div>
+    </header>
+    <div class="cal-list">
+      {% if not upcoming %}<p class="w-empty">Nothing on the calendar in the next two weeks.</p>{% endif %}
+      {% set ns = namespace(day="") %}
+      {% for e in upcoming %}
+        {% if e.day_label != ns.day %}<div class="cal-day{% if e.day == today_date %} is-today{% endif %}">{{ e.day_label | upper }}</div>{% set ns.day = e.day_label %}{% endif %}
+        <div class="cal-ev" style="--c: {{ e.color }}"><span class="what">{{ e.title }}</span><span class="when">{{ e.time_label or "All day" }}{% if e.owner %} · {{ e.owner }}{% endif %}</span></div>
+      {% endfor %}
+    </div>
+    <span class="clock" id="clock" hidden></span><span class="date" id="date" hidden></span>
+  </section>
 </main>
 {% endblock %}

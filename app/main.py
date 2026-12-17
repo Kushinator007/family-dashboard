@@ -15,10 +15,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import lists, messages, notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
+from app import clocktools, schedules, widgets, lists, messages, notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 LOCAL_HOSTS = {"127.0.0.1", "::1"}
 # Caddy (deploy/caddy/Caddyfile) sets this header on every request it forwards from the
 # LAN, overwriting any client-supplied value. Requests without it come from the Pi itself.
@@ -183,7 +183,7 @@ def assignee_or_none(conn, value: str | None) -> int | None:
 
 @app.get("/", include_in_schema=False)
 def root(request: Request) -> RedirectResponse:
-    return RedirectResponse("/display" if is_local(request) else "/tasks", status_code=303)
+    return RedirectResponse("/display" if is_local(request) else "/screen", status_code=303)
 
 
 def _display_context(conn) -> dict:
@@ -192,8 +192,8 @@ def _display_context(conn) -> dict:
         "events": calendar.agenda(conn, date.today(), 3)[:5],
         "weather": weather.current(conn),
         "units": settings.get_all(conn)["units"],
-        "open": open_all[:8],
-        "open_more": max(0, len(open_all) - 8),
+        "open": open_all[:6],
+        "open_more": max(0, len(open_all) - 6),
         "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), date.today().isoformat())[:6],
         "today": date.today().isoformat(),
     }
@@ -205,20 +205,97 @@ def display(request: Request) -> HTMLResponse:
     with db.get_conn() as conn:
         mode = modes.current(conn)
         if mode == "dashboard":
-            ctx = _display_context(conn)
+            ctx = widgets.context(conn)   # Home = the six family cards (Anton, 2026-12-17)
         elif mode == "calendar":
-            ctx = calendar.month_view(conn, date.today())
+            ctx = {**calendar.month_view(conn, date.today()), "upcoming": calendar.agenda(conn, date.today(), 14)[:9],
+                   "today_date": date.today()}
         elif mode == "notes":
             ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS,
                    "lists": lists.all_lists(conn, display_only=True)[:2]}
+        elif mode == "clock":
+            ctx = {"cities": clocktools.CITIES, "timer_minutes": clocktools.TIMER_MINUTES}
+        elif mode == "reminders":
+            ctx = _reminders_context(conn)
+        elif mode == "messages":
+            ctx = {"msgs": _recent_messages(conn)}
         else:
             ctx = {}
-    if mode == "dashboard" or not modes.MODES[mode]["ready"]:
-        name = "display.html" if mode == "dashboard" else "modes/placeholder.html"
+        dock = settings.get_all(conn)["dock"]
+    if mode == "dashboard":
+        name = "modes/family.html"
+    elif not modes.MODES[mode]["ready"]:
+        name = "modes/placeholder.html"
     else:
         name = f"modes/{mode}.html"
     return templates.TemplateResponse(request, name, {"version": VERSION, "mode": mode,
-                                                      "mode_info": modes.MODES[mode], **ctx})
+                                                      "mode_info": modes.MODES[mode],
+                                                      **dock_context(dock, mode), **ctx})
+
+
+def dock_context(dock_setting: str, mode: str) -> dict:
+    """What the dock partial (_dock.html) needs: the buttons and whether it shows on this screen."""
+    return {"mode": mode, "dock_on": modes.dock_visible(dock_setting, mode),
+            "dock_items": [(k, modes.DOCK_LABELS.get(k, modes.MODES[k]["label"])) for k in modes.DOCK]}
+
+
+def _reminders_context(conn) -> dict:
+    today = date.today().isoformat()
+    open_all = tasks.open_tasks(conn, today)
+    return {"open": open_all[:7], "open_more": max(0, len(open_all) - 7),
+            "done_today": tasks.checked_list(conn, tasks.local_midnight_utc(), today)[:2],
+            "later": tasks.upcoming(conn, today)[:6], "today": today}
+
+
+def _recent_messages(conn) -> list:
+    active_ids = {m["id"] for m in messages.active(conn)}
+    rows = conn.execute("SELECT m.*, u.color AS color FROM messages m LEFT JOIN users u ON u.id = m.created_by "
+                        "ORDER BY m.created_at DESC, m.id DESC LIMIT 6").fetchall()
+    return [dict(r, live=r["id"] in active_ids) for r in rows]
+
+
+@app.get("/display/reminders", response_class=HTMLResponse)
+def display_reminders(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = _reminders_context(conn)
+    return templates.TemplateResponse(request, "modes/_reminders_list.html", ctx)
+
+
+@app.get("/display/messages", response_class=HTMLResponse)
+def display_messages(request: Request) -> HTMLResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        ctx = {"msgs": _recent_messages(conn)}
+    return templates.TemplateResponse(request, "modes/_messages_list.html", ctx)
+
+
+@app.get("/display/clock/state.json")
+def display_clock_state(request: Request) -> JSONResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        return JSONResponse(clocktools.state(conn))
+
+
+@app.post("/display/clock")
+def display_clock_action(request: Request, action: str = Form(""), minutes: str = Form("")) -> JSONResponse:
+    """Timer and stopwatch buttons on the screen (kiosk only)."""
+    require_local(request)
+    if action not in clocktools.ACTIONS:
+        return JSONResponse({"error": "unknown action"}, status_code=400)
+    with db.get_conn() as conn:
+        st = clocktools.act(conn, action, minutes)
+        tasks.audit(conn, None, "kiosk", "clock-" + action, minutes)
+    return JSONResponse(st)
+
+
+@app.post("/display/mode")
+def display_switch_mode(request: Request, mode: str = Form("")) -> Response:
+    """A tap on the screen's dock. Kiosk only (require_local), like the other kiosk taps; htmx reloads the page."""
+    require_local(request)
+    with db.get_conn() as conn:
+        chosen = modes.set_mode(conn, mode)
+        tasks.audit(conn, None, "kiosk", "screen-mode", chosen)
+    return Response(status_code=204, headers={"HX-Refresh": "true"})
 
 
 @app.get("/display/mode.json")
@@ -279,7 +356,8 @@ def display_toggle(request: Request, task_id: int) -> HTMLResponse:
         tasks.toggle(conn, task_id, None)
         tasks.audit(conn, None, "kiosk", "toggle", task_id)
         ctx = _display_context(conn)
-    return templates.TemplateResponse(request, "_display_tasks.html", ctx)
+    # Reminders mode swaps nothing and reloads its own list on this event (no inline script: CSP).
+    return templates.TemplateResponse(request, "_display_tasks.html", ctx, headers={"HX-Trigger": "tasks-changed"})
 
 
 @app.post("/api/v1/display/ping", status_code=204)
@@ -295,6 +373,8 @@ def display_photos(request: Request, album: str = "background") -> JSONResponse:
     require_local(request)
     with db.get_conn() as conn:
         items = [{"url": f"/media/photos/{p['filename']}", "fit": p["fit"]} for p in photos.for_screen(conn, album)]
+        if album == "theater" and settings.get_all(conn)["theater_style"] == "static":
+            items = items[:1]
     return JSONResponse({"photos": items})
 
 
@@ -358,67 +438,236 @@ def settings_page(request: Request, saved: int = 0, error: str = "") -> HTMLResp
         wx = weather.current(conn)
         wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
         current_mode = modes.current(conn)
+        family_layout = widgets.layout(conn)
+        sched = schedules.all_schedules(conn)
     return templates.TemplateResponse(request, "settings.html", {
-        "modes": modes.MODES, "current_mode": current_mode,
+        "modes": modes.MODES, "current_mode": current_mode, "family_layout": family_layout,
+        "WIDGETS": widgets.WIDGETS, "schedules": sched, "DAYS": schedules.DAYS,
         "PHOTO_MINUTES": settings.PHOTO_MINUTES, "NIGHT_DIM": settings.NIGHT_DIM,
+        "DOCK_SETTINGS": modes.DOCK_SETTINGS,
         "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
         "saved": saved, "error": error[:200]})
 
 
 @app.post("/screen-mode")
-def phone_set_mode(request: Request, mode: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
-    """Any household phone may switch the screen (Anton, 2026-12-17)."""
+def phone_set_mode(request: Request, mode: str = Form(""), back: str = Form(""),
+                   csrf_token: str = Form("")) -> RedirectResponse:
+    """Any household phone may switch the screen (Anton, 2026-12-17). Start = that mode, Stop = the dashboard."""
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         chosen = modes.set_mode(conn, mode)
         tasks.audit(conn, session["user_id"], "phone", "screen-mode", chosen)
+    if back == "/screen" or (back.startswith("/screen/") and back[8:] in modes.MODES):
+        return RedirectResponse(back + "?saved=1", status_code=303)
     return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+# ---------- screen pages (phones): a Home page for the dashboard, one page per mode (docs/DESIGN.md) ----------
+
+SCREEN_OPTIONS = {"dock": modes.DOCK_SETTINGS, "photo_minutes": settings.PHOTO_MINUTES}
+
+
+def _screen_context(conn, session) -> dict:
+    s = settings.get_all(conn)
+    current = modes.current(conn)
+    try:
+        left = int(float(s["mode_set_at"]) + modes.RETURN_AFTER - time.time())
+    except ValueError:
+        left = 0
+    return {"session": session, "s": s, "modes": modes.MODES, "current_mode": current,
+            "dock_items": dock_context(s["dock"], current)["dock_items"],
+            "minutes_left": max(0, left // 60 + 1) if current != modes.DEFAULT and left > 0 else 0,
+            "return_at": _hm12(time.strftime("%H:%M", time.localtime(time.time() + left)))
+                         if current != modes.DEFAULT and left > 0 else "",
+            "DOCK_SETTINGS": modes.DOCK_SETTINGS, "PHOTO_MINUTES": settings.PHOTO_MINUTES,
+            "clock": clocktools.state(conn), "timer_minutes": clocktools.TIMER_MINUTES,
+            "note_colors": notes.COLORS, "note_count": len(notes.active(conn)),
+            "list_kinds": lists.KINDS, "list_colors": lists.COLORS, "list_count": len(lists.all_lists(conn)),
+            "theater_count": len(photos.album_ids(conn, "theater")), "photo_count": len(photos.all_photos(conn)),
+            "all_photos": photos.all_photos(conn), "theater_ids": photos.album_ids(conn, "theater"),
+            "home_ids": photos.album_ids(conn, "background"), "album_max": photos.ALBUM_MAX,
+            "THEATER_INTERVALS": settings.THEATER_INTERVALS}
+
+
+@app.get("/screen", response_class=HTMLResponse)
+def screen_home(request: Request, saved: int = 0) -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        ctx = _screen_context(conn, session)
+    return templates.TemplateResponse(request, "screen.html", {**ctx, "saved": saved})
+
+
+@app.get("/screen/{mode}")
+def screen_mode_page(request: Request, mode: str, saved: int = 0, added: int = 0, failed: str = "",
+                     album: str = "") -> Response:
+    if mode not in modes.MODES or mode == modes.DEFAULT:
+        return RedirectResponse("/screen", status_code=303)
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        ctx = _screen_context(conn, session)
+    return templates.TemplateResponse(request, "screen_mode.html", {**ctx, "mode": mode, "m": modes.MODES[mode],
+                                                                    "saved": saved, "added": added,
+                                                                    "failed": failed[:300], "album_full": album == "full"})
+
+
+@app.post("/screen/clock/control")
+def phone_clock_control(request: Request, action: str = Form(""), minutes: str = Form(""),
+                        csrf_token: str = Form("")) -> RedirectResponse:
+    """Timer and stopwatch from the phone's Clock page."""
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        if action in clocktools.ACTIONS:
+            clocktools.act(conn, action, minutes)
+            tasks.audit(conn, session["user_id"], "phone", "clock-" + action, minutes)
+    return RedirectResponse("/screen/clock?saved=1", status_code=303)
+
+
+@app.post("/screen/photo")
+def phone_theater(request: Request, action: str = Form(""), photo_id: int = Form(0), style: str = Form(""),
+                  csrf_token: str = Form("")) -> RedirectResponse:
+    """Theater page: the Home photo, static photo or slideshow photos (docs/DESIGN.md)."""
+    msg = ""
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        known = photo_id and conn.execute("SELECT 1 FROM photos WHERE id = ?", (photo_id,)).fetchone()
+        if action == "home" and known:
+            settings.put(conn, album_background=str(photo_id))
+        elif action == "style" and style in ("static", "slideshow"):
+            settings.put(conn, theater_style=style)
+        elif action == "static" and known:
+            ids = photos.album_ids(conn, "theater")
+            settings.put(conn, theater_style="static",
+                         album_theater=",".join(map(str, [photo_id] + [i for i in ids if i != photo_id][:photos.ALBUM_MAX - 1])))
+        elif action == "slide" and known:
+            msg = photos.toggle_album(conn, "theater", photo_id)
+        else:
+            return RedirectResponse("/screen/photo", status_code=303)
+        tasks.audit(conn, session["user_id"], "phone", "theater-" + action, photo_id or style)
+    return RedirectResponse("/screen/photo?saved=1" + ("&album=full" if msg == "full" else ""), status_code=303)
+
+
+@app.post("/screen/options")
+async def save_screen_options(request: Request) -> RedirectResponse:
+    """Per-mode options on the screen pages. Only whitelisted settings; others are left as they are."""
+    form = await request.form()
+    back = str(form.get("back", "/screen"))
+    if back == "/settings":
+        back = "/settings#dock"
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, str(form.get("csrf_token", "")))
+        values = {k: str(form[k]) for k, allowed in SCREEN_OPTIONS.items() if k in form and str(form[k]) in allowed}
+        if values:
+            settings.put(conn, **values)
+            tasks.audit(conn, session["user_id"], "phone", "screen-options", ",".join(sorted(values)))
+    if back == "/settings#dock":
+        return RedirectResponse("/settings?saved=1#dock", status_code=303)
+    if not (back == "/screen" or (back.startswith("/screen/") and back[8:] in modes.MODES)):
+        back = "/screen"
+    return RedirectResponse(back + "?saved=1", status_code=303)
+
+
+@app.post("/family-layout")
+def save_family_layout(request: Request, slot0: str = Form(""), slot1: str = Form(""), slot2: str = Form(""),
+                       slot3: str = Form(""), slot4: str = Form(""), slot5: str = Form(""),
+                       csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        widgets.set_layout(conn, [slot0, slot1, slot2, slot3, slot4, slot5])
+        tasks.audit(conn, session["user_id"], "phone", "family-layout")
+    return RedirectResponse("/settings?saved=1#family", status_code=303)
+
+
+@app.post("/schedules")
+async def add_schedule(request: Request) -> RedirectResponse:
+    form = await request.form()
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, str(form.get("csrf_token", "")))
+        days = [int(d) for d in form.getlist("days") if str(d).isdigit()]
+        sid = schedules.create(conn, str(form.get("name", "")), days, str(form.get("start", "")),
+                               str(form.get("end", "")), str(form.get("mode", "")))
+        if sid:
+            tasks.audit(conn, session["user_id"], "phone", "schedule-add", sid)
+    err = "" if sid else "&error=Pick+at+least+one+day+and+different+start+and+end+times."
+    return RedirectResponse(f"/settings?saved={1 if sid else 0}{err}#schedules", status_code=303)
+
+
+@app.post("/schedules/{sid}")
+def edit_schedule(request: Request, sid: int, action: str = Form("toggle"), csrf_token: str = Form("")) -> RedirectResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        (schedules.delete if action == "delete" else schedules.toggle)(conn, sid)
+        tasks.audit(conn, session["user_id"], "phone", f"schedule-{action}", sid)
+    return RedirectResponse("/settings#schedules", status_code=303)
 
 
 @app.post("/settings")
 def save_settings(request: Request, night_enabled: str = Form(""), night_start: str = Form(""),
                   night_end: str = Form(""), place: str = Form(""), units: str = Form("F"),
-                  photo_minutes: str = Form("5"), night_dim: str = Form("82"),
+                  photo_minutes: str = Form("5"), night_dim: str = Form("82"), section: str = Form("all"),
                   csrf_token: str = Form("")) -> RedirectResponse:
+    """section: "night" (Settings & admin), "weather" (the Weather tile's page) or "all" (older form)."""
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         old = settings.get_all(conn)
     error = ""
-    values = {"night_enabled": "1" if night_enabled else "0", "units": "C" if units == "C" else "F",
-              "photo_minutes": photo_minutes if photo_minutes in settings.PHOTO_MINUTES else "5",
-              "night_dim": night_dim if night_dim in settings.NIGHT_DIM else "82"}
-    start, end = settings.valid_hhmm(night_start), settings.valid_hhmm(night_end)
-    if start and end:
-        values.update(night_start=start, night_end=end)
-    else:
-        error = "Night hours must look like 22:00."
-    place = place.strip()
-    if not place:
-        values.update(weather_place="", weather_lat="", weather_lon="")
-    elif place != old["weather_place"]:
-        try:
-            found = weather.geocode(place)   # network call outside the DB transaction
-        except Exception:
-            found, error = None, "Couldn't look up that town right now; try again in a minute."
-        if found:
-            values.update(weather_place=found["place"], weather_lat=found["lat"], weather_lon=found["lon"])
-        elif not error:
-            error = f"Couldn't find a town called “{place[:60]}”. Try adding the state, e.g. “Springfield, Illinois”."
+    values: dict[str, str] = {}
+    if section in ("night", "all"):
+        values.update(night_enabled="1" if night_enabled else "0",
+                      night_dim=night_dim if night_dim in settings.NIGHT_DIM else "82")
+        start, end = settings.valid_hhmm(night_start), settings.valid_hhmm(night_end)
+        if start and end:
+            values.update(night_start=start, night_end=end)
+        else:
+            error = "Night hours must look like 22:00."
+    if section == "all":
+        values["photo_minutes"] = photo_minutes if photo_minutes in settings.PHOTO_MINUTES else "5"
+    if section in ("weather", "all"):
+        values["units"] = "C" if units == "C" else "F"
+        place = place.strip()
+        if not place:
+            values.update(weather_place="", weather_lat="", weather_lon="")
+        elif place != old["weather_place"]:
+            try:
+                found = weather.geocode(place)   # network call outside the DB transaction
+            except Exception:
+                found, error = None, "Couldn't look up that town right now; try again in a minute."
+            if found:
+                values.update(weather_place=found["place"], weather_lat=found["lat"], weather_lon=found["lon"])
+            elif not error:
+                error = f"Couldn't find a town called “{place[:60]}”. Try adding the state, e.g. “Springfield, Illinois”."
     with db.get_conn() as conn:
         settings.put(conn, **values)
-        tasks.audit(conn, session["user_id"], "phone", "settings")
+        tasks.audit(conn, session["user_id"], "phone", "settings-" + section)
         changed = (values.get("weather_lat", old["weather_lat"]) != old["weather_lat"]
-                   or values["units"] != old["units"])
+                   or values.get("units", old["units"]) != old["units"])
         if changed:
             weather.clear(conn)
     if changed:
         with db.get_conn() as conn:
             weather.refresh(conn)
     from urllib.parse import urlencode
-    return RedirectResponse("/settings?" + urlencode({"saved": 0 if error else 1, "error": error}),
-                            status_code=303)
+    page = "/weather" if section == "weather" else "/settings"
+    return RedirectResponse(page + "?" + urlencode({"saved": 0 if error else 1, "error": error}), status_code=303)
+
+
+@app.get("/weather", response_class=HTMLResponse)
+def weather_page(request: Request, saved: int = 0, error: str = "") -> HTMLResponse:
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        s = settings.get_all(conn)
+        wx = weather.current(conn)
+        wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
+    return templates.TemplateResponse(request, "weather.html", {
+        "session": session, "s": s, "weather": wx, "weather_error": wx_err["error"] if wx_err else None,
+        "saved": saved, "error": error[:200]})
 
 
 # ---------- photos (phones upload; kiosk and logged-in phones view) ----------
@@ -457,7 +706,8 @@ def photos_page(request: Request, added: int = 0, failed: str = "") -> HTMLRespo
 
 @app.post("/photos")
 async def upload_photos(request: Request, files: list[UploadFile] = File(default=[]),
-                        csrf_token: str = Form("")) -> RedirectResponse:
+                        album: str = Form(""), csrf_token: str = Form("")) -> RedirectResponse:
+    """album="theater" (from the Theater page): new photos join the slideshow and the page returns there."""
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
@@ -471,12 +721,15 @@ async def upload_photos(request: Request, files: list[UploadFile] = File(default
             with db.get_conn() as conn:
                 pid = photos.save(conn, raw, session["user_id"])
                 tasks.audit(conn, session["user_id"], "phone", "photo-upload", pid)
+                if album == "theater":
+                    photos.toggle_album(conn, "theater", pid)   # stays out if the slideshow is full
+                    settings.put(conn, theater_style="slideshow")
             added += 1
         except photos.PhotoError as exc:
             failed.append(f"{(f.filename or 'photo')[:40]}: {exc}")
     from urllib.parse import urlencode
-    return RedirectResponse("/photos?" + urlencode({"added": added, "failed": "; ".join(failed)}),
-                            status_code=303)
+    page = "/screen/photo" if album == "theater" else "/photos"
+    return RedirectResponse(page + "?" + urlencode({"added": added, "failed": "; ".join(failed)}), status_code=303)
 
 
 @app.post("/photos/{photo_id}/fit")
@@ -531,8 +784,13 @@ def display_list_toggle(request: Request, item_id: int) -> HTMLResponse:
     return templates.TemplateResponse(request, "modes/_lists_column.html", ctx)
 
 
+@app.get("/messages", response_class=HTMLResponse)
+def messages_page(request: Request) -> HTMLResponse:
+    return lists_page(request, page="messages")
+
+
 @app.get("/lists", response_class=HTMLResponse)
-def lists_page(request: Request) -> HTMLResponse:
+def lists_page(request: Request, page: str = "lists") -> HTMLResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
         items = lists.all_lists(conn)
@@ -541,7 +799,7 @@ def lists_page(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "lists.html", {
         "session": session, "lists": items, "kinds": lists.KINDS, "colors": lists.COLORS,
         "max_lists": lists.MAX_LISTS, "messages": sent, "live": live,
-        "styles": messages.STYLES, "durations": messages.DURATIONS})
+        "styles": messages.STYLES, "durations": messages.DURATIONS, "page": page if page == "messages" else "lists"})
 
 
 @app.post("/lists")
@@ -598,7 +856,7 @@ def messages_send(request: Request, text: str = Form(""), style: str = Form("ban
         mid = messages.create(conn, text, style, hours, session["user_id"], session["name"])
         if mid:
             tasks.audit(conn, session["user_id"], "phone", "message-send", mid)
-    return RedirectResponse("/lists#messages", status_code=303)
+    return RedirectResponse("/messages", status_code=303)
 
 
 @app.post("/messages/{message_id}/remove")
@@ -607,7 +865,7 @@ def messages_remove(request: Request, message_id: int, csrf_token: str = Form(""
         session = current_session(request, conn)
         check_csrf(session, csrf_token)
         messages.dismiss(conn, message_id)
-    return RedirectResponse("/lists#messages", status_code=303)
+    return RedirectResponse("/messages", status_code=303)
 
 
 @app.get("/notes", response_class=HTMLResponse)
@@ -778,7 +1036,7 @@ def login_form(request: Request) -> Response:
             if auth.load_session(conn, request.cookies.get(auth.COOKIE_NAME)) is None:
                 token = auth.create_session(conn, household_user_id(conn))
                 tasks.audit(conn, None, "tailnet", "household-login", request.client.host if request.client else "?")
-                response = RedirectResponse("/tasks", status_code=303)
+                response = RedirectResponse("/screen", status_code=303)
                 response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
                                     httponly=True, samesite="lax", secure=True)
                 return response
@@ -805,7 +1063,7 @@ def login(request: Request, name: str = Form(...), password: str = Form(...)) ->
         auth.clear_failures(client)
         token = auth.create_session(conn, user["id"])
         tasks.audit(conn, user["id"], "phone", "login")
-    response = RedirectResponse("/admin" if via_tailnet(request) else "/tasks", status_code=303)
+    response = RedirectResponse("/admin" if via_tailnet(request) else "/screen", status_code=303)
     response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
                         httponly=True, samesite="lax", secure=via_https(request))
     return response

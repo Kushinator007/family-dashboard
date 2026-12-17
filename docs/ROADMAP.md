@@ -102,6 +102,14 @@
 - [x] 75 automated tests
 - [ ] Installed; Zach made admin and given Tailscale access
 
+## Design session: dock and phone Screen pages (branch `feature/family-dashboard-schedules`, not merged)
+- [x] Dock along the bottom of every wall screen; tap switches mode; hide setting (default hidden in Theater)
+- [x] New full-screen modes: Reminders, Messages
+- [x] Phone landing page `/screen` + one page per mode with Start/Stop and options
+- [x] Design decisions recorded in `docs/DESIGN.md`
+- [ ] Anton's further layout and in-mode control choices
+- [ ] Dock memory check and touch test on the Pi (ROADOM)
+
 ## Next: one mode per thread/PR, in this order (docs/MODES.md)
 1. Clock mode  2. Photo mode + albums  3. Calendar mode  4. Notes mode  5. Health placeholders
 ## Development environment and FamilyFrame integration (branch `familyframe-dev`, not on the Pi)

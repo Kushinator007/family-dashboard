@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Weather{% endblock %}
+{% block body %}
+<main>
+  {% set active = "weather" %}{% include "_nav.html" %}
+  <h1>Weather</h1>
+  {% if saved %}<p class="ok">Saved. The screen picks this up within a few minutes.</p>{% endif %}
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  {% if weather %}<p class="big-time">{{ weather.temp }}°{{ s.units }} <small class="plain">{{ weather.text }}</small></p>
+    <p class="hint">High {{ weather.high }}°, low {{ weather.low }}°{% if weather.rain is not none %}, {{ weather.rain }}% rain{% endif %}. Shown on the Home screen's weather card.</p>
+  {% elif s.weather_place and weather_error %}<p class="hint">Weather not available yet ({{ weather_error[:80] }}). It retries every 30 minutes.</p>{% endif %}
+  <form method="post" action="/settings">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="section" value="weather">
+    <label>Town <input name="place" value="{{ s.weather_place }}" placeholder="e.g. Brooklyn, New York" maxlength="100" autocomplete="off"></label>
+    <div class="row2">
+      <label class="inline"><input type="radio" name="units" value="F" {% if s.units != "C" %}checked{% endif %}> °F</label>
+      <label class="inline"><input type="radio" name="units" value="C" {% if s.units == "C" %}checked{% endif %}> °C</label>
+    </div>
+    {% if not s.weather_place %}<p class="hint">Leave the town empty to hide the weather.</p>{% endif %}
+    <button class="primary" type="submit">Save</button>
+  </form>
+  <p class="hint">Weather by <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
+</main>
+{% endblock %}

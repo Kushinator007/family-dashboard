@@ -1,17 +1,42 @@
 {% extends "modes/_base.html" %}
 {% block content %}
-<main class="clockmode">
-  <svg class="analog" viewBox="-100 -100 200 200" aria-hidden="true">
-    <circle r="96" class="face"/>
-    {% for i in range(60) %}<line class="{{ 'tick-h' if i % 5 == 0 else 'tick-m' }}" x1="0" y1="{{ -86 if i % 5 == 0 else -90 }}" x2="0" y2="-94" transform="rotate({{ i * 6 }})"/>{% endfor %}
-    <text class="num" x="0" y="-62">12</text><text class="num" x="66" y="5">3</text>
-    <text class="num" x="0" y="72">6</text><text class="num" x="-66" y="5">9</text>
-    <line id="hand-h" class="hand-h" x1="0" y1="8" x2="0" y2="-48"/>
-    <line id="hand-m" class="hand-m" x1="0" y1="10" x2="0" y2="-74"/>
-    <line id="hand-s" class="hand-s" x1="0" y1="16" x2="0" y2="-82"/>
-    <circle r="3.5" class="hub"/>
-  </svg>
-  <div class="digital"><span class="clock" id="clock">--:--</span><span class="date" id="date"></span></div>
+{# Clock mode (Anton, 2026-12-17): big analog clock on the left; three world clocks and a timer/stopwatch on the right. #}
+<main class="clockmode split">
+  <section class="clock-left">
+    <svg class="analog" viewBox="-100 -100 200 200" aria-hidden="true">
+      <circle r="96" class="face"/>
+      {% for i in range(60) %}<line class="{{ 'tick-h' if i % 5 == 0 else 'tick-m' }}" x1="0" y1="{{ -86 if i % 5 == 0 else -90 }}" x2="0" y2="-94" transform="rotate({{ i * 6 }})"/>{% endfor %}
+      <text class="num" x="0" y="-62">12</text><text class="num" x="66" y="5">3</text>
+      <text class="num" x="0" y="72">6</text><text class="num" x="-66" y="5">9</text>
+      <line id="hand-h" class="hand-h" x1="0" y1="8" x2="0" y2="-48"/>
+      <line id="hand-m" class="hand-m" x1="0" y1="10" x2="0" y2="-74"/>
+      <line id="hand-s" class="hand-s" x1="0" y1="16" x2="0" y2="-82"/>
+      <circle r="3.5" class="hub"/>
+    </svg>
+    <div class="digital"><span class="clock" id="clock">--:--</span><span class="date" id="date"></span></div>
+  </section>
+  <section class="clock-right">
+    {% for name, tz in cities %}
+    <div class="city" data-tz="{{ tz }}">
+      <div class="city-top"><span class="city-name">{{ name }}</span><span class="city-off"></span></div>
+      <div class="city-bottom"><span class="city-time">--:--</span><span class="city-day"></span></div>
+    </div>
+    {% endfor %}
+    <div class="tools" id="tools" data-minutes="{{ timer_minutes | join(',') }}">
+      <div class="tools-idle">
+        <button class="tool-btn" data-show="presets">Timer</button>
+        <button class="tool-btn" data-act="sw-start">Stopwatch</button>
+      </div>
+      <div class="tools-presets" hidden>
+        {% for m in timer_minutes %}<button class="preset" data-act="timer" data-min="{{ m }}">{{ m if m < 60 else "1h" }}{% if m < 60 %}<small>m</small>{% endif %}</button>{% endfor %}
+        <button class="preset back" data-show="idle">✕</button>
+      </div>
+      <div class="tools-run" hidden>
+        <span class="tool-label"></span><span class="tool-time">0:00</span>
+        <span class="tool-actions"></span>
+      </div>
+    </div>
+  </section>
 </main>
 {% endblock %}
-{% block scripts %}<script src="/static/analog.js"></script>{% endblock %}
+{% block scripts %}<script src="/static/analog.js"></script><script src="/static/worldclock.js"></script>{% endblock %}

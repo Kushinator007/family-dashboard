@@ -44,7 +44,7 @@ def test_tailnet_phone_is_signed_in_without_a_form(users):
         r = c.get("/tasks", follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/login"
         r = c.get("/login", follow_redirects=False)
-        assert r.status_code == 303 and r.headers["location"] == "/tasks"
+        assert r.status_code == 303 and r.headers["location"] == "/screen"
         cookie = r.headers["set-cookie"].lower()
         assert "httponly" in cookie and "samesite=lax" in cookie and "secure" in cookie
         page = c.get("/tasks")

@@ -2,35 +2,55 @@
 Specs for each mode: docs/MODES.md. A mode marked ready=False shows a simple placeholder screen."""
 
 MODES = {
-    "dashboard": {"label": "Dashboard", "hint": "Clock, weather, events and reminders (the usual screen)", "ready": True},
-    "photo":     {"label": "Photos", "hint": "Theater album, full screen", "ready": True},
+    "dashboard": {"label": "Home", "hint": "Six family cards you choose: clock, photo, calendar, lists...", "ready": True},
+    "photo":     {"label": "Theater", "hint": "One photo or a slideshow across the whole screen", "ready": True},
     "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": True},
     "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": True},
-    "notes":     {"label": "Notes", "hint": "Noticeboard of sticky notes", "ready": True},
+    "notes":     {"label": "Notes & lists", "hint": "Noticeboard of sticky notes and shared lists", "ready": True},
+    "reminders": {"label": "Reminders", "hint": "Today's reminders, full screen", "ready": True},
+    "messages":  {"label": "Messages", "hint": "Recent family messages, full screen", "ready": True},
     "health":    {"label": "Health", "hint": "Steps, heart rate, strain (placeholders for now)", "ready": False},
 }
 DEFAULT = "dashboard"
+# The dock along the bottom of the wall screen (docs/DESIGN.md): Home first, then the full-screen modes.
+DOCK = ["dashboard", "photo", "clock", "reminders", "notes", "messages", "calendar", "health"]
+DOCK_LABELS = {"dashboard": "Home", "photo": "Theater", "notes": "Notes"}
+DOCK_SETTINGS = {"auto": "Show, but hide in Theater", "show": "Always show", "hide": "Hide (tap the bottom edge to show)"}
+
+
+def dock_visible(setting: str, mode: str) -> bool:
+    if setting == "hide":
+        return False
+    if setting == "show":
+        return True
+    return mode != "photo"
 RETURN_AFTER = 30 * 60  # seconds a full-screen mode stays before the screen goes back to the dashboard
 
 
 def valid(mode: str | None) -> str:
+    # "family" was the 6-card screen before it became Home (2026-12-17); old schedules land on Home.
     return mode if mode in MODES else DEFAULT
 
 
 def current(conn, now: float | None = None) -> str:
-    """The mode to show now. Full-screen modes fall back to the dashboard after RETURN_AFTER."""
+    """The mode to show now: a mode picked on a phone holds for RETURN_AFTER, then the active schedule
+    (app/schedules.py) decides, and outside every schedule it's the dashboard."""
     import time
-    from app import settings
+    from app import schedules, settings
     cfg = settings.get_all(conn)
-    mode = valid(cfg["screen_mode"])
-    if mode != DEFAULT:
-        try:
-            set_at = float(cfg["mode_set_at"])
-        except ValueError:
-            set_at = 0.0
-        if (now if now is not None else time.time()) - set_at >= RETURN_AFTER:
-            settings.put(conn, screen_mode=DEFAULT)
-            mode = DEFAULT
+    try:
+        set_at = float(cfg["mode_set_at"])
+    except ValueError:
+        set_at = 0.0
+    t = now if now is not None else time.time()
+    picked = valid(cfg["screen_mode"])
+    if t - set_at < RETURN_AFTER:
+        return picked
+    from datetime import datetime
+    scheduled = schedules.active_mode(conn, datetime.fromtimestamp(t))
+    mode = valid(scheduled) if scheduled else DEFAULT
+    if picked != mode:
+        settings.put(conn, screen_mode=mode)
     return mode
 
 

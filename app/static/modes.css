@@ -78,3 +78,154 @@
 .listcard li.done { opacity: .45; text-decoration: line-through; }
 .listcard .box { width: 18px; height: 18px; border: 2px solid #888; border-radius: 50%; flex: none; font-size: 12px; text-align: center; line-height: 16px; }
 .listcard li.more { opacity: .55; font-size: 14px; }
+
+/* Family dashboard (after FamilyFrame's "Family dashboard"): 3x2 cards. */
+.familymode { height: 100%; display: grid; grid-template-columns: 1fr 1.4fr 1fr; grid-template-rows: 1fr 1fr; gap: 14px;
+  padding: 14px 14px 26px; box-sizing: border-box; }
+.familymode .card { background: #121212; border-radius: 18px; padding: 16px 20px; overflow: hidden; position: relative; min-height: 0; }
+.familymode .card-photo, .familymode .card-onthisday { padding: 0; }
+.familymode h3 { margin: 0 0 8px; font-size: 21px; font-weight: 500; }
+.familymode h3 .yr { opacity: .5; font-weight: 300; }
+.w-empty { opacity: .5; font-size: 16px; }
+.w-clock { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.w-clock .clock { font-size: 66px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+.w-clock .date { font-size: 19px; margin-top: 10px; opacity: .85; }
+.w-photo { position: absolute; inset: 0; background: #000 center / cover no-repeat; }
+.w-tag { position: absolute; left: 12px; bottom: 12px; background: rgba(0,0,0,.65); padding: 5px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.w-day { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; opacity: .6; margin: 8px 0 3px; }
+.w-day:first-of-type { color: #e53935; opacity: 1; }
+.w-ev { display: grid; grid-template-columns: 4px 74px 1fr; gap: 10px; font-size: 15px; padding: 3px 0; align-items: center; }
+.w-ev i { height: 18px; border-radius: 2px; }
+.w-ev .t { opacity: .8; font-size: 13px; }
+.w-month { width: 100%; border-collapse: collapse; table-layout: fixed; text-align: center; }
+.w-month th { font-size: 10px; opacity: .55; font-weight: 600; padding-bottom: 3px; }
+.w-month td { font-size: 14px; padding: 3px 0; border-top: 1px solid #222; position: relative; }
+.w-month td.other span { opacity: .3; }
+.w-month td.today span { background: #e53935; border-radius: 50%; display: inline-block; width: 24px; line-height: 24px; }
+.w-month td i { position: absolute; left: 50%; bottom: 1px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; }
+.w-lh { border-bottom: 2px solid var(--lc); padding-bottom: 6px; display: flex; justify-content: space-between; align-items: baseline; }
+.w-lh .left { font-size: 12px; opacity: .6; }
+.w-list { list-style: none; padding: 0; margin: 0; }
+.w-list li { font-size: 16px; padding: 7px 0; border-bottom: 1px solid #222; display: flex; gap: 10px; align-items: center; }
+.w-list li.done { opacity: .45; text-decoration: line-through; }
+.w-list .box { width: 16px; height: 16px; border: 2px solid #888; border-radius: 50%; flex: none; font-size: 11px; text-align: center; line-height: 14px; }
+.w-list .t { margin-left: auto; opacity: .7; font-size: 13px; }
+.w-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: 100%; }
+.w-notes .sticky { min-height: 0; max-height: none; padding: 10px 12px; }
+.w-notes .sticky p { font-size: 15px; }
+.w-weather { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+.w-weather .big { font-size: 72px; font-weight: 300; line-height: 1; }
+.w-weather .desc { font-size: 22px; margin-top: 6px; }
+.w-weather .hl { opacity: .75; margin-top: 6px; }
+.w-count { height: 100%; display: flex; flex-direction: column; justify-content: center; font-size: 17px; }
+.w-count .icon { opacity: .6; }
+.w-count .big { font-size: 84px; font-weight: 300; line-height: 1.05; color: #fff; }
+.w-count b { color: #e53935; }
+
+/* Room for the dock (docs/DESIGN.md) in each full-screen mode. */
+body.dock-on .calmode, body.dock-on .notesmode, body.dock-on .remmode, body.dock-on .msgmode { padding-bottom: 78px; }
+body.dock-on .familymode { padding-bottom: 74px; }
+body.dock-on .clockmode { padding-bottom: 64px; }
+body.dock-on .clockmode .analog { height: 62vh; width: 62vh; }
+body.dock-on .placeholder { padding-bottom: 64px; box-sizing: border-box; }
+
+/* Reminders mode: today's list big on the left, "Later" on the right. Important = bold with a red "!". */
+.remmode { height: 100%; display: flex; flex-direction: column; padding: 18px 28px 30px; box-sizing: border-box; }
+.remmode header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+.remmode h1 { font-size: 40px; font-weight: 500; margin: 0; }
+.remmode header .clock { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.remmode .cols { flex: 1; display: flex; gap: 24px; min-height: 0; }
+.remmode .now { flex: 1.8; overflow: hidden; }
+.remmode .later { flex: 1; background: #121212; border-radius: 18px; padding: 14px 18px; overflow: hidden; }
+.remmode .later h2 { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: 1.4px; opacity: .6; text-transform: uppercase; }
+.remmode .now ul, .remmode .later ul { list-style: none; margin: 0; padding: 0; }
+.remmode .now li { display: flex; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid #222; font-size: 27px; }
+.remmode .now li .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remmode .now li.important .title { font-weight: 700; }
+.remmode .now li.done .title { text-decoration: line-through; opacity: .45; }
+.remmode .later li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid #222; font-size: 17px; }
+.remmode .later li .title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remmode .later li .due { font-size: 14px; }
+.remmode .later li i { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
+
+/* Messages mode: the newest message large, earlier ones in a column. Sender in their colour. */
+.msgmode { height: 100%; display: flex; flex-direction: column; padding: 18px 28px 30px; box-sizing: border-box; }
+.msgmode header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
+.msgmode h1 { font-size: 40px; font-weight: 500; margin: 0; }
+.msgmode header .clock { font-size: 40px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.msgmode .cols { flex: 1; display: flex; gap: 24px; min-height: 0; }
+.msgmode .latest { flex: 1.7; background: #121212; border-radius: 20px; padding: 26px 30px; display: flex; flex-direction: column;
+  justify-content: center; border-left: 6px solid var(--c, #e53935); overflow: hidden; }
+.msgmode .latest .text { font-size: 44px; font-weight: 600; line-height: 1.2; margin: 0; overflow-wrap: anywhere; }
+.msgmode .latest .meta { font-size: 20px; opacity: .7; margin-top: 18px; }
+.msgmode .earlier { flex: 1; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.msgmode .earlier .m { background: #121212; border-radius: 14px; padding: 10px 14px; border-left: 4px solid var(--c, #555); }
+.msgmode .earlier .m.old { opacity: .55; }
+.msgmode .earlier p { margin: 0; font-size: 18px; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.msgmode .earlier .meta { font-size: 13px; opacity: .6; margin-top: 4px; }
+.msgmode .empty { font-size: 26px; opacity: .6; }
+.w-clock .clock { white-space: nowrap; font-size: 56px; }
+
+/* Clock mode, split (Anton, 2026-12-17): analog clock left half; world clocks + timer/stopwatch right half.
+   Cards after the world-clock reference: city top left, UTC offset top right, big time below; dark cards, one style. */
+.clockmode.split { flex-direction: row; align-items: stretch; justify-content: stretch; gap: 18px; padding: 18px 22px 26px; box-sizing: border-box; }
+body.dock-on .clockmode.split { padding-bottom: 78px; }
+.clockmode.split .clock-left { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.clockmode.split .analog, body.dock-on .clockmode.split .analog { width: min(100%, 64vh); height: min(100%, 64vh); }
+body.dock-on .clockmode.split .analog { width: 58vh; height: 58vh; }
+.clockmode.split .digital { flex-direction: column; align-items: center; gap: 2px; }
+.clockmode.split .clock { font-size: 40px; }
+.clockmode.split .date { font-size: 18px; }
+.clock-right { flex: 1; display: grid; grid-template-rows: repeat(3, 1fr) 1.25fr; gap: 10px; min-width: 0; }
+.city { background: #121212; border-radius: 16px; padding: 10px 18px; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+.city-top { display: flex; justify-content: space-between; align-items: baseline; }
+.city-name { font-size: 18px; font-weight: 600; }
+.city-off { font-size: 13px; opacity: .55; letter-spacing: .04em; }
+.city-bottom { display: flex; justify-content: space-between; align-items: baseline; }
+.city-time { font-size: 40px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.city-day { font-size: 14px; opacity: .6; }
+.tools { background: #fff; color: #000; border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.tools.done { background: #e53935; color: #fff; }
+.tools-idle { display: flex; gap: 10px; }
+.tool-btn { flex: 1; font: inherit; font-size: 22px; font-weight: 600; padding: 18px 0; border-radius: 12px; border: 2px solid #000; background: #fff; color: #000; }
+.tool-btn:first-child { background: #000; color: #fff; }
+.tools-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset { flex: 1 0 20%; font: inherit; font-size: 20px; font-weight: 600; padding: 12px 0; border-radius: 10px; border: 0; background: #000; color: #fff; }
+.preset small { font-size: 13px; font-weight: 400; margin-left: 1px; }
+.preset.back { background: #e6e6e6; color: #000; }
+.tools-run { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px; }
+.tool-label { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .6; grid-column: 1 / -1; }
+.tools.done .tool-label { opacity: 1; }
+.tool-time { font-size: 50px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tool-actions { display: flex; gap: 8px; }
+.tool-small { font: inherit; font-size: 18px; font-weight: 600; padding: 12px 16px; border-radius: 10px; border: 0; background: #000; color: #fff; }
+.tools.done .tool-small { background: #fff; color: #e53935; }
+
+/* Calendar mode, split (Anton, 2026-12-17): month left, today + upcoming right. */
+.calmode.split { flex-direction: row; gap: 20px; padding: 18px 22px 26px; }
+body.dock-on .calmode.split { padding-bottom: 78px; }
+.cal-month { flex: 1.15; display: flex; flex-direction: column; min-width: 0; }
+.cal-month h1 { font-size: 52px; font-weight: 600; margin: 0 0 6px; line-height: 1; letter-spacing: -.01em; }
+.cal-month h1 .yr { font-weight: 300; opacity: .45; }
+.calmode.split table { flex: 1; }
+.calmode.split th { font-size: 12px; padding: 6px 0; border-bottom: 1px solid #2a2a2a; }
+.calmode.split td { border: 0; text-align: center; vertical-align: middle; padding: 0; position: relative; }
+.calmode.split td .num { font-size: 15px; font-weight: 500; min-width: 28px; height: 28px; line-height: 28px; margin: 0; }
+.calmode.split td.today .num { background: transparent; color: #e53935; border: 2px solid #e53935; border-radius: 8px; line-height: 24px; font-weight: 700; }
+.calmode.split .dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 3px; }
+.calmode.split .dots i { width: 5px; height: 5px; border-radius: 50%; }
+.cal-side { flex: 1; background: #121212; border-radius: 18px; padding: 16px 20px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.cal-today { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #2a2a2a; margin-bottom: 6px; }
+.cal-today .dow, .cal-today .mon { font-size: 24px; font-weight: 500; line-height: 1.15; }
+.cal-today .big { font-size: 64px; font-weight: 300; line-height: 1; }
+.cal-list { flex: 1; overflow: hidden; }
+.cal-day { font-size: 11px; font-weight: 700; letter-spacing: 1.3px; opacity: .55; margin: 10px 0 4px; }
+.cal-day.is-today { color: #e53935; opacity: 1; }
+.cal-ev { background: #1b1b1b; border-left: 4px solid var(--c); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; display: flex; flex-direction: column; }
+.cal-ev .what { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev .when { font-size: 13px; opacity: .65; }
+.tools [hidden] { display: none !important; }
+.clock-right { grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr); }
+.city-time { font-size: 36px; }
+.calmode.split .dots { position: static; height: 6px; margin-top: 2px; }
+.calmode.split td .num { display: block; margin: 0 auto; width: 30px; }

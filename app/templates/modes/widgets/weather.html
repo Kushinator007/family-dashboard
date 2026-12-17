@@ -1,0 +1,3 @@
+{% if weather %}<div class="w-weather"><span class="big">{{ weather.temp }}°</span><span class="desc">{{ weather.text }}</span>
+<span class="hl">H {{ weather.high }}° · L {{ weather.low }}°{% if weather.rain is not none and weather.rain >= 30 %} · {{ weather.rain }}% rain{% endif %}</span></div>
+{% else %}<h3>Weather</h3><p class="w-empty">Set your town in Settings.</p>{% endif %}

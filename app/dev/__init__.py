@@ -109,10 +109,11 @@ def directions(request: Request) -> HTMLResponse:
 def proposal_display(request: Request) -> HTMLResponse:
     """The production kiosk page (template, data, scripts unchanged) plus one proposed stylesheet."""
     from app import db
-    from app.main import VERSION, _display_context
+    from app import settings
+    from app.main import VERSION, _display_context, dock_context
     from app.main import templates as production_templates
     with db.get_conn() as conn:
-        ctx = _display_context(conn)
+        ctx = {**_display_context(conn), **dock_context(settings.get_all(conn)["dock"], "dashboard")}
     html = production_templates.get_template("display.html").render({"request": request, "version": VERSION, **ctx})
     html = html.replace("</head>", '  <!-- PROPOSAL (dev only): responsive sizes, see the stylesheet header -->\n'
                         '  <link rel="stylesheet" href="/dev/static/proposals/display-responsive.css">\n</head>', 1)

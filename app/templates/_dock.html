@@ -1,0 +1,11 @@
+{# Dock along the bottom of the wall screen (docs/DESIGN.md). A tap switches the mode; hidden per the Dock setting. #}
+{% from "_screen_icons.html" import icons %}
+<div class="dock-peek" id="dock-peek" aria-hidden="true"></div>
+<nav class="dock" id="dock" aria-label="Screens">
+  {% for key, label in dock_items %}
+  <button class="dock-btn{% if key == mode %} on{% endif %}" hx-post="/display/mode" hx-vals='{"mode": "{{ key }}"}'
+          hx-swap="none" aria-pressed="{{ 'true' if key == mode else 'false' }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[key] | safe }}</svg><span>{{ label }}</span>
+  </button>
+  {% endfor %}
+</nav>

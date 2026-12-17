@@ -1,0 +1,55 @@
+# Design decisions
+
+Every layout, colour and organisation decision Anton makes in the design sessions. Future sessions follow this file;
+change it only when Anton decides something new. Specs for each mode's content stay in `docs/MODES.md`.
+
+## Theme (Anton, 2026-12-17)
+- Black and white everywhere, with **red accents** (`#e53935`) for "!", overdue items, shared family events and
+  "what's active now" marks.
+- Person colours: Anton purple, Mom orange, Dad green, Zach blue (set per account with `app.manage set-color`).
+- Important reminders: bold text with a red "!" in front; no colour change.
+
+## Wall screen organisation (Anton, 2026-12-17)
+- **Landing page = Home**: the six family cards (clock, photo, coming up, weather, sticky notes, month by default,
+  weather replacing the list on 2026-12-17;
+  chosen in Settings & admin → Home screen). This replaced the earlier clock-and-reminders dashboard (2026-12-17).
+- A **dock** sits centred along the bottom of every screen: Home, Theater, Clock, Reminders, Notes, Messages,
+  Calendar, Health. A tap switches the screen (once touch works); phones can do the same.
+  - Look: one slim flat-black bar, thin border, line icons with a short label; the current screen is white with a
+    small red underline. No blur or animation beyond a short fade (Pi 3 renders in software).
+  - Visibility setting (`dock`): **Show, but hide in Theater** (default), Always show, or Hide. When hidden, a tap
+    on the bottom edge brings it back for 10 seconds.
+  - Every screen leaves room above the dock; the dashboard shows at most 3 events and 6 reminders with it.
+- Full-screen modes: Theater (photo slideshow or a single photo), Clock, Reminders, Notes & lists (sticky notes),
+  Messages, Calendar, Health. Each returns to Home after 30 minutes. Night dimming and reminder pop-ups show over
+  all of them.
+- Reminders mode: today's list large on the left (tick to finish), a "Later" column on the right.
+- Messages mode: the newest message large with the sender's colour bar, earlier ones in a column (cleared ones faded).
+- Times are always on one line ("4:31 AM").
+- Clock mode (Anton, 2026-12-17, after a world-clock reference): left half a big analog clock with digital time and
+  date; right half three city cards (**Milan, Pittsburgh, St Petersburg (Russia)**: city top left, UTC offset top
+  right, big time, Day/Night) and a white **Timer / Stopwatch** panel (timer presets 1, 3, 5, 10, 15, 30 min, 1 h;
+  stopwatch with pause/reset; red when a timer ends). Phones can run the same timer and stopwatch from the Clock page.
+- Calendar mode (Anton, 2026-12-17, after a tablet calendar reference): left half the month with a **big month title
+  and small dates**, today outlined in red, up to three dots per day in the person's colour; right half a card with
+  today's weekday, month and a big date number, then today's and upcoming events grouped by day.
+
+## Phone organisation (Anton, 2026-12-17)
+- **No tab bar.** The phone's landing page (`/screen`) is a card with what's on the wall now (minutes until it goes
+  back to Home, **Back to Home**) and then only tiles: Theater, Clock, Reminders, Notes, Messages, Calendar, Health,
+  and **Settings & admin**. Every other page has a "‹ back" link to the tile it came from.
+- **Settings & admin** holds Home screen management (the six cards, the dock setting), schedules, night mode and the
+  admin page link (admins over Tailscale). Photo and weather settings live on their own tile pages (Anton, 2026-12-17).
+- Tiles: Theater, Clock, Reminders, Notes, Messages, Calendar, Weather, Health, Settings & admin.
+- The status card says "Showing on the wall screen" / "Not on the wall screen" and the clock time when the wall goes
+  back to Home by itself, instead of a countdown.
+- **Theater page**: pick the Home screen photo (one photo on Home's photo card); choose **One photo** or
+  **Slideshow** for Theater; tap photos to pick the static photo or the slideshow photos (up to 5); slide change every
+  **30 sec, 1 min or 5 min**; upload photos straight into the slideshow. "Manage all photos" keeps fit and delete.
+- **Notes page**: make a sticky note and a new list right there; links to edit all notes and all lists.
+  Messages has its own page (`/messages`).
+- **Weather page**: current weather, town and °F/°C.
+- Each mode has its own page (`/screen/<mode>`) with **Start** / **Stop** and that mode's options. Options so far:
+  Theater: photo interval and theater album; Clock: timer and stopwatch; other modes link to where their content is
+  edited. Anton decides which
+  further in-mode controls each page gets.

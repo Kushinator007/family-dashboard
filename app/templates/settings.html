@@ -3,22 +3,61 @@
 {% block body %}
 <main>
   {% set active = "settings" %}{% include "_nav.html" %}
-  <h1>Settings</h1>
+  <h1>Settings &amp; admin</h1>
   {% if saved %}<p class="ok">Saved. The screen picks this up within a few minutes.</p>{% endif %}
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
-  <h2>Screen</h2>
-  <p class="hint">Pick what the wall screen shows. Full-screen choices go back to the Dashboard after 30 minutes.</p>
-  <form method="post" action="/screen-mode" class="mode-picker">
+  <h2 id="family">Home screen</h2>
+  <p class="hint">Home is the wall screen's main page: six cards (top row left to right, then bottom row).</p>
+  <form method="post" action="/family-layout" class="family-form">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
-    {% for key, m in modes.items() if m.ready %}
-    <button type="submit" name="mode" value="{{ key }}" class="chip{% if key == current_mode %} on{% endif %}"
-            aria-pressed="{{ 'true' if key == current_mode else 'false' }}">{{ m.label }}</button>
+    <div class="slots">
+    {% for i in range(6) %}
+      <label>{{ ["Top left", "Top middle", "Top right", "Bottom left", "Bottom middle", "Bottom right"][i] }}
+        <select name="slot{{ i }}">{% for k, v in WIDGETS.items() %}<option value="{{ k }}" {% if family_layout[i] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     {% endfor %}
+    </div>
+    <button type="submit">Save layout</button>
+  </form>
+  <form method="post" action="/screen/options" id="dock">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="back" value="/settings">
+    <label>Dock along the bottom
+      <select name="dock">{% for k, label in DOCK_SETTINGS.items() %}<option value="{{ k }}" {% if k == s.dock %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <button type="submit">Save</button>
+    <p class="hint">Hidden dock: tap the bottom edge of the screen to bring it back for 10 seconds.</p>
+  </form>
+
+  <h2 id="schedules">Schedules</h2>
+  <p class="hint">Show a screen automatically at set times. Picking a screen above wins for 30 minutes.
+    Outside every schedule the screen shows the Dashboard.</p>
+  {% if schedules %}
+  <ul class="sched-list">
+    {% for sc in schedules %}
+    <li class="{% if not sc.enabled %}off{% endif %}"><b>{{ sc.name }}</b>: {{ modes[sc.mode].label if sc.mode in modes else sc.mode }},
+      {{ sc.start_time | hm12 }} to {{ sc.end_time | hm12 }}, {{ sc.day_names | join(" ") }}
+      <form method="post" action="/schedules/{{ sc.id }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button class="link" name="action" value="toggle">{{ "Pause" if sc.enabled else "Resume" }}</button>
+        <button class="link danger" name="action" value="delete">Delete</button>
+      </form></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/schedules" class="sched-form">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label>Name <input name="name" maxlength="40" placeholder="Morning calendar"></label>
+    <label>Screen <select name="mode">{% for key, m in modes.items() if m.ready %}<option value="{{ key }}">{{ m.label }}</option>{% endfor %}</select></label>
+    <div class="row2">
+      <label>From <input type="time" name="start" value="07:00" required></label>
+      <label>To <input type="time" name="end" value="09:00" required></label>
+    </div>
+    <div class="days">{% for d in DAYS %}<label class="inline"><input type="checkbox" name="days" value="{{ loop.index0 }}" checked> {{ d }}</label>{% endfor %}</div>
+    <button type="submit">Add schedule</button>
   </form>
 
   <form method="post" action="/settings">
-    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="section" value="night">
 
     <h2>Night mode</h2>
     <label class="inline"><input type="checkbox" name="night_enabled" value="1" {% if s.night_enabled == "1" %}checked{% endif %}>
@@ -32,23 +71,11 @@
     </label>
     <p class="hint">While dimmed, tap the screen once to brighten it for a minute.</p>
 
-    <h2>Photos</h2>
-    <label>Change the photo
-      <select name="photo_minutes">{% for k, label in PHOTO_MINUTES.items() %}<option value="{{ k }}" {% if k == s.photo_minutes %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    </label>
-
-    <h2>Weather</h2>
-    <label>Town <input name="place" value="{{ s.weather_place }}" placeholder="e.g. Brooklyn, New York" maxlength="100" autocomplete="off"></label>
-    <div class="row2">
-      <label class="inline"><input type="radio" name="units" value="F" {% if s.units != "C" %}checked{% endif %}> °F</label>
-      <label class="inline"><input type="radio" name="units" value="C" {% if s.units == "C" %}checked{% endif %}> °C</label>
-    </div>
-    {% if weather %}<p class="hint">Now: {{ weather.temp }}°{{ s.units }} {{ weather.text }}, high {{ weather.high }}° low {{ weather.low }}°.</p>
-    {% elif s.weather_place and weather_error %}<p class="hint">Weather not available yet ({{ weather_error[:80] }}). It retries every 30 minutes.</p>
-    {% elif not s.weather_place %}<p class="hint">Leave empty to hide the weather.</p>{% endif %}
-
     <button class="primary" type="submit">Save</button>
   </form>
-  <p class="hint">Weather by <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
+  {% if session.role == "admin" and request.headers.get("x-dashboard-via") == "tailnet" %}
+  <h2>Admin</h2>
+  <a class="bigbtn" href="/admin">System status, updates and accounts ›</a>
+  {% endif %}
 </main>
 {% endblock %}

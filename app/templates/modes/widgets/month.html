@@ -1,0 +1,6 @@
+<h3>{{ month_name }} <span class="yr">{{ year }}</span></h3>
+<table class="w-month">
+  <tr>{% for w in weekdays %}<th>{{ w[:3] }}</th>{% endfor %}</tr>
+  {% for week in weeks %}<tr>{% for c in week %}<td class="{% if c.other %}other{% endif %}{% if c.today %} today{% endif %}">
+    <span>{{ c.day }}</span>{% if c.events and not c.other %}<i style="background: {{ c.events[0].color }}"></i>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</table>

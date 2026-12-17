@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}{{ m.label }}{% endblock %}
+{% block body %}
+{% from "_screen_icons.html" import icons %}
+<main>
+  {% set active = "mode" %}{% include "_nav.html" %}
+  <h1 class="mode-h"><svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[mode] | safe }}</svg>{{ m.label }}</h1>
+  <p class="hint">{{ m.hint }}</p>
+  {% if saved %}<p class="ok">Done. The screen follows within 10 seconds.</p>{% endif %}
+
+  <section class="now-card{% if mode == current_mode %} live{% endif %}">
+    {% if not m.ready %}
+      <div class="now-name">Coming soon</div>
+    {% elif mode == current_mode %}
+      <div class="now-label">Showing on the wall screen</div>
+      {% if return_at %}<div class="now-meta">Goes back to Home by itself at {{ return_at }}. Stop sends it back now.</div>{% endif %}
+      <form method="post" action="/screen-mode"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <input type="hidden" name="back" value="/screen/{{ mode }}"><button class="stop wide" name="mode" value="dashboard">Stop</button></form>
+    {% else %}
+      <div class="now-label">Not on the wall screen</div>
+      <form method="post" action="/screen-mode"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <input type="hidden" name="back" value="/screen/{{ mode }}"><button class="primary wide" name="mode" value="{{ mode }}">Start</button></form>
+      <div class="now-meta">Start puts it on the wall screen for 30 minutes, then it goes back to Home.</div>
+    {% endif %}
+  </section>
+
+  {% if mode == "photo" %}
+    {% macro pick(action, chosen, label) %}
+    <ul class="pick-grid">
+      {% for p in all_photos %}
+      <li><form method="post" action="/screen/photo">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="action" value="{{ action }}">
+        <button name="photo_id" value="{{ p.id }}" class="pick{% if p.id in chosen %} on{% endif %}" aria-pressed="{{ 'true' if p.id in chosen else 'false' }}" aria-label="{{ label }} {{ loop.index }}">
+          <img src="/media/thumbs/{{ p.filename }}" alt="" loading="lazy">
+          {% if p.id in chosen %}<span class="mark">{{ (chosen.index(p.id) + 1) if action == "slide" else "✓" }}</span>{% endif %}
+        </button></form></li>
+      {% endfor %}
+    </ul>
+    {% endmacro %}
+    {% if added %}<p class="ok">Added {{ added }} photo{{ "s" if added != 1 }}.</p>{% endif %}
+    {% if failed %}<p class="error">Couldn't add: {{ failed }}</p>{% endif %}
+    {% if album_full %}<p class="error">The slideshow already has {{ album_max }} photos. Tap one to take it out first.</p>{% endif %}
+
+    <h2>Home screen photo</h2>
+    <p class="hint">The photo on the Home screen's photo card. Tap one.</p>
+    {% if all_photos %}{{ pick("home", home_ids[:1], "Use on Home") }}{% else %}<p class="empty">No photos yet. Add some below.</p>{% endif %}
+
+    <h2>Theater shows</h2>
+    <form method="post" action="/screen/photo" class="seg">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="action" value="style">
+      <button name="style" value="static" class="{{ 'on' if s.theater_style == 'static' }}">One photo</button>
+      <button name="style" value="slideshow" class="{{ 'on' if s.theater_style != 'static' }}">Slideshow</button>
+    </form>
+    {% if s.theater_style == "static" %}
+      <p class="hint">Tap the photo that stays on the whole screen.</p>
+      {{ pick("static", theater_ids[:1], "Show") }}
+    {% else %}
+      <p class="hint">Tap photos to add or take them out of the slideshow ({{ theater_ids|length }}/{{ album_max }}; none picked = all photos).</p>
+      {{ pick("slide", theater_ids, "Slideshow photo") }}
+      <form method="post" action="/screen/options" class="seg">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="back" value="/screen/photo">
+        <span class="seg-label">Change every</span>
+        {% for k, label in THEATER_INTERVALS.items() %}<button name="photo_minutes" value="{{ k }}" class="{{ 'on' if s.photo_minutes == k }}">{{ label }}</button>{% endfor %}
+      </form>
+    {% endif %}
+    <form class="add" method="post" action="/photos" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="album" value="theater">
+      <label class="upload dropzone">Add photos{% if s.theater_style != "static" %} to the slideshow{% endif %}
+        <input type="file" name="files" accept="image/*" multiple required></label>
+      <button class="primary" type="submit">Upload</button>
+    </form>
+    <a class="bigbtn" href="/photos">Manage all photos (fit, delete) ›</a>
+    <p class="hint">The dock {{ "stays hidden" if s.dock != "show" else "shows" }} in Theater (change it in Settings &amp; admin).</p>
+  {% elif mode == "clock" %}
+    <h2>Timer</h2>
+    {% if clock.timer_end %}
+      <p class="big-time">{{ (clock.timer_left // 60) | int }}:{{ "%02d" | format((clock.timer_left % 60) | int) }} left</p>
+    {% endif %}
+    <form method="post" action="/screen/clock/control" class="chips-form">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="action" value="timer">
+      {% for m in timer_minutes %}<button class="chip" name="minutes" value="{{ m }}">{{ m if m < 60 else "1 h" }}{{ " min" if m < 60 }}</button>{% endfor %}
+    </form>
+    {% if clock.timer_end %}<form method="post" action="/screen/clock/control"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <button class="link" name="action" value="timer-cancel">Cancel timer</button></form>{% endif %}
+    <h2>Stopwatch</h2>
+    <p class="big-time">{{ (clock.sw_elapsed // 60) | int }}:{{ "%02d" | format((clock.sw_elapsed % 60) | int) }}{% if clock.sw_running %} <small>running</small>{% endif %}</p>
+    <form method="post" action="/screen/clock/control" class="chips-form">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      {% if clock.sw_running %}<button class="chip" name="action" value="sw-pause">Pause</button>
+      {% else %}<button class="chip" name="action" value="sw-start">{{ "Resume" if clock.sw_elapsed else "Start" }}</button>{% endif %}
+      <button class="chip" name="action" value="sw-reset">Reset</button>
+    </form>
+    <p class="hint">Timer and stopwatch show on the Clock screen. Starting one here doesn't switch the screen; press Start above for that.</p>
+  {% elif mode == "reminders" %}<a class="bigbtn" href="/tasks">Add or edit reminders ›</a>
+  {% elif mode == "notes" %}
+    <h2>New sticky note</h2>
+    <form method="post" action="/notes" class="note-form">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <textarea name="body" rows="2" maxlength="200" required placeholder="Dinner at 7 on Sunday"></textarea>
+      <div class="swatches">
+        {% for key, hex in note_colors.items() %}
+        <label class="swatch"><input type="radio" name="color" value="{{ key }}" {% if loop.first %}checked{% endif %}>
+          <span style="background: {{ hex }}" aria-label="{{ key }}"></span></label>
+        {% endfor %}
+      </div>
+      <button class="primary" type="submit">Add note</button>
+    </form>
+    <h2>New list</h2>
+    <form method="post" action="/lists">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <input name="name" maxlength="60" required placeholder="Groceries">
+      <div class="row2">
+        <label>Kind <select name="kind">{% for k, v in list_kinds.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label>Colour <select name="color">{% for k in list_colors %}<option value="{{ k }}">{{ k }}</option>{% endfor %}</select></label>
+      </div>
+      <button class="primary" type="submit">Create list</button>
+    </form>
+    <h2>On the board</h2>
+    <a class="bigbtn" href="/notes">Sticky notes ({{ note_count }}) ›</a>
+    <a class="bigbtn" href="/lists">Lists ({{ list_count }}) ›</a>
+  {% elif mode == "messages" %}<a class="bigbtn" href="/messages">Send a message to the screen ›</a>
+  {% elif mode == "calendar" %}<a class="bigbtn" href="/calendar">Add or edit events ›</a>
+  {% elif mode == "health" %}<p class="hint">Steps, heart rate and strain from WHOOP, once it's connected.</p>
+  {% endif %}
+</main>
+{% endblock %}

@@ -39,15 +39,15 @@ def test_settings_save_geocodes_and_fetches(users, monkeypatch):
                                       "night_end": "07:00", "place": "Brooklyn", "units": "F"},
                    follow_redirects=False)
         assert "saved=1" in r.headers["location"]
-        page = c.get("/settings").text
-        assert "Brooklyn, New York, United States" in page and "Now: 41°F Cloudy" in page
+        page = c.get("/weather").text   # weather moved to its own tile page (docs/DESIGN.md)
+        assert "Brooklyn, New York, United States" in page and "41°F" in page and "Cloudy" in page
     with kiosk_client() as k:
         cfg = k.get("/display/config.json").json()
         assert cfg["night_enabled"] and cfg["night_start"] == "21:30" and cfg["night_end"] == "07:00"
         assert cfg["photo_minutes"] == 5 and cfg["night_dim"] == 82
         html = k.get("/display/weather").text
         assert "41°" in html and "H 45°" in html and "60% rain" in html
-        assert "41°" in k.get("/display").text
+        assert "41°" in k.get("/display/weather").text   # Home shows weather only if a card is set to it
 
 
 def test_unknown_town_and_bad_hours(users, monkeypatch):

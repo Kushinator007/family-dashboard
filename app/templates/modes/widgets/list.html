@@ -1,0 +1,4 @@
+{% if list %}
+<h3 class="w-lh" style="--lc: {{ list.hex }}">{{ list.name }} <span class="left">{{ list.left }} left</span></h3>
+<ul class="w-list">{% for i in list["items"][:5] %}<li class="{% if i.done %}done{% endif %}"><span class="box">{% if i.done %}✓{% endif %}</span>{{ i.text }}</li>{% endfor %}</ul>
+{% else %}<h3>Lists</h3><p class="w-empty">Make a list on the phone's Lists tab.</p>{% endif %}

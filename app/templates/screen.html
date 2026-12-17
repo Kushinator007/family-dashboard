@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Family{% endblock %}
+{% block body %}
+{% from "_screen_icons.html" import icons %}
+<main>
+  {% set active = "home" %}{% include "_nav.html" %}
+  {% if saved %}<p class="ok">Done. The screen follows within 10 seconds.</p>{% endif %}
+  <section class="now-card{% if current_mode == 'dashboard' %} home{% endif %}">
+    <div class="now-label">Wall screen</div>
+    <div class="now-name"><svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[current_mode] | safe }}</svg>
+      {{ modes[current_mode].label }}</div>
+    {% if return_at %}<div class="now-meta">Goes back to Home by itself at {{ return_at }}.</div>{% endif %}
+    {% if current_mode != "dashboard" %}
+    <form method="post" action="/screen-mode"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <input type="hidden" name="back" value="/screen"><button class="primary wide" name="mode" value="dashboard">Back to Home</button></form>
+    {% endif %}
+  </section>
+
+  <ul class="mode-grid">
+    {% for key, label in dock_items if key != "dashboard" %}
+    <li><a href="/screen/{{ key }}" class="mode-tile{% if key == current_mode %} on{% endif %}{% if not modes[key].ready %} soon{% endif %}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[key] | safe }}</svg>
+      <span>{{ label }}</span>
+      {% if key == current_mode %}<em>Showing</em>{% elif not modes[key].ready %}<em>Soon</em>{% endif %}</a></li>
+    {% endfor %}
+    <li><a href="/weather" class="mode-tile">
+      <svg viewBox="0 0 24 24" aria-hidden="true">{{ icons.weather | safe }}</svg><span>Weather</span></a></li>
+    <li><a href="/settings" class="mode-tile">
+      <svg viewBox="0 0 24 24" aria-hidden="true">{{ icons.settings | safe }}</svg><span>Settings &amp; admin</span></a></li>
+  </ul>
+</main>
+{% endblock %}

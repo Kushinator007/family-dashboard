@@ -1,0 +1,12 @@
+{% if not msgs %}<p class="empty">No family messages yet. Send one from the phone's Messages page.</p>
+{% else %}{% set first = msgs[0] %}
+<section class="latest" style="--c: {{ first.color or '#e53935' }}">
+  <p class="text">{{ first.text }}</p>
+  <p class="meta">{% if first.from_name %}{{ first.from_name }} · {% endif %}{{ first.created_at[:10] | short_date }}</p>
+</section>
+<aside class="earlier">
+  {% for m in msgs[1:] %}
+  <div class="m{% if not m.live %} old{% endif %}" style="--c: {{ m.color or '#555' }}"><p>{{ m.text }}</p>
+    <div class="meta">{% if m.from_name %}{{ m.from_name }} · {% endif %}{{ m.created_at[:10] | short_date }}</div></div>
+  {% endfor %}
+</aside>{% endif %}

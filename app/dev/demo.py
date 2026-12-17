@@ -68,7 +68,7 @@ def _photo(seed: int, w: int = 1600, h: int = 1000) -> bytes:
 
 
 def _clear(conn) -> None:
-    for table in ("audit_log", "sessions", "tasks", "events", "calendar_cache", "calendar_sync", "photos",
+    for table in ("audit_log", "sessions", "notes", "list_items", "lists", "messages", "tasks", "events", "calendar_cache", "calendar_sync", "photos",
                   "settings", "weather_cache", "users"):
         conn.execute(f"DELETE FROM {table}")
     for folder in (photos.photo_dir(), photos.thumb_dir()):
@@ -117,6 +117,17 @@ def seed(with_photos: bool = True) -> dict:
                 ("demo-3", "Parents' evening", d(3) + "T17:00", d(3) + "T18:00", 0)]:
             conn.execute("INSERT INTO calendar_cache (source, uid, title, starts_at, ends_at, all_day) "
                          "VALUES ('GOOGLE_ICAL_URL_1', ?, ?, ?, ?, ?)", (uid, title, start, end, allday))
+        # Notes, lists and messages so every mode has something to show.
+        from app import lists, messages, notes
+        for body, color, who in [("Dinner at 7 on Sunday", "yellow", a), ("Wi-Fi: see the router sticker", "blue", s),
+                                 ("Dentist moved to Friday", "pink", r), ("Buy birthday card for Grandma", "green", a)]:
+            notes.create(conn, body, color, who)
+        groceries = lists.create_list(conn, "Groceries", "shopping", "sage")
+        for item in ["Milk", "Apples", "Coffee", "Bread"]:
+            lists.add_item(conn, groceries, item)
+        messages.create(conn, "Running late, back by 8", "banner", "24", s, "Sam")
+        messages.create(conn, "Don't forget the school concert tonight!", "banner", "24", a, "Alex")
+        conn.execute("UPDATE messages SET dismissed = 1")   # in Messages mode, not as a banner over every screen
         # Night mode off so reviews aren't dimmed unexpectedly; the studio can force it on.
         settings.put(conn, night_enabled="0", night_start="22:00", night_end="06:30",
                      weather_place="Springfield (demo)", weather_lat="0", weather_lon="0",

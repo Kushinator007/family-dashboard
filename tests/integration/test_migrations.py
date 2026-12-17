@@ -79,7 +79,8 @@ def test_v010_runs_on_migrated_database(v8, monkeypatch):
     R.migrate(path)
     with _client(path, monkeypatch, "127.0.0.1") as kiosk:     # lifespan runs v0.10's migrate(): no-op
         page = kiosk.get("/display")
-        assert page.status_code == 200 and "Buy milk" in page.text and "School concert" in page.text
+        assert page.status_code == 200 and "School concert" in page.text
+        assert "Buy milk" in kiosk.get("/display/tasks").text
     assert R.health(path)["version"] == TARGET
     with _client(path, monkeypatch, "192.168.1.50") as phone:
         for name, pw in R.PASSWORDS.items():
