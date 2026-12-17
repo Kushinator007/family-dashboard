@@ -6,4 +6,4 @@
   {% endfor %}
 </main>
 {% endblock %}
-{% block scripts %}<script>setTimeout(() => location.reload(), 5 * 60 * 1000);  /* refresh cards every 5 min */</script>{% endblock %}
+{% block bodyattrs %} data-reload="300"{% endblock %}

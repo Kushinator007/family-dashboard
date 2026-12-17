@@ -3,22 +3,12 @@
 {% block body %}
 <main>
   {% set active = "settings" %}{% include "_nav.html" %}
-  <h1>Settings</h1>
+  <h1>Settings &amp; admin</h1>
   {% if saved %}<p class="ok">Saved. The screen picks this up within a few minutes.</p>{% endif %}
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
-  <h2>Screen</h2>
-  <p class="hint">Pick what the wall screen shows. Full-screen choices go back to the Dashboard after 30 minutes.</p>
-  <form method="post" action="/screen-mode" class="mode-picker">
-    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
-    {% for key, m in modes.items() if m.ready %}
-    <button type="submit" name="mode" value="{{ key }}" class="chip{% if key == current_mode %} on{% endif %}"
-            aria-pressed="{{ 'true' if key == current_mode else 'false' }}">{{ m.label }}</button>
-    {% endfor %}
-  </form>
-
-  <h2 id="family">Family dashboard</h2>
-  <p class="hint">Choose the six cards (top row left to right, then bottom row).</p>
+  <h2 id="family">Home screen</h2>
+  <p class="hint">Home is the wall screen's main page: six cards (top row left to right, then bottom row).</p>
   <form method="post" action="/family-layout" class="family-form">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
     <div class="slots">
@@ -28,6 +18,14 @@
     {% endfor %}
     </div>
     <button type="submit">Save layout</button>
+  </form>
+  <form method="post" action="/screen/options" id="dock">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="back" value="/settings">
+    <label>Dock along the bottom
+      <select name="dock">{% for k, label in DOCK_SETTINGS.items() %}<option value="{{ k }}" {% if k == s.dock %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </label>
+    <button type="submit">Save</button>
+    <p class="hint">Hidden dock: tap the bottom edge of the screen to bring it back for 10 seconds.</p>
   </form>
 
   <h2 id="schedules">Schedules</h2>
@@ -61,12 +59,6 @@
   <form method="post" action="/settings">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
 
-    <h2 id="dock">Dock</h2>
-    <label>Buttons along the bottom of the screen
-      <select name="dock">{% for k, label in DOCK_SETTINGS.items() %}<option value="{{ k }}" {% if k == s.dock %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    </label>
-    <p class="hint">The dock switches the screen with a tap. Hide it for an uncluttered screen; a tap on the bottom edge brings it back for 10 seconds.</p>
-
     <h2>Night mode</h2>
     <label class="inline"><input type="checkbox" name="night_enabled" value="1" {% if s.night_enabled == "1" %}checked{% endif %}>
       Dim the screen at night</label>
@@ -97,5 +89,9 @@
     <button class="primary" type="submit">Save</button>
   </form>
   <p class="hint">Weather by <a href="https://open-meteo.com/">Open-Meteo</a>.</p>
+  {% if session.role == "admin" and request.headers.get("x-dashboard-via") == "tailnet" %}
+  <h2>Admin</h2>
+  <a class="bigbtn" href="/admin">System status, updates and accounts ›</a>
+  {% endif %}
 </main>
 {% endblock %}

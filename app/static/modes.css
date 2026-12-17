@@ -165,3 +165,67 @@ body.dock-on .placeholder { padding-bottom: 64px; box-sizing: border-box; }
 .msgmode .earlier .meta { font-size: 13px; opacity: .6; margin-top: 4px; }
 .msgmode .empty { font-size: 26px; opacity: .6; }
 .w-clock .clock { white-space: nowrap; font-size: 56px; }
+
+/* Clock mode, split (Anton, 2026-12-17): analog clock left half; world clocks + timer/stopwatch right half.
+   Cards after the world-clock reference: city top left, UTC offset top right, big time below; dark cards, one style. */
+.clockmode.split { flex-direction: row; align-items: stretch; justify-content: stretch; gap: 18px; padding: 18px 22px 26px; box-sizing: border-box; }
+body.dock-on .clockmode.split { padding-bottom: 78px; }
+.clockmode.split .clock-left { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+.clockmode.split .analog, body.dock-on .clockmode.split .analog { width: min(100%, 64vh); height: min(100%, 64vh); }
+body.dock-on .clockmode.split .analog { width: 58vh; height: 58vh; }
+.clockmode.split .digital { flex-direction: column; align-items: center; gap: 2px; }
+.clockmode.split .clock { font-size: 40px; }
+.clockmode.split .date { font-size: 18px; }
+.clock-right { flex: 1; display: grid; grid-template-rows: repeat(3, 1fr) 1.25fr; gap: 10px; min-width: 0; }
+.city { background: #121212; border-radius: 16px; padding: 10px 18px; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; }
+.city-top { display: flex; justify-content: space-between; align-items: baseline; }
+.city-name { font-size: 18px; font-weight: 600; }
+.city-off { font-size: 13px; opacity: .55; letter-spacing: .04em; }
+.city-bottom { display: flex; justify-content: space-between; align-items: baseline; }
+.city-time { font-size: 40px; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.city-day { font-size: 14px; opacity: .6; }
+.tools { background: #fff; color: #000; border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+.tools.done { background: #e53935; color: #fff; }
+.tools-idle { display: flex; gap: 10px; }
+.tool-btn { flex: 1; font: inherit; font-size: 22px; font-weight: 600; padding: 18px 0; border-radius: 12px; border: 2px solid #000; background: #fff; color: #000; }
+.tool-btn:first-child { background: #000; color: #fff; }
+.tools-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.preset { flex: 1 0 20%; font: inherit; font-size: 20px; font-weight: 600; padding: 12px 0; border-radius: 10px; border: 0; background: #000; color: #fff; }
+.preset small { font-size: 13px; font-weight: 400; margin-left: 1px; }
+.preset.back { background: #e6e6e6; color: #000; }
+.tools-run { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; align-items: center; column-gap: 10px; }
+.tool-label { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .6; grid-column: 1 / -1; }
+.tools.done .tool-label { opacity: 1; }
+.tool-time { font-size: 50px; font-weight: 400; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.tool-actions { display: flex; gap: 8px; }
+.tool-small { font: inherit; font-size: 18px; font-weight: 600; padding: 12px 16px; border-radius: 10px; border: 0; background: #000; color: #fff; }
+.tools.done .tool-small { background: #fff; color: #e53935; }
+
+/* Calendar mode, split (Anton, 2026-12-17): month left, today + upcoming right. */
+.calmode.split { flex-direction: row; gap: 20px; padding: 18px 22px 26px; }
+body.dock-on .calmode.split { padding-bottom: 78px; }
+.cal-month { flex: 1.15; display: flex; flex-direction: column; min-width: 0; }
+.cal-month h1 { font-size: 52px; font-weight: 600; margin: 0 0 6px; line-height: 1; letter-spacing: -.01em; }
+.cal-month h1 .yr { font-weight: 300; opacity: .45; }
+.calmode.split table { flex: 1; }
+.calmode.split th { font-size: 12px; padding: 6px 0; border-bottom: 1px solid #2a2a2a; }
+.calmode.split td { border: 0; text-align: center; vertical-align: middle; padding: 0; position: relative; }
+.calmode.split td .num { font-size: 15px; font-weight: 500; min-width: 28px; height: 28px; line-height: 28px; margin: 0; }
+.calmode.split td.today .num { background: transparent; color: #e53935; border: 2px solid #e53935; border-radius: 8px; line-height: 24px; font-weight: 700; }
+.calmode.split .dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 3px; }
+.calmode.split .dots i { width: 5px; height: 5px; border-radius: 50%; }
+.cal-side { flex: 1; background: #121212; border-radius: 18px; padding: 16px 20px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.cal-today { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #2a2a2a; margin-bottom: 6px; }
+.cal-today .dow, .cal-today .mon { font-size: 24px; font-weight: 500; line-height: 1.15; }
+.cal-today .big { font-size: 64px; font-weight: 300; line-height: 1; }
+.cal-list { flex: 1; overflow: hidden; }
+.cal-day { font-size: 11px; font-weight: 700; letter-spacing: 1.3px; opacity: .55; margin: 10px 0 4px; }
+.cal-day.is-today { color: #e53935; opacity: 1; }
+.cal-ev { background: #1b1b1b; border-left: 4px solid var(--c); border-radius: 8px; padding: 6px 10px; margin-bottom: 6px; display: flex; flex-direction: column; }
+.cal-ev .what { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-ev .when { font-size: 13px; opacity: .65; }
+.tools [hidden] { display: none !important; }
+.clock-right { grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(0, 1.2fr); }
+.city-time { font-size: 36px; }
+.calmode.split .dots { position: static; height: 6px; margin-top: 2px; }
+.calmode.split td .num { display: block; margin: 0 auto; width: 30px; }

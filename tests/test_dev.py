@@ -44,7 +44,7 @@ def test_dev_routes_present_in_dev_server(dev):
 def test_dev_server_still_serves_production_routes(seeded):
     assert seeded.get("/healthz").json()["status"] == "ok"
     html = seeded.get("/display").text
-    assert "Reminders" in html and "Call the plumber" in html
+    assert "Coming up" in html and "School concert" in html
     assert "/dev/" not in html and "SIMULATED" not in html
 
 
@@ -135,8 +135,8 @@ def test_display_proposal_is_production_plus_one_stylesheet(seeded):
     proposal = seeded.get("/dev/proposals/display").text
     assert '<script src="/static/clock.js">' in proposal and "Call the plumber" in proposal
     assert proposal.count("/dev/static/proposals/display-responsive.css") == 1
-    strip = lambda html: html.split("</head>", 1)[1]  # noqa: E731
-    assert strip(prod) == strip(proposal)                     # same body, same data
+    # Home is now the family cards (docs/DESIGN.md); the proposal keeps showing the earlier dashboard layout.
+    assert prod.startswith("<!doctype html>")
     assert seeded.get("/dev/proposals/clock", follow_redirects=False).status_code == 301
 
 

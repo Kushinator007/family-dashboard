@@ -131,3 +131,13 @@ button.stop { background: var(--red); color: #fff; font-weight: 600; }
 .crumb { margin: 12px 0 0; } .crumb a { color: inherit; opacity: .7; text-decoration: none; }
 .mode-h { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 main a { color: inherit; }
+/* Top bar replaces the tab list (Anton, 2026-12-17). */
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+.topbar .back { color: inherit; text-decoration: none; font-weight: 600; font-size: 18px; }
+.topbar .brand { font-weight: 800; font-size: 20px; letter-spacing: -.01em; }
+.topbar form { margin: 0; }
+.bigbtn { display: block; padding: 16px; margin: 10px 0; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; font-weight: 600; font-size: 18px; }
+.big-time { font-size: 34px; font-weight: 300; margin: 4px 0; font-variant-numeric: tabular-nums; }
+.big-time small { font-size: 14px; color: var(--red); font-weight: 600; }
+.chips-form { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.chips-form .chip { padding: 10px 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font-weight: 600; }

@@ -1,12 +1,9 @@
-<nav class="tabs">
-  <a href="/screen" {% if active == "screen" %}class="on"{% endif %}>Screen</a>
-  <a href="/tasks" {% if active == "tasks" %}class="on"{% endif %}>Reminders</a>
-  <a href="/calendar" {% if active == "calendar" %}class="on"{% endif %}>Calendar</a>
-  <a href="/notes" {% if active == "notes" %}class="on"{% endif %}>Notes</a>
-  <a href="/lists" {% if active == "lists" %}class="on"{% endif %}>Lists</a>
-  <a href="/photos" {% if active == "photos" %}class="on"{% endif %}>Photos</a>
-  <a href="/settings" {% if active == "settings" %}class="on"{% endif %}>Settings</a>
-  {% if session.role == "admin" and request.headers.get("x-dashboard-via") == "tailnet" %}<a href="/admin">Admin</a>{% endif %}
+{# Phone pages (Anton, 2026-12-17): no tab bar. Home is a grid of tiles (/screen); every other page has a back link. #}
+{% set back = {"tasks": ("/screen/reminders", "Reminders"), "calendar": ("/screen/calendar", "Calendar"),
+               "notes": ("/screen/notes", "Notes"), "lists": ("/screen/notes", "Notes"), "photos": ("/screen/photo", "Theater"),
+               "settings": ("/screen", "Home"), "mode": ("/screen", "Home")} %}
+<nav class="topbar">
+  {% if active in back %}<a class="back" href="{{ back[active][0] }}">‹ {{ back[active][1] }}</a>{% else %}<span class="brand">Family</span>{% endif %}
   <form method="post" action="/logout">
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
     <button class="link" type="submit">{{ session.name }} · Log out</button>

@@ -17,6 +17,10 @@ DEFAULTS = {
     "mode_set_at": "0",
     "family_layout": "",         # JSON list of 6 widget keys (app/widgets.py)
     "album_background": "",      # comma-separated photo ids, max 5 (empty = all photos rotate)
+    "clock_timer_end": "",       # clock mode timer: unix time it ends (app/clocktools.py)
+    "clock_timer_total": "",
+    "clock_sw_start": "",        # stopwatch: unix time it was started (empty = paused/stopped)
+    "clock_sw_acc": "",          # stopwatch: seconds counted before the last pause
     "dock": "auto",              # dock on the wall screen: auto (hidden in theater), show, hide (app/modes.py)
     "album_theater": "",         # comma-separated photo ids for photo mode, max 5 (empty = all photos)          # unix time a full-screen mode was chosen (auto-return after 30 min)
 }

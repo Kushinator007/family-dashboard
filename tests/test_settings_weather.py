@@ -47,7 +47,7 @@ def test_settings_save_geocodes_and_fetches(users, monkeypatch):
         assert cfg["photo_minutes"] == 5 and cfg["night_dim"] == 82
         html = k.get("/display/weather").text
         assert "41°" in html and "H 45°" in html and "60% rain" in html
-        assert "41°" in k.get("/display").text
+        assert "41°" in k.get("/display/weather").text   # Home shows weather only if a card is set to it
 
 
 def test_unknown_town_and_bad_hours(users, monkeypatch):

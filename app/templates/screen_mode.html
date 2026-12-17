@@ -3,9 +3,8 @@
 {% block body %}
 {% from "_screen_icons.html" import icons %}
 <main>
-  {% set active = "screen" %}{% include "_nav.html" %}
-  <p class="crumb"><a href="/screen">‹ Screen</a></p>
-  <h1 class="mode-h"><svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[mode] | safe }}</svg>{{ "Family cards" if mode == "family" else m.label }}</h1>
+  {% set active = "mode" %}{% include "_nav.html" %}
+  <h1 class="mode-h"><svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[mode] | safe }}</svg>{{ m.label }}</h1>
   <p class="hint">{{ m.hint }}</p>
   {% if saved %}<p class="ok">Done. The screen follows within 10 seconds.</p>{% endif %}
 
@@ -25,22 +24,42 @@
     {% endif %}
   </section>
 
-  <h2>Options</h2>
   {% if mode == "photo" %}
+    <a class="bigbtn" href="/photos">Pick photos for Theater ›</a>
+    <h2>Options</h2>
     <form method="post" action="/screen/options">
       <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="back" value="/screen/photo">
       <label>Change the photo
         <select name="photo_minutes">{% for k, label in PHOTO_MINUTES.items() %}<option value="{{ k }}" {% if k == s.photo_minutes %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       <button type="submit">Save</button>
     </form>
-    <p>Theater album: {{ theater_count or "all " ~ photo_count }} photo{{ "" if (theater_count or photo_count) == 1 else "s" }}. <a href="/photos">Pick photos ›</a></p>
-    <p class="hint">The dock {{ "stays hidden" if s.dock != "show" else "shows" }} in Theater. Change it on the <a href="/screen">Screen</a> page.</p>
-  {% elif mode == "reminders" %}<p><a href="/tasks">Add or edit reminders ›</a></p>
-  {% elif mode == "notes" %}<p><a href="/notes">Edit sticky notes ›</a></p><p><a href="/lists">Edit lists ›</a></p>
-  {% elif mode == "messages" %}<p><a href="/lists#messages">Send a message to the screen ›</a></p>
-  {% elif mode == "calendar" %}<p><a href="/calendar">Add or edit events ›</a></p>
-  {% elif mode == "family" %}<p><a href="/settings#family">Choose the six cards ›</a></p>
+    <p class="hint">Theater album: {{ theater_count or "all " ~ photo_count }} photo{{ "" if (theater_count or photo_count) == 1 else "s" }}.
+      The dock {{ "stays hidden" if s.dock != "show" else "shows" }} in Theater (change it in Settings &amp; admin).</p>
+  {% elif mode == "clock" %}
+    <h2>Timer</h2>
+    {% if clock.timer_end %}
+      <p class="big-time">{{ (clock.timer_left // 60) | int }}:{{ "%02d" | format((clock.timer_left % 60) | int) }} left</p>
+    {% endif %}
+    <form method="post" action="/screen/clock/control" class="chips-form">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="action" value="timer">
+      {% for m in timer_minutes %}<button class="chip" name="minutes" value="{{ m }}">{{ m if m < 60 else "1 h" }}{{ " min" if m < 60 }}</button>{% endfor %}
+    </form>
+    {% if clock.timer_end %}<form method="post" action="/screen/clock/control"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <button class="link" name="action" value="timer-cancel">Cancel timer</button></form>{% endif %}
+    <h2>Stopwatch</h2>
+    <p class="big-time">{{ (clock.sw_elapsed // 60) | int }}:{{ "%02d" | format((clock.sw_elapsed % 60) | int) }}{% if clock.sw_running %} <small>running</small>{% endif %}</p>
+    <form method="post" action="/screen/clock/control" class="chips-form">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      {% if clock.sw_running %}<button class="chip" name="action" value="sw-pause">Pause</button>
+      {% else %}<button class="chip" name="action" value="sw-start">{{ "Resume" if clock.sw_elapsed else "Start" }}</button>{% endif %}
+      <button class="chip" name="action" value="sw-reset">Reset</button>
+    </form>
+    <p class="hint">Timer and stopwatch show on the Clock screen. Starting one here doesn't switch the screen; press Start above for that.</p>
+  {% elif mode == "reminders" %}<a class="bigbtn" href="/tasks">Add or edit reminders ›</a>
+  {% elif mode == "notes" %}<a class="bigbtn" href="/notes">Edit sticky notes ›</a><a class="bigbtn" href="/lists">Edit lists ›</a>
+  {% elif mode == "messages" %}<a class="bigbtn" href="/lists#messages">Send a message to the screen ›</a>
+  {% elif mode == "calendar" %}<a class="bigbtn" href="/calendar">Add or edit events ›</a>
   {% elif mode == "health" %}<p class="hint">Steps, heart rate and strain from WHOOP, once it's connected.</p>
-  {% else %}<p class="hint">No options yet.</p>{% endif %}
+  {% endif %}
 </main>
 {% endblock %}

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app import schedules, widgets, lists, messages, notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
+from app import clocktools, schedules, widgets, lists, messages, notes, admin, auth, calendar, db, modes, photos, settings, tasks, weather
 
 BASE_DIR = Path(__file__).resolve().parent
 VERSION = "0.16.0"
@@ -205,14 +205,15 @@ def display(request: Request) -> HTMLResponse:
     with db.get_conn() as conn:
         mode = modes.current(conn)
         if mode == "dashboard":
-            ctx = _display_context(conn)
+            ctx = widgets.context(conn)   # Home = the six family cards (Anton, 2026-12-17)
         elif mode == "calendar":
-            ctx = calendar.month_view(conn, date.today())
-        elif mode == "family":
-            ctx = widgets.context(conn)
+            ctx = {**calendar.month_view(conn, date.today()), "upcoming": calendar.agenda(conn, date.today(), 14)[:9],
+                   "today_date": date.today()}
         elif mode == "notes":
             ctx = {"notes": notes.active(conn)[:notes.MAX_NOTES], "note_colors": notes.COLORS,
                    "lists": lists.all_lists(conn, display_only=True)[:2]}
+        elif mode == "clock":
+            ctx = {"cities": clocktools.CITIES, "timer_minutes": clocktools.TIMER_MINUTES}
         elif mode == "reminders":
             ctx = _reminders_context(conn)
         elif mode == "messages":
@@ -220,8 +221,10 @@ def display(request: Request) -> HTMLResponse:
         else:
             ctx = {}
         dock = settings.get_all(conn)["dock"]
-    if mode == "dashboard" or not modes.MODES[mode]["ready"]:
-        name = "display.html" if mode == "dashboard" else "modes/placeholder.html"
+    if mode == "dashboard":
+        name = "modes/family.html"
+    elif not modes.MODES[mode]["ready"]:
+        name = "modes/placeholder.html"
     else:
         name = f"modes/{mode}.html"
     return templates.TemplateResponse(request, name, {"version": VERSION, "mode": mode,
@@ -264,6 +267,25 @@ def display_messages(request: Request) -> HTMLResponse:
     with db.get_conn() as conn:
         ctx = {"msgs": _recent_messages(conn)}
     return templates.TemplateResponse(request, "modes/_messages_list.html", ctx)
+
+
+@app.get("/display/clock/state.json")
+def display_clock_state(request: Request) -> JSONResponse:
+    require_local(request)
+    with db.get_conn() as conn:
+        return JSONResponse(clocktools.state(conn))
+
+
+@app.post("/display/clock")
+def display_clock_action(request: Request, action: str = Form(""), minutes: str = Form("")) -> JSONResponse:
+    """Timer and stopwatch buttons on the screen (kiosk only)."""
+    require_local(request)
+    if action not in clocktools.ACTIONS:
+        return JSONResponse({"error": "unknown action"}, status_code=400)
+    with db.get_conn() as conn:
+        st = clocktools.act(conn, action, minutes)
+        tasks.audit(conn, None, "kiosk", "clock-" + action, minutes)
+    return JSONResponse(st)
 
 
 @app.post("/display/mode")
@@ -455,6 +477,7 @@ def _screen_context(conn, session) -> dict:
             "dock_items": dock_context(s["dock"], current)["dock_items"],
             "minutes_left": max(0, left // 60 + 1) if current != modes.DEFAULT and left > 0 else 0,
             "DOCK_SETTINGS": modes.DOCK_SETTINGS, "PHOTO_MINUTES": settings.PHOTO_MINUTES,
+            "clock": clocktools.state(conn), "timer_minutes": clocktools.TIMER_MINUTES,
             "theater_count": len(photos.album_ids(conn, "theater")), "photo_count": len(photos.all_photos(conn))}
 
 
@@ -477,11 +500,26 @@ def screen_mode_page(request: Request, mode: str, saved: int = 0) -> Response:
                                                                     "saved": saved})
 
 
+@app.post("/screen/clock/control")
+def phone_clock_control(request: Request, action: str = Form(""), minutes: str = Form(""),
+                        csrf_token: str = Form("")) -> RedirectResponse:
+    """Timer and stopwatch from the phone's Clock page."""
+    with db.get_conn() as conn:
+        session = current_session(request, conn)
+        check_csrf(session, csrf_token)
+        if action in clocktools.ACTIONS:
+            clocktools.act(conn, action, minutes)
+            tasks.audit(conn, session["user_id"], "phone", "clock-" + action, minutes)
+    return RedirectResponse("/screen/clock?saved=1", status_code=303)
+
+
 @app.post("/screen/options")
 async def save_screen_options(request: Request) -> RedirectResponse:
     """Per-mode options on the screen pages. Only whitelisted settings; others are left as they are."""
     form = await request.form()
     back = str(form.get("back", "/screen"))
+    if back == "/settings":
+        back = "/settings#dock"
     with db.get_conn() as conn:
         session = current_session(request, conn)
         check_csrf(session, str(form.get("csrf_token", "")))
@@ -489,6 +527,8 @@ async def save_screen_options(request: Request) -> RedirectResponse:
         if values:
             settings.put(conn, **values)
             tasks.audit(conn, session["user_id"], "phone", "screen-options", ",".join(sorted(values)))
+    if back == "/settings#dock":
+        return RedirectResponse("/settings?saved=1#dock", status_code=303)
     if not (back == "/screen" or (back.startswith("/screen/") and back[8:] in modes.MODES)):
         back = "/screen"
     return RedirectResponse(back + "?saved=1", status_code=303)
@@ -534,7 +574,7 @@ def edit_schedule(request: Request, sid: int, action: str = Form("toggle"), csrf
 @app.post("/settings")
 def save_settings(request: Request, night_enabled: str = Form(""), night_start: str = Form(""),
                   night_end: str = Form(""), place: str = Form(""), units: str = Form("F"),
-                  photo_minutes: str = Form("5"), night_dim: str = Form("82"), dock: str = Form("auto"),
+                  photo_minutes: str = Form("5"), night_dim: str = Form("82"),
                   csrf_token: str = Form("")) -> RedirectResponse:
     with db.get_conn() as conn:
         session = current_session(request, conn)
@@ -543,8 +583,7 @@ def save_settings(request: Request, night_enabled: str = Form(""), night_start: 
     error = ""
     values = {"night_enabled": "1" if night_enabled else "0", "units": "C" if units == "C" else "F",
               "photo_minutes": photo_minutes if photo_minutes in settings.PHOTO_MINUTES else "5",
-              "night_dim": night_dim if night_dim in settings.NIGHT_DIM else "82",
-              "dock": dock if dock in modes.DOCK_SETTINGS else "auto"}
+              "night_dim": night_dim if night_dim in settings.NIGHT_DIM else "82"}
     start, end = settings.valid_hhmm(night_start), settings.valid_hhmm(night_end)
     if start and end:
         values.update(night_start=start, night_end=end)

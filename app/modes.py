@@ -2,11 +2,10 @@
 Specs for each mode: docs/MODES.md. A mode marked ready=False shows a simple placeholder screen."""
 
 MODES = {
-    "dashboard": {"label": "Dashboard", "hint": "Clock, weather, events and reminders (the usual screen)", "ready": True},
+    "dashboard": {"label": "Home", "hint": "Six family cards you choose: clock, photo, calendar, lists...", "ready": True},
     "photo":     {"label": "Photos", "hint": "Theater album, full screen", "ready": True},
     "clock":     {"label": "Clock", "hint": "Large analog and digital clock", "ready": True},
     "calendar":  {"label": "Calendar", "hint": "This month, full screen", "ready": True},
-    "family":    {"label": "Family dashboard", "hint": "Six cards you choose: clock, photo, calendar, lists...", "ready": True},
     "notes":     {"label": "Notes & lists", "hint": "Noticeboard of sticky notes and shared lists", "ready": True},
     "reminders": {"label": "Reminders", "hint": "Today's reminders, full screen", "ready": True},
     "messages":  {"label": "Messages", "hint": "Recent family messages, full screen", "ready": True},
@@ -29,6 +28,7 @@ RETURN_AFTER = 30 * 60  # seconds a full-screen mode stays before the screen goe
 
 
 def valid(mode: str | None) -> str:
+    # "family" was the 6-card screen before it became Home (2026-12-17); old schedules land on Home.
     return mode if mode in MODES else DEFAULT
 
 

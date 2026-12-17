@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Screen{% endblock %}
+{% block title %}Family{% endblock %}
 {% block body %}
 {% from "_screen_icons.html" import icons %}
 <main>
-  {% set active = "screen" %}{% include "_nav.html" %}
+  {% set active = "home" %}{% include "_nav.html" %}
   {% if saved %}<p class="ok">Done. The screen follows within 10 seconds.</p>{% endif %}
   <section class="now-card{% if current_mode == 'dashboard' %} home{% endif %}">
     <div class="now-label">On the screen now</div>
     <div class="now-name"><svg viewBox="0 0 24 24" aria-hidden="true">{{ icons[current_mode] | safe }}</svg>
-      {{ "Home (dashboard)" if current_mode == "dashboard" else modes[current_mode].label }}</div>
+      {{ modes[current_mode].label }}</div>
     {% if minutes_left %}<div class="now-meta">Back to Home in {{ minutes_left }} min</div>{% endif %}
     {% if current_mode != "dashboard" %}
     <form method="post" action="/screen-mode"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
@@ -16,8 +16,6 @@
     {% endif %}
   </section>
 
-  <h2>Full-screen modes</h2>
-  <p class="hint">Open one to start it, stop it, or change how it looks.</p>
   <ul class="mode-grid">
     {% for key, label in dock_items if key != "dashboard" %}
     <li><a href="/screen/{{ key }}" class="mode-tile{% if key == current_mode %} on{% endif %}{% if not modes[key].ready %} soon{% endif %}">
@@ -25,19 +23,8 @@
       <span>{{ label }}</span>
       {% if key == current_mode %}<em>Showing</em>{% elif not modes[key].ready %}<em>Soon</em>{% endif %}</a></li>
     {% endfor %}
-    <li><a href="/screen/family" class="mode-tile{% if current_mode == 'family' %} on{% endif %}">
-      <svg viewBox="0 0 24 24" aria-hidden="true">{{ icons.family | safe }}</svg><span>Family cards</span>
-      {% if current_mode == "family" %}<em>Showing</em>{% endif %}</a></li>
+    <li><a href="/settings" class="mode-tile">
+      <svg viewBox="0 0 24 24" aria-hidden="true">{{ icons.settings | safe }}</svg><span>Settings &amp; admin</span></a></li>
   </ul>
-
-  <h2>Home screen</h2>
-  <form method="post" action="/screen/options">
-    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}"><input type="hidden" name="back" value="/screen">
-    <label>Dock along the bottom
-      <select name="dock">{% for k, label in DOCK_SETTINGS.items() %}<option value="{{ k }}" {% if k == s.dock %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-    </label>
-    <button type="submit">Save</button>
-  </form>
-  <p class="hint">Hidden dock: tap the bottom edge of the screen to bring it back for 10 seconds.</p>
 </main>
 {% endblock %}
