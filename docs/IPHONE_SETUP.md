@@ -2,7 +2,8 @@
 
 **With Tailscale (recommended, works at home and away):** install the Tailscale app, accept the invite, turn on
 **VPN On Demand** in its settings, then open `https://famdash.<tailnet>.ts.net` in Safari (Anton or Zach gives you
-the exact address). You're signed in automatically. Add it to the Home Screen (step 5). No certificate steps.
+the exact address). You're signed in automatically.
+Tailscale may stay on at home too; the home-Wi-Fi address below keeps working either way. Add it to the Home Screen (step 5). No certificate steps.
 
 **Without Tailscale (home Wi-Fi only):** the steps below.
 

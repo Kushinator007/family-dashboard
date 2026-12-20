@@ -63,7 +63,9 @@ apply() {  # $1 = full | pip | app
 STEP=$(needs "$PREV" "$NEW")
 echo "==> Apply ($STEP)"
 if apply "$STEP" && healthy; then
-  pkill -f "chromium.*127.0.0.1:8000" || true   # kiosk relaunches with the new page
+  # Kiosk relaunches with the new page. Chromium runs as the desktop user, so another admin needs sudo to stop it;
+  # -u keeps the match to the kiosk's own processes (never this deploy's own command line).
+  sudo -n pkill -u "$DESKTOP_USER" -f "chromium.*127.0.0.1:8000" || pkill -u "$DESKTOP_USER" -f "chromium.*127.0.0.1:8000" || true
   echo "Updated $(git describe --always "$PREV") -> $(git describe --always "$NEW"). Healthy."
   exit 0
 fi

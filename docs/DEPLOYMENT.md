@@ -143,10 +143,16 @@ anyone the Pi is shared with. Sharing one machine never exposes the rest of the 
    ]
    ```
    The Pi is tagged, so no rule lets it start connections to anything (it doesn't need to).
+   Every device of yours (rule 1) can open the household site and is signed in automatically. To keep one of
+   your own devices (an always-on assistant box, say) out, tag that device too and give it only the rules it needs.
 2. **DNS:** MagicDNS on, **Enable HTTPS**. Note the tailnet name (`tailXXXX`, the part before `.ts.net`).
-3. **Settings → Keys → Generate auth key:** not reusable, not ephemeral, tag `tag:famdash`, expires in 1 hour.
-4. **Pi, over LAN SSH** (adds a second login and switches to it; the old one stays as a fallback):
-   - `sudo tailscale login --auth-key=tskey-auth-XXXX --hostname=famdash`
+3. **Nothing to copy:** the Pi logs in interactively and asks for the tag itself, so no auth key passes through
+   chat or shell history, and the Pi is never an untagged member device (which the first rule would let reach
+   everything). Optional alternative: Settings → Keys → auth key (one-off, tagged `tag:famdash`, 1 hour).
+4. **Pi, over LAN SSH** (adds a second login and switches to it; the old one stays as a fallback). From the admin computer:
+   - `ssh -t famdash "sudo tailscale login --hostname=famdash --advertise-tags=tag:famdash"` and open the printed
+     `https://login.tailscale.com/a/...` link, signed in as the tailnet admin; approve. (Tailscale SSH to the Pi drops
+     here; LAN SSH stays.)
    - `tailscale status` (new 100.x address, `famdash.tailXXXX.ts.net`)
    - If anything is wrong: `sudo tailscale switch --list` then `sudo tailscale switch <old profile>`.
 5. **Household site and HTTPS, Pi:** `echo 'FD_TAILNET=tailXXXX' | sudo tee /etc/family-dashboard/tailnet.env` then
@@ -168,7 +174,7 @@ Phones on Tailscale open `https://famdash.<tailnet>.ts.net` and are signed in au
 "Household" person (no password; normal session + CSRF). The home-Wi-Fi site and its CA stay as a fallback.
 `/admin` still needs the admin password and stays on `:8090`.
 
-One-time setup (Anton):
+One-time setup (whoever administers the tailnet; for the move to Zach's tailnet use the section above):
 1. Tailscale admin console → **DNS**: MagicDNS on, then **Enable HTTPS** (certificates for `*.ts.net`).
 2. Admin console → Machines → `famdash` → **Share…**, invite each parent's Tailscale account (they install the
    Tailscale app on their iPhones and accept). Sharing gives them only this machine.
@@ -180,10 +186,12 @@ One-time setup (Anton):
 
 Revoke a phone: remove the share or the device in the Tailscale admin console.
 
-### Household password for the home Wi-Fi (proposal A3, needs Anton's approval)
+### Household password for the home Wi-Fi (A3, approved by Zach 2026-12-20, live)
 
 Off until a password is set; until then `https://famdash.local` keeps the per-person form.
 - Set or change it (Pi): `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage household-password`
+  From an admin computer in one go (the password is typed on the Pi's prompt, never on a command line):
+  `ssh -t famdash "cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage household-password"`
 - Sign out every household phone (Pi): `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage household-sign-out-all`, or the button on `/admin`.
 - Changing the password signs every household phone out (Tailscale phones sign back in on their own).
 - Turn it off again (Pi): `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage household-password-off` (also signs household phones out; Tailscale phones sign back in on their own).

@@ -19,7 +19,17 @@ Updated 2026-12-16.
 Levels: **configured** (set on the Pi), **implemented** (code exists), **simulated** (tested on a workstation),
 **physically tested** (seen working on the Pi), **validated** (physically tested under failure and over time).
 
-**Deployed:** `ff-hardware` @ `7124911` (from `a28b38b`, v0.16.0) on 2026-12-20 17:59. App downtime 5.3 s; kiosk relaunched.
+**Deployed (current):** `famdash-live` @ `aaf1e05` (A3 hybrid access, governance) on 2026-12-20 18:56 with `deploy.sh`
+after a fresh snapshot (`predeploy/20261220-7124911`); full setup, downtime about 5 s, no rollback. Checked through the
+real Caddy from a workstation on the home Wi-Fi and over Tailscale (22/22): HTTPS chain against the Pi's CA on IPv4 and
+IPv6; household-password form; forged `X-Dashboard-Via`/`X-Dashboard-Site`/`X-Forwarded-For` give no sign-in, no
+`/admin`, no kiosk; `:8090` 403 from the LAN address; throttle blocks one client after 5 tries despite rotating
+`X-Forwarded-For` while another client signs in; app logs the phone's real address; Secure+HttpOnly cookie; bad or
+missing CSRF refused; household session refused by `/admin` on both sites and by the kiosk routes; household password
+useless on the admin site; "sign out all" kills a live session. SSH stays key-only (no password or keyboard-interactive login).
+Not yet: a real phone.
+
+**Earlier:** `ff-hardware` @ `7124911` (from `a28b38b`, v0.16.0) on 2026-12-20 17:59. App downtime 5.3 s; kiosk relaunched.
 First attempt failed in setup (git `safe.directory` order) and was rolled back from a full snapshot (code, 17 system files,
 5,513 file owners/modes) in 19 s; verified identical apart from unreferenced fetched git objects. Snapshot and the
 rollback/verify scripts: `/var/backups/family-dashboard/predeploy/` on the Pi (root only).

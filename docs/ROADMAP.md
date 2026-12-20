@@ -161,6 +161,10 @@ Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 37
 - [x] v0.13: Clock, Calendar, Photo (theater albums), Notes modes built in this app after FamilyFrame's screenshots; phone mode switch
 - [x] v0.15: shared lists (phone Lists tab, tick on screen in Notes mode) and family messages (banner or full screen, over every screen)
 - [ ] Custom dashboards: widgets, layouts, schedules (FamilyFrame scenes/schedules tables)
+- [x] 2026-12-20: governance: Zach approves for the famdash Pi; `famdash-live` is the deployment branch (GOVERNANCE.md)
+- [x] 2026-12-20: A3 hybrid access deployed (`famdash-live` @ `aaf1e05`); 22 production checks through the real Caddy passed
+- [ ] Household password set by Zach; first phone test on the home Wi-Fi
+- [ ] Move the Pi to Zach's tailnet, then switch on the household site (passwordless Tailscale access)
 - [ ] Touchscreen Wi-Fi (A2)
 - [ ] Health mode (placeholders)
 - [ ] Swap in FamilyFrame's Svelte screens once `pi-display-ui` is shared (I2/I3)
