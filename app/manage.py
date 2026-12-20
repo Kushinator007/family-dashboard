@@ -4,6 +4,8 @@
   sudo -u dashboard /opt/family-dashboard/.venv/bin/python -m app.manage list-users
   sudo -u dashboard /opt/family-dashboard/.venv/bin/python -m app.manage set-password Mom
   sudo -u dashboard /opt/family-dashboard/.venv/bin/python -m app.manage remove-user Mom
+  sudo -u dashboard /opt/family-dashboard/.venv/bin/python -m app.manage household-password
+  sudo -u dashboard /opt/family-dashboard/.venv/bin/python -m app.manage household-sign-out-all
 
 (run from /opt/family-dashboard). Passwords are prompted, never passed as arguments.
 """
@@ -17,10 +19,10 @@ from app import auth, db, tasks
 COLORS = ["#8e44ad", "#f08c00", "#2e9d4f", "#2f80ed", "#6c757d"]   # purple, orange, green, blue, grey
 
 
-def _prompt_password() -> str:
+def _prompt_password(minimum: int = 6) -> str:
     while True:
-        pw = getpass.getpass("New password (min 6 characters): ")
-        if len(pw) < 6:
+        pw = getpass.getpass(f"New password (min {minimum} characters): ")
+        if len(pw) < minimum:
             print("Too short.")
             continue
         if pw != getpass.getpass("Repeat: "):
@@ -39,6 +41,9 @@ def main(argv=None) -> int:
     r = sub.add_parser("remove-user"); r.add_argument("name")
     sc = sub.add_parser("set-color"); sc.add_argument("name"); sc.add_argument("color", help="purple, orange, green, blue, grey or #rrggbb")
     sr = sub.add_parser("set-role"); sr.add_argument("name"); sr.add_argument("role", choices=["admin", "family"])
+    sub.add_parser("household-password", help="set or change the home Wi-Fi household password (signs out household phones)")
+    sub.add_parser("household-sign-out-all", help="sign out every household phone")
+    sub.add_parser("household-password-off", help="remove the household password and sign out household phones")
     args = p.parse_args(argv)
 
     db.migrate()
@@ -47,11 +52,30 @@ def main(argv=None) -> int:
             for u in conn.execute("SELECT name, role, color FROM users ORDER BY name"):
                 print(f"{u['name']:<20} {u['role']:<7} {u['color']}")
             return 0
+        if args.cmd == "household-password":
+            uid = auth.household_user_id(conn)
+            n = auth.set_household_password(conn, uid, _prompt_password(auth.HOUSEHOLD_MIN_LENGTH))
+            tasks.audit(conn, None, "cli", "household-password", str(n))
+            print(f"Household password set; {n} household phone session(s) signed out.")
+            return 0
+        if args.cmd == "household-password-off":
+            uid = auth.household_user_id(conn)
+            conn.execute("UPDATE users SET password_hash = '!' WHERE id = ?", (uid,))
+            n = auth.revoke_user_sessions(conn, uid)
+            tasks.audit(conn, None, "cli", "household-password-off", str(n))
+            print(f"Household password removed; {n} household phone session(s) signed out. "
+                  "The home-Wi-Fi site shows the per-person form again.")
+            return 0
+        if args.cmd == "household-sign-out-all":
+            n = auth.revoke_user_sessions(conn, auth.household_user_id(conn))
+            tasks.audit(conn, None, "cli", "household-sign-out-all", str(n))
+            print(f"Signed out {n} household phone session(s).")
+            return 0
         if args.cmd == "add-user":
             name = args.name.strip()
             if not name or len(name) > 40:
                 print("Name must be 1-40 characters."); return 1
-            if conn.execute("SELECT 1 FROM users WHERE name = ?", (name,)).fetchone():
+            if name == auth.HOUSEHOLD_NAME or conn.execute("SELECT 1 FROM users WHERE name = ?", (name,)).fetchone():
                 print("That name already exists."); return 1
             count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
             color = args.color or COLORS[count % len(COLORS)]
@@ -63,6 +87,8 @@ def main(argv=None) -> int:
             tasks.audit(conn, None, "cli", "add-user", name)
             print(f"Added {name}.")
             return 0
+        if args.name == auth.HOUSEHOLD_NAME:
+            print("Household is the shared phone person. Use household-password or household-sign-out-all."); return 1
         user = conn.execute("SELECT id FROM users WHERE name = ?", (args.name,)).fetchone()
         if user is None:
             print("No such user."); return 1

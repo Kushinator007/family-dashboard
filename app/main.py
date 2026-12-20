@@ -7,7 +7,7 @@ Audiences (docs/ARCHITECTURE.md):
 import ipaddress
 import time
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
@@ -118,6 +118,9 @@ def is_local(request: Request) -> bool:
 
 
 _TAILNET_NETS = [ipaddress.ip_network("100.64.0.0/10"), ipaddress.ip_network("fd7a:115c:a1e0::/48")]
+# Tailscale never assigns this range (kept free for ChromeOS) and its firewall lets it in on other interfaces,
+# so a device on the home Wi-Fi could use it to pose as a Tailscale address. Never trust it (Pi check 2026-12-20).
+_NOT_TAILNET = [ipaddress.ip_network("100.115.92.0/23")]
 
 
 def via_tailnet(request: Request) -> bool:
@@ -132,7 +135,7 @@ def via_tailnet(request: Request) -> bool:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return any(ip in net for net in _TAILNET_NETS)
+    return any(ip in net for net in _TAILNET_NETS) and not any(ip in net for net in _NOT_TAILNET)
 
 
 def via_https(request: Request) -> bool:
@@ -141,7 +144,7 @@ def via_https(request: Request) -> bool:
 
 
 SITE_HEADER = "x-dashboard-site"
-HOUSEHOLD_NAME = "Household"
+HOUSEHOLD_NAME = auth.HOUSEHOLD_NAME
 
 
 def via_household_site(request: Request) -> bool:
@@ -150,14 +153,7 @@ def via_household_site(request: Request) -> bool:
     return request.headers.get(SITE_HEADER) == "household" and via_tailnet(request)
 
 
-def household_user_id(conn) -> int:
-    """The shared, non-login "Household" person phones use over Tailscale. Can never sign in with a password."""
-    row = conn.execute("SELECT id FROM users WHERE name = ?", (HOUSEHOLD_NAME,)).fetchone()
-    uid = row["id"] if row else conn.execute(
-        "INSERT INTO users (name, role, password_hash, color) VALUES (?, 'family', '!', '#e53935')",
-        (HOUSEHOLD_NAME,)).lastrowid
-    conn.execute("UPDATE users SET disabled = 1 WHERE id = ?", (uid,))
-    return uid
+household_user_id = auth.household_user_id
 
 
 def require_local(request: Request) -> None:
@@ -985,13 +981,17 @@ def admin_page(request: Request, done: str = "") -> HTMLResponse:
         wx = weather.current(conn)
         wx_err = conn.execute("SELECT error FROM weather_cache WHERE id = 1").fetchone()
         current_mode = modes.current(conn)
+        hh = household_user_id(conn)
+        household = {"password_set": auth.household_hash(conn) is not None,
+                     "phones": conn.execute("SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at > ?",
+                                            (hh, auth._utc(datetime.now(timezone.utc)))).fetchone()[0]}
     now = time.monotonic()
     ctx = {"session": session, "s": admin.summary(), "version": VERSION,
            "app_uptime": round(now - STARTED_AT),
            "ping_age": None if _last_display_ping is None else round(now - _last_display_ping),
            "audit": audit_rows, "users": users, "counts": counts, "sync": sync, "weather": wx,
            "weather_error": wx_err["error"] if wx_err else None, "done": done[:40],
-           "modes": modes.MODES, "current_mode": current_mode}
+           "modes": modes.MODES, "current_mode": current_mode, "household": household}
     return templates.TemplateResponse(request, "admin.html", ctx)
 
 
@@ -1014,6 +1014,17 @@ def admin_set_mode(request: Request, mode: str = Form(""), csrf_token: str = For
         chosen = modes.set_mode(conn, mode)
         tasks.audit(conn, session["user_id"], "admin", "screen-mode", chosen)
     return RedirectResponse("/admin?done=mode", status_code=303)
+
+
+@app.post("/admin/household/sign-out-all")
+def admin_household_sign_out_all(request: Request, csrf_token: str = Form("")) -> RedirectResponse:
+    """A3: revoke every household phone session (lost phone, changed password). They sign in again once."""
+    with db.get_conn() as conn:
+        session = require_admin(request, conn)
+        check_csrf(session, csrf_token)
+        n = auth.revoke_user_sessions(conn, household_user_id(conn))
+        tasks.audit(conn, session["user_id"], "admin", "household-sign-out-all", str(n))
+    return RedirectResponse("/admin?done=household", status_code=303)
 
 
 @app.post("/admin/restart-screen")
@@ -1068,25 +1079,50 @@ def login_form(request: Request) -> Response:
                                     httponly=True, samesite="lax", secure=True)
                 return response
     with db.get_conn() as conn:
-        members = family_members(conn)
-    return templates.TemplateResponse(request, "login.html", {"members": members, "error": None})
+        ctx = login_context(request, conn)
+    return templates.TemplateResponse(request, "login.html", {**ctx, "error": None})
+
+
+def login_context(request: Request, conn) -> dict:
+    """Which sign-in the page offers (A3). Admin site over Tailscale: names (admins). Home Wi-Fi with a household
+    password set: that one password. Otherwise the original per-person form."""
+    household = auth.household_hash(conn) is not None and not via_tailnet(request)
+    return {"members": [] if household else family_members(conn), "household": household}
 
 
 @app.post("/login", response_class=HTMLResponse)
-def login(request: Request, name: str = Form(...), password: str = Form(...)) -> Response:
-    client = request.headers.get("x-forwarded-for", "") or (request.client.host if request.client else "?")
+def login(request: Request, name: str = Form(""), password: str = Form(...)) -> Response:
+    # The real client address: uvicorn takes it from Caddy's X-Forwarded-For, which Caddy sets itself
+    # (a client-supplied one is replaced; checked on the Pi). Never key the throttle on a raw header.
+    client = request.client.host if request.client else "?"
     with db.get_conn() as conn:
-        members = family_members(conn)
+        ctx = login_context(request, conn)
+        if not name and ctx["household"]:
+            # A3: the shared household password unlocks the shared Household person (same as Tailscale phones).
+            if auth.household_login_blocked(client):
+                return templates.TemplateResponse(
+                    request, "login.html", {**ctx, "error": "Too many tries. Wait 15 minutes."}, status_code=429)
+            if not auth.verify_password(password, auth.household_hash(conn) or "!"):
+                auth.record_household_failure(client)
+                return templates.TemplateResponse(
+                    request, "login.html", {**ctx, "error": "That isn't the household password."}, status_code=401)
+            auth.clear_failures(client)
+            uid = household_user_id(conn)
+            token = auth.create_session(conn, uid)
+            tasks.audit(conn, None, "lan", "household-login", client)
+            response = RedirectResponse("/screen", status_code=303)
+            response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.SESSION_DAYS * 86400,
+                                httponly=True, samesite="lax", secure=via_https(request))
+            return response
         if auth.login_blocked(client):
             return templates.TemplateResponse(
-                request, "login.html",
-                {"members": members, "error": "Too many tries. Wait 15 minutes."}, status_code=429)
-        user = conn.execute("SELECT id, password_hash FROM users WHERE name = ?", (name,)).fetchone()
+                request, "login.html", {**ctx, "error": "Too many tries. Wait 15 minutes."}, status_code=429)
+        # Disabled people (including Household) can never sign in by name.
+        user = conn.execute("SELECT id, password_hash FROM users WHERE name = ? AND disabled = 0", (name,)).fetchone()
         if user is None or not auth.verify_password(password, user["password_hash"]):
             auth.record_failure(client)
             return templates.TemplateResponse(
-                request, "login.html", {"members": members, "error": "Wrong name or password."},
-                status_code=401)
+                request, "login.html", {**ctx, "error": "Wrong name or password."}, status_code=401)
         auth.clear_failures(client)
         token = auth.create_session(conn, user["id"])
         tasks.audit(conn, user["id"], "phone", "login")

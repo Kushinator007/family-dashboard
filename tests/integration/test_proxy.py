@@ -23,7 +23,7 @@ def test_loopback_copy_changes_only_addresses(tmp_path):
     ports = {"http": 1, "https": 2, "admin": 3, "app": 4}
     out = proxy_check.loopback_caddyfile(src, ports, tmp_path)
     for directive in ("header_up X-Dashboard-Via lan", "header_up X-Dashboard-Via tailnet",
-                      "@tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48", "tls internal",
+                      "remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48", "not remote_ip 100.115.92.0/23", "tls internal",
                       'respond "Forbidden" 403'):
         assert out.count(directive) == src.count(directive) == 1, directive
     assert "default_bind 127.0.0.1" in out and "127.0.0.1:8000" not in out

@@ -3,7 +3,11 @@ https://famdash.__TAILNET__.ts.net {
 	tls {
 		get_certificate tailscale
 	}
-	@tailnet remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+	# 100.115.92.0/23 is never a Tailscale address and Tailscale's firewall lets it in from the LAN (A3).
+	@tailnet {
+		remote_ip 100.64.0.0/10 fd7a:115c:a1e0::/48
+		not remote_ip 100.115.92.0/23
+	}
 	handle @tailnet {
 		encode gzip
 		reverse_proxy 127.0.0.1:8000 {

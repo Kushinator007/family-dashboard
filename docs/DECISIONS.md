@@ -84,6 +84,23 @@ Tailscale from anywhere; Wi-Fi is set up on the touchscreen. Checklist and reaso
 | M1 | **External monitoring with Healthchecks.io** (free hosted dead-man's switch). Two checks: *device* (the Pi's `scripts/heartbeat.sh` pings every 5 min only when the app answers, the screen checked in within 3 min, no under-voltage now and disk < 95 %; grace 15 min, so router restarts and watchdog recoveries don't notify) and *backup* (`backup.sh` pings after a complete run; period 1 day, grace 3 h). Alerts by e-mail to Anton and Zach. Sends no household data: only the ping, and after 15 min unhealthy a short generic reason ("screen last checked in 400s ago"). Ping URLs live in `/etc/family-dashboard/healthchecks.env` (root:dashboard 640), never in Git. Code is in place and inert until that file exists. Alternatives: Uptime Kuma (needs another always-on server), Tailscale's own device status (no alerts) | Approve | Proposed |
 | M2 | **Encrypted off-device backups.** Daily `offsite-DATE.tar.gpg` (database, config, photos, system identity) encrypted to the admins' GnuPG public keys; the Pi holds no private key. Pulled by any admin computer (`scripts/pull-backups.sh`, catches up after days off, keeps 90 days). Long-term: an encrypted copy in a cloud folder the admin already has (the bundles are safe to store anywhere), synced from the admin computer, so no extra server is needed for FamilyFrame to run. Plain config archives never leave the Pi | Approve | Implemented on `ff-hardware`, needs admin keys |
 
+## Access proposal (Zach, 2026-12-20, awaiting Anton)
+
+| ID | Proposal | Recommendation | Status |
+|---|---|---|---|
+| A3 | **Hybrid household access.** Revises the home-Wi-Fi part of A1/I6. *Tailscale:* unchanged, phones on the household site (`https://famdash.<tailnet>.ts.net`) are signed in automatically as the shared Household person. *Home Wi-Fi without Tailscale:* `https://famdash.local` asks for **one household password** (min 10 characters, scrypt hash on the disabled Household person) and gives the same Household session: same content, same CSRF, one year, revocable. Throttled per phone address (5 per 15 min, keyed on the connection address Caddy reports, never on a header) and for all phones together (30 per 15 min). *Revocation:* "Sign out every household phone" on `/admin`, or `python -m app.manage household-sign-out-all`; changing the password (`household-password`) also signs every household phone out. *Admin:* unchanged, `:8090` over Tailscale with a personal admin password; a household session can never open `/admin`. *Touchscreen:* unchanged, no login, loopback without Caddy's marker only. The household password grants nothing outside the app (no SSH, no OS account). Until a household password is set, the home-Wi-Fi site keeps today's per-person form, so this is inert until switched on. Also: `100.115.92.0/23` is no longer treated as a Tailscale address (Tailscale's firewall admits that range from other interfaces); name login refuses disabled people. No new dependency, service or table. Alternatives: personal accounts for everyone (today, more to manage); no LAN login (unsafe, anyone on the Wi-Fi could change things); Tailscale only (guests and parents without the app are locked out) | Approve | Implemented on `ff-household-access`, not deployed |
+
+**One address for home and away?** Not without extra moving parts. `famdash.local` is found by mDNS, which
+does not cross Tailscale, and its certificate comes from the Pi's own CA. `famdash.<tailnet>.ts.net` has a
+real certificate but resolves only while the phone's Tailscale is on. Two ways to get a single address: (a)
+a local DNS entry on the router pointing the ts.net name at the Pi's LAN address plus a home-Wi-Fi branch on
+the household site (works only if the router supports local DNS records; most ISP gateways don't); (b) an own
+domain with split DNS and a DNS-01 certificate (new account, cost and moving parts). Recommendation: parents
+use the ts.net address with Tailscale's VPN On Demand, which works at home too (Tailscale connects directly
+over the home Wi-Fi). `famdash.local` with the household password is the no-Tailscale entry for visitors, or
+when Tailscale is off. Both lead to the same Household person and the same content; they are separate
+home-screen icons.
+
 **Optional, later:** O1 HEIC uploads · O2 brightness and screen power (no sudo) · O4 restore from file in the
 admin page · O5 iPhone notifications · O7 "FamilyFrame" name in the UI · O8 visual direction. (O3 → A2,
 O6 → A1.) Details in the review.

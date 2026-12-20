@@ -1,5 +1,11 @@
 # iPhone setup (one time per phone)
 
+**With Tailscale (recommended, works at home and away):** install the Tailscale app, accept the invite, turn on
+**VPN On Demand** in its settings, then open `https://famdash.<tailnet>.ts.net` in Safari (Anton or Zach gives you
+the exact address). You're signed in automatically. Add it to the Home Screen (step 5). No certificate steps.
+
+**Without Tailscale (home Wi-Fi only):** the steps below.
+
 The phone must be on the **home Wi-Fi**. This makes the phone trust the dashboard's own
 security certificate, so the connection is encrypted and Safari shows no warnings.
 
@@ -9,7 +15,8 @@ security certificate, so the connection is encrypted and Safari shows no warning
    then **Install**, enter the phone passcode, and **Install** again.
 3. Settings → General → About → **Certificate Trust Settings** (at the bottom).
    Turn on **Caddy Local Authority** and tap **Continue**.
-4. In Safari, open `https://famdash.local`, choose your name and log in.
+4. In Safari, open `https://famdash.local` and sign in: with the **household password** if one is set
+   (ask Anton or Zach), otherwise choose your name and enter your own password.
 5. Add it to the Home Screen. In Safari, tap the **⋯** button at the bottom (older iOS: the **Share** square with an arrow), then **Add to Home Screen** (you may need to tap **Share** or scroll down first), then **Add**. From now on, open the "Family" icon.
 
 **Photos:** in the app, tap **Photos** → **Choose photos** → pick a few → **Upload**. They take turns as the screen's background, changing every 5 minutes. Each preview shows how it will look on the screen. Under a photo, tap **Fill screen** to fill the screen (trims the edges) or **Show whole photo** to see all of it (dark edges), and **Delete** to remove it.

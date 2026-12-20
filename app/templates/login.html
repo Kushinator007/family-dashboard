@@ -3,7 +3,15 @@
 <main class="narrow">
   <h1>Family Dashboard</h1>
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
-  {% if not members %}
+  {% if household %}
+  <form method="post" action="/login">
+    <label>Household password
+      <input type="password" name="password" required autocomplete="current-password" autofocus>
+    </label>
+    <button class="primary" type="submit">Open the family dashboard</button>
+  </form>
+  <p class="hint">You stay signed in on this phone. Ask Anton or Zach if you don't know the password.</p>
+  {% elif not members %}
     <p>No accounts yet. Ask Anton to add one.</p>
   {% else %}
   <form method="post" action="/login">

@@ -45,6 +45,14 @@
   </div>
   <p class="hint">Updates, backups and reboots still go through SSH: <code>scripts/deploy.sh</code>, <code>sudo scripts/backup.sh</code>, <code>sudo reboot</code>.</p>
 
+  <h2>Household phones</h2>
+  {% if done == "household" %}<p class="ok">Every household phone is signed out. Each signs in again once.</p>{% endif %}
+  <p>Home Wi-Fi password: {{ "set" if household.password_set else "not set (phones on the home Wi-Fi use personal names and passwords)" }}.
+     Signed-in household phones: {{ household.phones }}.</p>
+  <form method="post" action="/admin/household/sign-out-all"><input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <button type="submit">Sign out every household phone</button></form>
+  <p class="hint">Change the password over SSH: <code>sudo -u dashboard /opt/family-dashboard/.venv/bin/python -m app.manage household-password</code>. Changing it also signs every household phone out.</p>
+
   <h2>Logs</h2>
   <p>{% for n in ["app", "kiosk", "chromium", "calendar", "weather", "backup"] %}<a href="/admin/logs/{{ n }}">{{ n }}</a>{{ " · " if not loop.last }}{% endfor %}</p>
 

@@ -179,4 +179,12 @@ One-time setup (Anton):
    Add to Home Screen.
 
 Revoke a phone: remove the share or the device in the Tailscale admin console.
+
+### Household password for the home Wi-Fi (proposal A3, needs Anton's approval)
+
+Off until a password is set; until then `https://famdash.local` keeps the per-person form.
+- Set or change it (Pi): `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage household-password`
+- Sign out every household phone (Pi): `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage household-sign-out-all`, or the button on `/admin`.
+- Changing the password signs every household phone out (Tailscale phones sign back in on their own).
+- Turn it off again (Pi): `cd /opt/family-dashboard && sudo -u dashboard .venv/bin/python -m app.manage household-password-off` (also signs household phones out; Tailscale phones sign back in on their own).
 Optional tighter policy: `integration/access/tailnet-policy.example.hujson` (parents: port 443 only).
