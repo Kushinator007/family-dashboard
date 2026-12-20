@@ -72,8 +72,9 @@ Never paste these URLs into chat, issues or Git.
 2. **Tailscale admin console** (login.tailscale.com/admin/machines): on **famdash**, ⋯ → **Share…** and send the invite to Zach (he signs in with his own Tailscale account). He then opens `http://<Pi Tailscale IP>:8090/admin` (the IP shown for famdash in his Tailscale app).
 
 ## 7. Backups
-- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`), a mirror of the wallpaper photos (`photos/`, `thumbs/`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority, and a root-only (600) `system-DATE.tar.gz` for rebuilding onto a new SD card: SSH host keys, saved Wi-Fi networks, Tailscale node state, admin SSH keys, sudo rules, LightDM and the kiosk's labwc config. `LAST_SUCCESS` holds the time of the last complete backup.
-- **Any admin computer (Windows Git Bash, Mac, Linux):** `scripts/pull-backups.sh [host] [dest]` copies everything into `~/FamilyFrameBackups/latest` and checks every database copy (the system archive only with passwordless sudo on the Pi). An off-Pi copy that doesn't depend on one person's Mac.
+- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`), a mirror of the photos (`photos/`, `thumbs/`), a tar of `/etc/family-dashboard` + Caddy's certificate authority (plain, **stays on the Pi**), and, when admin keys are set up, `offsite-DATE.tar.gpg`: database, config, photos and the system identity (SSH host keys, saved Wi-Fi, Tailscale node state, admin SSH keys, sudo rules, kiosk session), encrypted to the admins' public keys. The Pi holds no private key. `LAST_SUCCESS` holds the time of the last complete backup.
+- **Admin backup key (once per admin, on their own computer):** `gpg --quick-gen-key "FamilyFrame backups (NAME)" ed25519 cert never` then `gpg --quick-add-key FINGERPRINT cv25519 encr never`, pick a strong passphrase, and keep an offline copy of `gpg --export-secret-keys --armor FINGERPRINT` (paper/USB in a safe place). Send the public key (`gpg --armor --export FINGERPRINT`) to the Pi and append it to `/etc/family-dashboard/backup-recipients.asc` (root, 644). Several admins = several keys in that file; each can decrypt alone.
+- **Off the Pi (any admin computer: Windows Git Bash, Mac, Linux):** `scripts/pull-backups.sh [host] [dest]` copies the encrypted bundles, database copies and photo mirror into `~/FamilyFrameBackups`, keeps 90 days in `archive/`, checks every database and bundle, and never copies the plain config archives. Missed days are caught up from the Pi's 14 days. Anton's Mac job (`mac-pull-backups.sh`) also skips the plain config archives.
 - Backup now: `sudo /opt/family-dashboard/scripts/backup.sh`
 - **Mac, one-time setup** (pulls daily at 10:00 into `~/FamilyDashboardBackups`, needs no repo clone):
   1. Save `deploy/mac/com.familydashboard.pullbackups.plist` from GitHub to `~/Library/LaunchAgents/`.
@@ -90,6 +91,27 @@ Never paste these URLs into chat, issues or Git.
 6. Photos (optional): `sudo cp -a --no-clobber /var/backups/family-dashboard/photos /var/backups/family-dashboard/thumbs /var/lib/family-dashboard/` then `sudo chown -R dashboard:dashboard /var/lib/family-dashboard`
 7. `sudo systemctl start family-dashboard`
 On a freshly flashed card: install as in sections 3-4, copy the backup files over from the Mac with `scp`, restore the database as above, and unpack the config tar with `sudo tar -xzf config-CHOSEN.tar.gz -C /`. Restoring Caddy's CA means phones don't need to re-trust the certificate.
+
+### Rebuild onto a replacement SD card (whole system)
+Database-only restore (above) and a whole-system rebuild are different things; this is the second.
+1. **Admin computer:** decrypt the newest bundle: `gpg -d offsite-DATE.tar.gpg | tar -x -C restore/` (gives
+   `dashboard-DATE.db`, `config-DATE.tar.gz`, `system-DATE.tar.gz`, `photos/`, `thumbs/`). Keep `restore/` private; delete it after.
+2. **Retire the old card first.** Power the old Pi off (or keep its card out) before step 5. Restoring the system identity
+   while the old card still runs puts two machines with the same SSH host key and the same Tailscale node on the network.
+3. Flash Raspberry Pi OS (64-bit, Trixie, desktop), hostname `famdash`, user `anton`, connect Wi-Fi, enable SSH (Imager settings).
+4. **Pi:** clone the repo to `/opt/family-dashboard` (section 3) and run `cd /opt/family-dashboard && sudo scripts/pi-setup.sh`.
+5. **Pi (identity, only after step 2):** copy `system-DATE.tar.gz` over, then one line at a time:
+   - `sudo systemctl stop tailscaled`
+   - `sudo tar -xzf system-DATE.tar.gz -C / && sudo chmod 600 /etc/NetworkManager/system-connections/*`
+   - `sudo systemctl restart ssh NetworkManager tailscaled` (same host key, saved Wi-Fi and Tailscale node as before; nobody re-pairs)
+6. **Pi (data and config):** `sudo tar -xzf config-DATE.tar.gz -C /` (secrets, kiosk flags, Caddy CA: phones keep trusting it),
+   then the database and photos as in Restore (Pi) steps 2-7.
+7. `sudo scripts/pi-setup.sh` again, `sudo reboot`, then `scripts/health.sh` and `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
+   (must match the fingerprint admins already trust).
+
+**Test restores** go onto a workstation (the app runs against the restored database, as in `docs/DEVELOPMENT.md`) or a spare Pi
+**without step 5**: never give a test device the live Pi's host keys, Wi-Fi profiles or Tailscale state. A spare Pi that should
+join Tailscale for a test uses its own `tailscale up` login and a different hostname, and is removed from the tailnet afterwards.
 
 ## Troubleshooting
 | Symptom | Check (Pi) |
