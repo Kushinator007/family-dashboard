@@ -5,7 +5,12 @@
 # Normally only what changed is applied: app code -> restart the app; requirements.txt -> reinstall Python
 # packages; setup script or deploy/ files -> the full setup. --full always runs the full setup (scripts/pi-setup.sh).
 set -uo pipefail
+umask 002   # files this deploy writes stay group-writable for the other admins (checkout is group sudo)
 cd /opt/family-dashboard || exit 1
+# The kiosk's desktop user. Passed to the setup script explicitly so that rolling back to an older pi-setup.sh
+# (which took the user from SUDO_USER) can't move the touchscreen's auto-login to whoever runs this.
+DESKTOP_USER="$(sed -n 's/^autologin-user=//p' /etc/lightdm/lightdm.conf 2>/dev/null | tail -1)"
+DESKTOP_USER="${DESKTOP_USER:-anton}"
 FULL=0
 if [ "${1:-}" = "--full" ]; then FULL=1; shift; fi
 REF="${1:-origin/main}"
@@ -43,7 +48,7 @@ needs() {
 }
 apply() {  # $1 = full | pip | app
   case "$1" in
-    full) sudo scripts/pi-setup.sh ;;
+    full) sudo env SUDO_USER="$DESKTOP_USER" FD_DESKTOP_USER="$DESKTOP_USER" scripts/pi-setup.sh ;;
     pip)  sudo .venv/bin/pip install -q -r requirements.txt && sudo chmod -R a+rX . && sudo systemctl restart family-dashboard ;;
     app)  sudo chmod -R a+rX . && sudo systemctl restart family-dashboard ;;
   esac
