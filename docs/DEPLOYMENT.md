@@ -123,6 +123,45 @@ join Tailscale for a test uses its own `tailscale up` login and a different host
 | Leave kiosk to use the desktop | plug in a keyboard, Alt+F4 closes Chromium (it relaunches in 3 s); `ssh famdash` and `mv ~/.config/labwc/autostart ~/autostart.off` then reboot to disable |
 | Boot drops to `(initramfs)` | first boot was interrupted; re-flash the card |
 
+## Move the Pi to Zach's tailnet (Tailscale ownership)
+
+Goal: Zach administers the tailnet (devices, sharing, HTTPS, policy); Anton keeps development access through a
+machine share; parents get the household site only; Zach's other devices stay unreachable from the Pi and from
+anyone the Pi is shared with. Sharing one machine never exposes the rest of the tailnet to the people it is shared with.
+
+**Before:** LAN SSH works without Tailscale (`ssh famdash`, the recovery path); a fresh backup is pulled
+(`scripts/pull-backups.sh`); Anton knows the time. Nothing below touches Wi-Fi or the LAN site.
+
+1. **Zach's admin console → Access controls.** The default policy lets every device reach every other; replace it
+   with (keep any rules you already rely on, and use **Preview rules** to check each person):
+   ```
+   "tagOwners": { "tag:famdash": ["autogroup:admin"] },
+   "acls": [
+     { "action": "accept", "src": ["autogroup:member"], "dst": ["*:*"] },            // your own devices, as today
+     { "action": "accept", "src": ["ANTON_LOGIN"], "dst": ["tag:famdash:22,443,8090"] },
+     { "action": "accept", "src": ["PARENT1_LOGIN", "PARENT2_LOGIN"], "dst": ["tag:famdash:443"] }
+   ]
+   ```
+   The Pi is tagged, so no rule lets it start connections to anything (it doesn't need to).
+2. **DNS:** MagicDNS on, **Enable HTTPS**. Note the tailnet name (`tailXXXX`, the part before `.ts.net`).
+3. **Settings → Keys → Generate auth key:** not reusable, not ephemeral, tag `tag:famdash`, expires in 1 hour.
+4. **Pi, over LAN SSH** (adds a second login and switches to it; the old one stays as a fallback):
+   - `sudo tailscale login --auth-key=tskey-auth-XXXX --hostname=famdash`
+   - `tailscale status` (new 100.x address, `famdash.tailXXXX.ts.net`)
+   - If anything is wrong: `sudo tailscale switch --list` then `sudo tailscale switch <old profile>`.
+5. **Household site and HTTPS, Pi:** `echo 'FD_TAILNET=tailXXXX' | sudo tee /etc/family-dashboard/tailnet.env` then
+   `/opt/family-dashboard/scripts/deploy.sh --full HEAD` (`HEAD` = stay on the deployed commit; writes the Caddy site, lets Caddy fetch the `ts.net` certificate,
+   restarts tailscaled once). Check: `https://famdash.tailXXXX.ts.net` from a phone on Tailscale.
+6. **Share:** console → Machines → famdash → **Share…** to Anton and each parent (they accept with their own free
+   Tailscale accounts). Shared machines keep the owner's name, so everyone uses `famdash.tailXXXX.ts.net`.
+7. **Update clients:** `famdash-ts` SSH alias → `famdash.tailXXXX.ts.net`; Anton's `famdash` alias and Mac backup job
+   (they used his tailnet name); `/admin` is now `http://famdash.tailXXXX.ts.net:8090/admin`.
+8. **Retire the old identity:** Anton removes famdash from **his** console (Machines → famdash → Remove); then on the Pi
+   `sudo tailscale switch --list` and remove the old profile (`sudo tailscale logout` while on it, then switch back).
+   One device, one tailnet identity.
+9. `sudo /opt/family-dashboard/scripts/backup.sh` and pull it: bundles from before step 4 hold the **old** Tailscale
+   identity; when restoring one of those, skip `var/lib/tailscale` and log in again instead.
+
 ## Household access over Tailscale (decision A1, v0.14)
 
 Phones on Tailscale open `https://famdash.<tailnet>.ts.net` and are signed in automatically as the shared
