@@ -157,7 +157,7 @@ anyone the Pi is shared with. Sharing one machine never exposes the rest of the 
 7. **Update clients:** `famdash-ts` SSH alias → `famdash.tailXXXX.ts.net`; Anton's `famdash` alias and Mac backup job
    (they used his tailnet name); `/admin` is now `http://famdash.tailXXXX.ts.net:8090/admin`.
 8. **Retire the old identity:** Anton removes famdash from **his** console (Machines → famdash → Remove); then on the Pi
-   `sudo tailscale switch --list` and remove the old profile (`sudo tailscale logout` while on it, then switch back).
+   `sudo tailscale switch --list` then `sudo tailscale switch remove <old ID>`.
    One device, one tailnet identity.
 9. `sudo /opt/family-dashboard/scripts/backup.sh` and pull it: bundles from before step 4 hold the **old** Tailscale
    identity; when restoring one of those, skip `var/lib/tailscale` and log in again instead.
