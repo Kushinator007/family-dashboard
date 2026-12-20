@@ -21,7 +21,7 @@ Levels: **configured** (set on the Pi), **implemented** (code exists), **simulat
 
 | Item | Level | Evidence / gap |
 |---|---|---|
-| Admin SSH (zach, key, sudo) over the LAN | physically tested | Host key identical on name, IP and the Pi's own key file; Anton to confirm fingerprint `…87hny` |
+| Admin SSH (zach, key, sudo) over the LAN | physically tested | Pi host key `SHA256:BktIM8Xf1aLrSeTfYi7XBx2e4uj3A1PL/P1SoItSkz4` (ED25519), identical on name, IP and the Pi's own key file (created 2026-12-13, at first boot); out-of-band confirmation by Anton pending |
 | Admin SSH over Tailscale | not working | Pi is on Anton's tailnet; needs a machine share to Zach |
 | Power | physically tested | ~200 under-voltage events/hour and ~240 touch-controller resets/hour until 2026-12-20 14:23; since the 14:39 boot one dip at power-on only |
 | Backups off the Pi | physically tested | `pull-backups.sh` copied all 5 DBs to a workstation, all pass `integrity_check` |
