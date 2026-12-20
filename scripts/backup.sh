@@ -79,4 +79,10 @@ fi
 chgrp adm "$DEST"/dashboard-"$STAMP".db "$DEST"/config-"$STAMP".tar.gz
 find "$DEST" -maxdepth 1 -type f -mtime +14 -delete
 date -Is > "$DEST/LAST_SUCCESS"; chgrp adm "$DEST/LAST_SUCCESS"
+# External monitoring (proposal M1): tell the backup check this run finished. Inactive without the env file.
+if [ -r /etc/family-dashboard/healthchecks.env ]; then
+  # shellcheck disable=SC1091
+  . /etc/family-dashboard/healthchecks.env
+  [ -n "${HC_BACKUP_URL:-}" ] && curl -fsS -m 10 --retry 3 -o /dev/null "$HC_BACKUP_URL" || true
+fi
 echo "backup ok: $DEST/dashboard-$STAMP.db"

@@ -1,0 +1,16 @@
+[Unit]
+Description=Family Dashboard: health heartbeat for external monitoring (inactive without healthchecks.env)
+After=network-online.target family-dashboard.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=dashboard
+Group=dashboard
+ExecStart=/opt/family-dashboard/scripts/heartbeat.sh
+RuntimeDirectory=family-dashboard-heartbeat
+RuntimeDirectoryPreserve=yes
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true

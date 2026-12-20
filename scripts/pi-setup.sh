@@ -63,9 +63,12 @@ if [ ! -f /etc/family-dashboard/secrets.env ]; then
 fi
 install -m 644 deploy/systemd/family-dashboard-calsync.service deploy/systemd/family-dashboard-calsync.timer \
   deploy/systemd/family-dashboard-backup.service deploy/systemd/family-dashboard-backup.timer \
-  deploy/systemd/family-dashboard-weather.service deploy/systemd/family-dashboard-weather.timer /etc/systemd/system/
+  deploy/systemd/family-dashboard-weather.service deploy/systemd/family-dashboard-weather.timer \
+  deploy/systemd/family-dashboard-heartbeat.service deploy/systemd/family-dashboard-heartbeat.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now family-dashboard-calsync.timer family-dashboard-backup.timer family-dashboard-weather.timer
+# The heartbeat timer is harmless without /etc/family-dashboard/healthchecks.env (proposal M1): it exits at once.
+systemctl enable --now family-dashboard-calsync.timer family-dashboard-backup.timer family-dashboard-weather.timer \
+  family-dashboard-heartbeat.timer
 
 echo "==> Caddy (HTTPS for phones on the LAN; household site over Tailscale if configured)"
 install -m 644 deploy/caddy/Caddyfile /etc/caddy/Caddyfile

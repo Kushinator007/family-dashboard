@@ -19,19 +19,30 @@ Updated 2026-12-16.
 Levels: **configured** (set on the Pi), **implemented** (code exists), **simulated** (tested on a workstation),
 **physically tested** (seen working on the Pi), **validated** (physically tested under failure and over time).
 
+**Deployed:** `ff-hardware` @ `7124911` (from `a28b38b`, v0.16.0) on 2026-12-20 17:59. App downtime 5.3 s; kiosk relaunched.
+First attempt failed in setup (git `safe.directory` order) and was rolled back from a full snapshot (code, 17 system files,
+5,513 file owners/modes) in 19 s; verified identical apart from unreferenced fetched git objects. Snapshot and the
+rollback/verify scripts: `/var/backups/family-dashboard/predeploy/` on the Pi (root only).
+
 | Item | Level | Evidence / gap |
 |---|---|---|
-| Admin SSH (zach, key, sudo) over the LAN | physically tested | Pi host key `SHA256:BktIM8Xf1aLrSeTfYi7XBx2e4uj3A1PL/P1SoItSkz4` (ED25519), identical on name, IP and the Pi's own key file (created 2026-12-13, at first boot); out-of-band confirmation by Anton pending |
+| Admin SSH (zach, key, sudo) over the LAN | physically tested | Pi host key `SHA256:BktIM8Xf1aLrSeTfYi7XBx2e4uj3A1PL/P1SoItSkz4` (ED25519), identical on name, IP and the Pi's own key file (created 2026-12-13); out-of-band confirmation by Anton pending |
+| Any admin can deploy, service isolation kept | physically tested | Checkout `anton:sudo` 2775, `core.sharedRepository=group`, `/etc/gitconfig` safe.directory; `dashboard` user not in sudo, `NoNewPrivileges`, `ProtectSystem=strict` unchanged |
 | Admin SSH over Tailscale | not working | Pi is on Anton's tailnet; needs a machine share to Zach |
-| Power | physically tested | ~200 under-voltage events/hour and ~240 touch-controller resets/hour until 2026-12-20 14:23; since the 14:39 boot one dip at power-on only |
-| Backups off the Pi | physically tested | `pull-backups.sh` copied all 5 DBs to a workstation, all pass `integrity_check` |
-| Restore into an isolated install | validated (workstation) | Production app ran on the restored 2026-12-20 copy; row counts match the live DB |
-| System archive for SD rebuild | implemented | `backup.sh` change on `ff-hardware`, not deployed |
-| Any admin can deploy | implemented | `pi-setup.sh`/`deploy.sh` change on `ff-hardware`, not deployed |
-| Startup, watchdogs, recovery | configured | Kiosk watchdog, systemd `Restart=always`, hardware watchdog 1 min; failure tests not run yet (need approval) |
+| Power | physically tested | ~200 under-voltage events/h and ~240 touch resets/h until 2026-12-20 14:23; one boot dip at 14:39; none since; 18:08 boot clean (`0x0`) |
+| Backend crash (SIGKILL) | validated | systemd restart, answering in 8.3 s; Chromium untouched; screen unchanged |
+| Chromium crash (SIGKILL) | validated | kiosk relaunch 4.4 s, page live 9.4 s, correct screen |
+| Frozen page (renderer stopped) | validated, slow | watchdog restart at 85.6 s, page live at 99.6 s (30 s heartbeat, 75 s threshold) |
+| Normal reboot | validated | Wi-Fi 43 s, SSH ~43 s, app 48 s, Tailscale 63 s, Caddy 63 s, Chromium 65 s, screen live 99 s; data and code intact |
+| Touch after reboot | physically tested | two touchscreen mode changes logged 18:10 (by a person at the Pi) |
+| Database backups off the Pi | physically tested | 5 copies on a workstation, all `integrity_check` ok |
+| Database restore (isolated) | validated (workstation) | production app on the restored copy; row counts match live |
+| Encrypted whole-system bundle | physically tested (sandbox) | built on the Pi into a temp dir, decrypted on a workstation with a throwaway key: DB, config, photos, all SSH host keys, Tailscale state |
+| Whole-system rebuild onto a new card | not tested | procedure in DEPLOYMENT.md; needs a spare card and the old Pi powered off |
+| External monitoring (M1) | implemented, inactive | heartbeat dry-run on the Pi; needs Anton's approval and an account |
 | A1 household site | implemented | Tailnet HTTPS certificates off (Anton's console); `tailnet.env` absent on the Pi |
 | A2 touchscreen Wi-Fi | simulated | Not ported to production; polkit rule absent |
-| Browser tests on `main` | failing | 11 display/workflow e2e tests fail on `main` itself (CI doesn't run e2e) |
+| Browser tests | passing | 11 failures on `main` investigated: 3 real defects fixed (blind reloads, portrait clock overflow, version label contrast), outdated expectations updated, 1 obsolete dev proposal marked xfail |
 
 ## 1. Implemented and tested locally
 

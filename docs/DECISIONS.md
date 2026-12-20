@@ -77,6 +77,13 @@ Tailscale from anywhere; Wi-Fi is set up on the touchscreen. Checklist and reaso
 | D3 | Reference instance of the original (127.0.0.1:8100) and a copy with the proposed fixes and product additions (8101, own backend copy); git-ignored, pinned; Node on the workstation only; removed after integration | Approve | **Approved 2026-12-17** |
 | D4 | Optional CI: GitHub Actions on Debian Trixie, x86-64 and arm64 (tests, migration rehearsal, `systemd-analyze verify`, `caddy validate`, shellcheck). Staged at `integration/ci/linux-validation.yml`, inactive until approved | Anton's call | **Approved 2026-12-17** |
 
+## Maintenance proposals (Zach, 2026-12-20, awaiting Anton)
+
+| ID | Proposal | Recommendation | Status |
+|---|---|---|---|
+| M1 | **External monitoring with Healthchecks.io** (free hosted dead-man's switch). Two checks: *device* (the Pi's `scripts/heartbeat.sh` pings every 5 min only when the app answers, the screen checked in within 3 min, no under-voltage now and disk < 95 %; grace 15 min, so router restarts and watchdog recoveries don't notify) and *backup* (`backup.sh` pings after a complete run; period 1 day, grace 3 h). Alerts by e-mail to Anton and Zach. Sends no household data: only the ping, and after 15 min unhealthy a short generic reason ("screen last checked in 400s ago"). Ping URLs live in `/etc/family-dashboard/healthchecks.env` (root:dashboard 640), never in Git. Code is in place and inert until that file exists. Alternatives: Uptime Kuma (needs another always-on server), Tailscale's own device status (no alerts) | Approve | Proposed |
+| M2 | **Encrypted off-device backups.** Daily `offsite-DATE.tar.gpg` (database, config, photos, system identity) encrypted to the admins' GnuPG public keys; the Pi holds no private key. Pulled by any admin computer (`scripts/pull-backups.sh`, catches up after days off, keeps 90 days). Long-term: an encrypted copy in a cloud folder the admin already has (the bundles are safe to store anywhere), synced from the admin computer, so no extra server is needed for FamilyFrame to run. Plain config archives never leave the Pi | Approve | Implemented on `ff-hardware`, needs admin keys |
+
 **Optional, later:** O1 HEIC uploads · O2 brightness and screen power (no sudo) · O4 restore from file in the
 admin page · O5 iPhone notifications · O7 "FamilyFrame" name in the UI · O8 visual direction. (O3 → A2,
 O6 → A1.) Details in the review.
