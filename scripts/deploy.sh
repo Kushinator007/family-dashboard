@@ -1,6 +1,7 @@
 #!/bin/bash
 # Safe update. Run ON THE PI as an admin (anton or zach):   /opt/family-dashboard/scripts/deploy.sh [--full] [git-ref]
-# Default ref: origin/main. Backs up first, updates, checks health, and rolls the
+# Default ref: FD_DEPLOY_REF from /etc/family-dashboard/deploy.env (the famdash Pi: origin/famdash-live,
+# docs/GOVERNANCE.md), else origin/main. Backs up first, updates, checks health, and rolls the
 # code back automatically if the new version doesn't come up healthy.
 # Normally only what changed is applied: app code -> restart the app; requirements.txt -> reinstall Python
 # packages; setup script or deploy/ files -> the full setup. --full always runs the full setup (scripts/pi-setup.sh).
@@ -13,7 +14,12 @@ DESKTOP_USER="$(sed -n 's/^autologin-user=//p' /etc/lightdm/lightdm.conf 2>/dev/
 DESKTOP_USER="${DESKTOP_USER:-anton}"
 FULL=0
 if [ "${1:-}" = "--full" ]; then FULL=1; shift; fi
-REF="${1:-origin/main}"
+DEPLOY_REF=origin/main
+if [ -r /etc/family-dashboard/deploy.env ]; then
+  v=$(sed -n 's/^FD_DEPLOY_REF=//p' /etc/family-dashboard/deploy.env | tail -1)
+  case "$v" in origin/[A-Za-z0-9._/-]*) DEPLOY_REF="$v" ;; "") ;; *) echo "Ignoring odd FD_DEPLOY_REF in deploy.env";; esac
+fi
+REF="${1:-$DEPLOY_REF}"
 PREV=$(git rev-parse HEAD)
 
 echo "==> Version $(git describe --always --tags "$PREV")"

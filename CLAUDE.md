@@ -9,7 +9,9 @@ A Raspberry Pi 3B+ (1 GB RAM) family dashboard. Read `docs/ARCHITECTURE.md` and
 ## Hard rules
 - **Architecture changes need approval.** Don't add frameworks, databases, services,
   containers or new runtime dependencies without a new entry in `docs/DECISIONS.md`
-  that the owner (Anton) has approved. Propose first; don't implement speculatively.
+  approved by the right person (see `docs/GOVERNANCE.md`): for the famdash Pi and its deployment
+  branch `famdash-live`, the device owner (Zach); for the shared `main` branch, a PR reviewed by Anton.
+  Record who approved; never write that someone approved who didn't. Propose first; don't implement speculatively.
 - **No personal data or secrets in Git.** No databases, photos, calendar URLs, tokens,
   family names or health data. Secrets live in `/etc/family-dashboard/secrets.env` on the Pi.
 - **The app binds to 127.0.0.1 only.** LAN traffic goes through Caddy, which sets `X-Dashboard-Via: lan`. Never expose uvicorn directly or run a dev server on a network interface. Kiosk routes must keep using `require_local`.
@@ -36,7 +38,8 @@ scripts/        pi-setup (install), deploy (update+rollback), backup, health
 - Browser tests need `requirements-e2e.txt`; they are skipped without it.
 
 ## Workflow
-- `main` is what runs on the Pi. Work on branches, open a PR, merge when tests pass.
+- `famdash-live` is what runs on the famdash Pi (Zach approves what goes there and deploys it).
+  `main` is the shared branch: work on branches, open a PR, Anton reviews, merge when tests pass.
 - Every change that alters behaviour, setup or decisions updates the matching doc in `docs/`.
 - At the end of a working session, update `docs/ROADMAP.md` status.
 

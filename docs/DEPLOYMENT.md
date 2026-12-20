@@ -52,7 +52,7 @@ Never paste these URLs into chat, issues or Git.
 
 ## 6. Update (safe, with automatic rollback)
 - **Pi:** `/opt/family-dashboard/scripts/deploy.sh` (as any admin in the `sudo` group: the checkout is group-owned by `sudo` with `core.sharedRepository=group`, set by `pi-setup.sh`; if the SSH remote needs a key the admin doesn't have, it fetches the public repo over HTTPS)
-- It backs up first, checks out the newest `origin/main`, applies only what changed, checks health, and restarts the kiosk. If the app is unhealthy it switches back to the previous version by itself.
+- It backs up first, checks out the newest deployment branch (`FD_DEPLOY_REF` in `/etc/family-dashboard/deploy.env`; on the famdash Pi `origin/famdash-live`, see `docs/GOVERNANCE.md`; without that file `origin/main`), applies only what changed, checks health, and restarts the kiosk. If the app is unhealthy it switches back to the previous version by itself.
   - App code, templates or docs changed: restarts the app (database migrations run on start). A few seconds.
   - `requirements.txt` changed: reinstalls the Python packages, then restarts the app.
   - `scripts/pi-setup.sh` or `deploy/systemd`, `deploy/caddy` changed: runs the full setup.
