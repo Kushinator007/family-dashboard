@@ -6,7 +6,10 @@ set -euo pipefail
 
 APP_DIR=/opt/family-dashboard
 DATA_DIR=/var/lib/family-dashboard
-DESKTOP_USER="${SUDO_USER:-anton}"
+# The kiosk runs in the desktop session of the auto-login user. Take it from LightDM, not from
+# whoever runs sudo: another admin running this script must not move the auto-login to their account.
+DESKTOP_USER="${FD_DESKTOP_USER:-$(sed -n 's/^autologin-user=//p' /etc/lightdm/lightdm.conf 2>/dev/null | tail -1)}"
+DESKTOP_USER="${DESKTOP_USER:-anton}"
 
 if [ "$(id -u)" -ne 0 ]; then echo "Run with sudo." >&2; exit 1; fi
 if [ "$(pwd)" != "$APP_DIR" ]; then echo "Run from $APP_DIR." >&2; exit 1; fi
@@ -28,6 +31,14 @@ id dashboard >/dev/null 2>&1 || useradd --system --home "$DATA_DIR" --shell /usr
 # Admin status page: read logs (systemd-journal) and power/throttle state via vcgencmd (video).
 usermod -aG systemd-journal,video dashboard
 install -d -o dashboard -g dashboard -m 750 "$DATA_DIR"
+
+echo "==> Shared admin access to the code (any sudo-group admin can deploy; no new privileges)"
+# Members of the sudo group can already become root, so letting them write the checkout adds nothing.
+chgrp -R sudo "$APP_DIR"
+chmod -R g+rwX "$APP_DIR"
+find "$APP_DIR" -type d -exec chmod g+s {} +
+git -C "$APP_DIR" config core.sharedRepository group
+git config --system --get-all safe.directory 2>/dev/null | grep -qx "$APP_DIR" || git config --system --add safe.directory "$APP_DIR"
 
 echo "==> Python environment"
 if [ ! -d .venv ]; then
@@ -87,8 +98,9 @@ echo "$APP_DIR/deploy/kiosk/kiosk.sh &" > "$AUTOSTART_DIR/autostart"
 chown "$DESKTOP_USER:$DESKTOP_USER" "$AUTOSTART_DIR/autostart"
 
 echo "==> Desktop auto-login and no screen blanking"
-raspi-config nonint do_boot_behaviour B4 || true
-raspi-config nonint do_blanking 1 || true
+# raspi-config picks the auto-login user from SUDO_USER, so pass the desktop user explicitly.
+SUDO_USER="$DESKTOP_USER" raspi-config nonint do_boot_behaviour B4 || true
+SUDO_USER="$DESKTOP_USER" raspi-config nonint do_blanking 1 || true
 
 echo "==> Persistent, size-capped system logs (for remote troubleshooting)"
 install -d /etc/systemd/journald.conf.d

@@ -41,6 +41,20 @@ def throttled() -> str | None:
     return out.split("=", 1)[1] if out and "=" in out else None
 
 
+def power_state(flags: str | None) -> str | None:
+    """Reads vcgencmd's throttle flags: "ok", "now" (under-voltage/throttling right now, bits 0-3) or
+    "earlier" (happened since boot, bits 16-19; a short dip at power-on is common)."""
+    if not flags:
+        return None
+    try:
+        v = int(flags, 16)
+    except ValueError:
+        return None
+    if v & 0xF:
+        return "now"
+    return "earlier" if v & 0xF0000 else "ok"
+
+
 def temperature() -> float | None:
     try:
         return int(Path("/sys/class/thermal/thermal_zone0/temp").read_text()) / 1000
@@ -102,7 +116,8 @@ def code_version() -> str | None:
 def summary() -> dict:
     t = throttled()
     return {
-        "services": services(), "throttled": t, "power_ok": (t == "0x0") if t else None,
+        "services": services(), "throttled": t, "power": power_state(t),
+        "power_ok": (power_state(t) != "now") if t else None,
         "temp": temperature(), "memory": memory(), "disk": disk(), "uptime": uptime(),
         "last_backup": last_backup(), "wifi": wifi(), "code": code_version(),
         "hostname": platform.node(),   # same as os.uname().nodename on Linux; also works on Windows

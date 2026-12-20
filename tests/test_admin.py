@@ -100,3 +100,11 @@ def test_admin_works_with_forwarded_tailscale_address(users, monkeypatch):
     with TestClient(app, client=("100.101.102.103", 5), headers=TAILNET) as c:
         login(c, "Anton", "adminpass1")
         assert "Restart screen browser" in c.get("/admin").text
+
+
+def test_power_state_reads_current_and_past_flags():
+    from app.admin import power_state
+    assert power_state("0x0") == "ok"
+    assert power_state("0x50000") == "earlier"   # dip since boot, fine now (seen on the Pi at power-on)
+    assert power_state("0x50005") == "now"
+    assert power_state(None) is None and power_state("junk") is None

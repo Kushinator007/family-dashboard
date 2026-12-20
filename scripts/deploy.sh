@@ -1,5 +1,5 @@
 #!/bin/bash
-# Safe update. Run ON THE PI as anton:   /opt/family-dashboard/scripts/deploy.sh [--full] [git-ref]
+# Safe update. Run ON THE PI as an admin (anton or zach):   /opt/family-dashboard/scripts/deploy.sh [--full] [git-ref]
 # Default ref: origin/main. Backs up first, updates, checks health, and rolls the
 # code back automatically if the new version doesn't come up healthy.
 # Normally only what changed is applied: app code -> restart the app; requirements.txt -> reinstall Python
@@ -11,11 +11,16 @@ if [ "${1:-}" = "--full" ]; then FULL=1; shift; fi
 REF="${1:-origin/main}"
 PREV=$(git rev-parse HEAD)
 
+echo "==> Version $(git describe --always --tags "$PREV")"
 echo "==> Backup before update"
 sudo /opt/family-dashboard/scripts/backup.sh || { echo "Backup failed; not updating."; exit 1; }
 
 echo "==> Fetch and switch to $REF"
-git fetch --tags --quiet origin || { echo "git fetch failed"; exit 1; }
+# origin may be an SSH URL only the repo owner has a key for; the repo is public, so fall back to HTTPS.
+PUBLIC_URL="https://github.com/Kushinator007/family-dashboard.git"
+git fetch --tags --quiet origin 2>/dev/null \
+  || git fetch --tags --quiet "$PUBLIC_URL" '+refs/heads/*:refs/remotes/origin/*' \
+  || { echo "git fetch failed"; exit 1; }
 NEW=$(git rev-parse "$REF") || { echo "Unknown ref $REF"; exit 1; }
 if [ "$NEW" = "$PREV" ] && [ "$FULL" = 0 ]; then echo "Already at $REF ($(git describe --always))."; exit 0; fi
 git checkout --quiet --detach "$NEW"

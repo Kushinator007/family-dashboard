@@ -12,7 +12,7 @@
   <ul class="status">
     <li class="{{ 'good' if not svc_bad else 'bad' }}">Services: {% if not svc_bad %}all running{% else %}{% for u, st in svc_bad %}{{ u }} {{ st }}{{ ", " if not loop.last }}{% endfor %}{% endif %}</li>
     <li class="{{ 'good' if ping_age is not none and ping_age < 90 else 'bad' }}">Screen: {% if ping_age is none %}hasn't checked in since the app started {{ app_uptime }} s ago{% else %}checked in {{ ping_age }} s ago{% endif %}</li>
-    <li class="{{ 'good' if s.power_ok else ('bad' if s.power_ok is false else '') }}">Power: {{ "OK" if s.power_ok else (s.throttled or "unknown") }}{% if s.power_ok is false %} (under-voltage or throttling seen; check the power supply){% endif %}</li>
+    <li class="{{ 'good' if s.power_ok else ('bad' if s.power_ok is false else '') }}">Power: {{ "OK" if s.power_ok else (s.throttled or "unknown") }}{% if s.power_ok is false %} (under-voltage or throttling right now; check the power supply){% elif s.power == "earlier" %} (a dip was seen since boot: {{ s.throttled }}){% endif %}</li>
     <li class="{{ 'bad' if s.temp and s.temp > 75 else 'good' }}">Temperature: {{ "%.1f"|format(s.temp) if s.temp else "unknown" }} °C</li>
     {% if s.memory %}<li class="{{ 'bad' if s.memory.available < 120 else 'good' }}">Memory: {{ s.memory.available }} MB free of {{ s.memory.total }} MB · swap used {{ s.memory.swap_used }} MB</li>{% endif %}
     <li class="{{ 'bad' if s.disk.percent > 85 else 'good' }}">Disk: {{ s.disk.used_gb }} of {{ s.disk.total_gb }} GB ({{ s.disk.percent }}%)</li>

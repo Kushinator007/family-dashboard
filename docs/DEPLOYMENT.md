@@ -51,7 +51,7 @@ Never paste these URLs into chat, issues or Git.
 - Phones: follow `docs/IPHONE_SETUP.md`.
 
 ## 6. Update (safe, with automatic rollback)
-- **Pi:** `/opt/family-dashboard/scripts/deploy.sh`
+- **Pi:** `/opt/family-dashboard/scripts/deploy.sh` (as any admin in the `sudo` group: the checkout is group-owned by `sudo` with `core.sharedRepository=group`, set by `pi-setup.sh`; if the SSH remote needs a key the admin doesn't have, it fetches the public repo over HTTPS)
 - It backs up first, checks out the newest `origin/main`, applies only what changed, checks health, and restarts the kiosk. If the app is unhealthy it switches back to the previous version by itself.
   - App code, templates or docs changed: restarts the app (database migrations run on start). A few seconds.
   - `requirements.txt` changed: reinstalls the Python packages, then restarts the app.
@@ -72,7 +72,8 @@ Never paste these URLs into chat, issues or Git.
 2. **Tailscale admin console** (login.tailscale.com/admin/machines): on **famdash**, ⋯ → **Share…** and send the invite to Zach (he signs in with his own Tailscale account). He then opens `http://<Pi Tailscale IP>:8090/admin` (the IP shown for famdash in his Tailscale app).
 
 ## 7. Backups
-- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`), a mirror of the wallpaper photos (`photos/`, `thumbs/`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority.
+- **Pi:** a timer runs `scripts/backup.sh` daily at 03:30. It keeps 14 days in `/var/backups/family-dashboard/` (root:adm, 750): the database (checked with `integrity_check`), a mirror of the wallpaper photos (`photos/`, `thumbs/`) and a tar of `/etc/family-dashboard` + Caddy's certificate authority, and a root-only (600) `system-DATE.tar.gz` for rebuilding onto a new SD card: SSH host keys, saved Wi-Fi networks, Tailscale node state, admin SSH keys, sudo rules, LightDM and the kiosk's labwc config. `LAST_SUCCESS` holds the time of the last complete backup.
+- **Any admin computer (Windows Git Bash, Mac, Linux):** `scripts/pull-backups.sh [host] [dest]` copies everything into `~/FamilyFrameBackups/latest` and checks every database copy (the system archive only with passwordless sudo on the Pi). An off-Pi copy that doesn't depend on one person's Mac.
 - Backup now: `sudo /opt/family-dashboard/scripts/backup.sh`
 - **Mac, one-time setup** (pulls daily at 10:00 into `~/FamilyDashboardBackups`, needs no repo clone):
   1. Save `deploy/mac/com.familydashboard.pullbackups.plist` from GitHub to `~/Library/LaunchAgents/`.
