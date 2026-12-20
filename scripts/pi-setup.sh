@@ -37,8 +37,9 @@ echo "==> Shared admin access to the code (any sudo-group admin can deploy; no n
 chgrp -R sudo "$APP_DIR"
 chmod -R g+rwX "$APP_DIR"
 find "$APP_DIR" -type d -exec chmod g+s {} +
-git -C "$APP_DIR" config core.sharedRepository group
-git config --system --get-all safe.directory 2>/dev/null | grep -qx "$APP_DIR" || git config --system --add safe.directory "$APP_DIR"
+# Trust the checkout for every admin (git refuses repos owned by another user), then share its object store.
+git config --system --get-all safe.directory 2>/dev/null | grep -cx "$APP_DIR" >/dev/null || git config --system --add safe.directory "$APP_DIR"
+git -c safe.directory="$APP_DIR" -C "$APP_DIR" config core.sharedRepository group
 
 echo "==> Python environment"
 if [ ! -d .venv ]; then
