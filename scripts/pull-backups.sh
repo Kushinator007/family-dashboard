@@ -12,7 +12,7 @@ DEST="$ROOT/latest"
 KEEP_DAYS="${KEEP_DAYS:-90}"
 mkdir -p "$DEST"; chmod 700 "$ROOT" 2>/dev/null || true
 
-ssh "$HOST" 'cd /var/backups/family-dashboard && tar -cf - --exclude="config-*" --exclude="*.part" .' | tar -C "$DEST" -xf -
+ssh "$HOST" 'cd /var/backups/family-dashboard && tar -cf - --exclude="config-*" --exclude="*.part" --exclude="./predeploy" .' | tar -C "$DEST" -xf -
 rm -f "$DEST"/config-*.tar.gz
 
 # Long-term copies: keep each day's encrypted bundle and database for KEEP_DAYS (the Pi keeps 14).
@@ -26,7 +26,7 @@ import glob, os, sqlite3, sys
 d = sys.argv[1]; bad = 0
 dbs = sorted(glob.glob(os.path.join(d, "dashboard-*.db")))
 for f in dbs:
-    c = sqlite3.connect(f"file:{f}?mode=ro", uri=True)
+    c = sqlite3.connect(f"file:{f}?mode=ro&immutable=1", uri=True)
     ok = c.execute("PRAGMA integrity_check").fetchone()[0]; c.close()
     if ok != "ok":
         bad += 1; print(f"CORRUPT: {os.path.basename(f)}: {ok}")
