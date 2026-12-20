@@ -14,6 +14,25 @@ places until Anton approves the integration:
 
 Updated 2026-12-16.
 
+## 0. Physical Pi status (updated 2026-12-20)
+
+Levels: **configured** (set on the Pi), **implemented** (code exists), **simulated** (tested on a workstation),
+**physically tested** (seen working on the Pi), **validated** (physically tested under failure and over time).
+
+| Item | Level | Evidence / gap |
+|---|---|---|
+| Admin SSH (zach, key, sudo) over the LAN | physically tested | Host key identical on name, IP and the Pi's own key file; Anton to confirm fingerprint `…87hny` |
+| Admin SSH over Tailscale | not working | Pi is on Anton's tailnet; needs a machine share to Zach |
+| Power | physically tested | ~200 under-voltage events/hour and ~240 touch-controller resets/hour until 2026-12-20 14:23; since the 14:39 boot one dip at power-on only |
+| Backups off the Pi | physically tested | `pull-backups.sh` copied all 5 DBs to a workstation, all pass `integrity_check` |
+| Restore into an isolated install | validated (workstation) | Production app ran on the restored 2026-12-20 copy; row counts match the live DB |
+| System archive for SD rebuild | implemented | `backup.sh` change on `ff-hardware`, not deployed |
+| Any admin can deploy | implemented | `pi-setup.sh`/`deploy.sh` change on `ff-hardware`, not deployed |
+| Startup, watchdogs, recovery | configured | Kiosk watchdog, systemd `Restart=always`, hardware watchdog 1 min; failure tests not run yet (need approval) |
+| A1 household site | implemented | Tailnet HTTPS certificates off (Anton's console); `tailnet.env` absent on the Pi |
+| A2 touchscreen Wi-Fi | simulated | Not ported to production; polkit rule absent |
+| Browser tests on `main` | failing | 11 display/workflow e2e tests fail on `main` itself (CI doesn't run e2e) |
+
 ## 1. Implemented and tested locally
 
 | Area | What | Evidence |
