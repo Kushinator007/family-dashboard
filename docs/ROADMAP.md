@@ -151,6 +151,16 @@ Power-cut test (2026-12-16): cut 1 recovered in 82 s; cut 2 left a white screen 
 
 Kiosk running (Chromium + app), just after boot: 526 Mi used of 904 Mi (58%), 378 Mi available, 103 Mi swap used. 24 h check pending.
 
+**Baseline v0.16.0 (2026-12-20, `a28b38b`, read-only remote check by Zach; Jinja display, idle at the dashboard, 1 h 50 min after boot).**
+Pi 3B+ Rev 1.4, Trixie arm64, kernel 6.18; ROADOM-type 1024×600 HDMI panel (DZX Z3) with USB touch (`yldzkj USB2IIC_CTP_CONTROL`), mapped in labwc.
+RAM 490 Mi used of 904, 414-424 Mi available, 124 Mi zram swap used. Chromium 13 processes, 348 Mi PSS (766 Mi RSS, shared pages counted twice);
+uvicorn 32 Mi PSS. CPU over 120 s: system 3.2 % of 4 cores, Chromium 7.2 % of one core, uvicorn 1.2 %. 46-49 °C. Disk 107 G free; data dir 680 K.
+Response times on the Pi (10 requests, median): `/healthz` 8 ms, `/display` 25 ms (5.9 KB), static CSS 7 ms; from a LAN PC through Caddy HTTPS: 41 ms median.
+Boot to graphical target 48 s (NetworkManager 16 s). DB schema version 14, `quick_check` ok; nightly backups present for the last 3 days.
+Findings: `get_throttled=0x50000` and "Undervoltage detected" in the kernel log at boot (normalised 2 s later): check the Pi's power supply.
+`rpcbind` listens on 0.0.0.0:111 (NFS helper, unused): candidate to disable. The household Tailscale site (A1) is not configured yet
+(`/etc/family-dashboard/tailnet.env` absent, `/etc/caddy/sites/` empty) and the A2 polkit rule isn't installed. Google calendar URLs not set.
+
 ## FamilyFrame integration (approved 2026-12-17)
 - [x] Anton approved A1, A2, I1-I7, D1-D4 (see DECISIONS.md)
 - [ ] Zach merges `main` (v0.12.1) into `familyframe-dev`
