@@ -30,7 +30,8 @@ def phone_login(browser, base_url, name="Sam"):
     p.select_option("select[name=name]", name)
     p.fill("input[name=password]", demo.DEMO_PASSWORD)
     p.click("button[type=submit]")
-    p.wait_for_url("**/tasks")
+    p.wait_for_url("**/screen")          # phones land on the Screen page since v0.11
+    p.goto(base_url + "/tasks")
     return ctx, p
 
 
@@ -62,19 +63,27 @@ def kiosk(browser, base_url):
     return ctx, p
 
 
+def open_tile(screen, key, mode):
+    """Home (v0.12+) is tiles; a tap switches the screen's mode, and the page follows within one 10 s poll."""
+    screen.locator(f".card-{key}").click()
+    screen.clock.run_for(11_000)
+    screen.wait_for_function(f"document.body.dataset.mode === '{mode}'")
+
+
 def test_reminder_from_phone_to_display_and_back(browser, base_url, few_reminders):
     title = f"Pick up parcel {uuid.uuid4().hex[:6]}"
     pctx, phone = phone_login(browser, base_url)
     kctx, screen = kiosk(browser, base_url)
     try:
-        assert screen.locator("#tasks li", has_text=title).count() == 0
+        assert screen.locator(".card-reminders li", has_text=title).count() == 0
         phone.fill("form[action='/tasks'] input[name=title]", title)
         submit(phone, "form[action='/tasks'] button[type=submit]")
-        screen.clock.run_for(31_000)                      # the kiosk's own refresh, no reload
-        row = screen.locator("#tasks li", has_text=title)
+        open_tile(screen, "reminders", "reminders")        # tap the Reminders tile on Home
+        row = screen.locator("#remlist li", has_text=title)
         row.wait_for()
         row.locator("button.check").click()               # ticked on the touchscreen
-        screen.locator("#tasks li.done", has_text=title).wait_for()
+        screen.clock.run_for(31_000)                      # the list's own refresh, no reload
+        screen.locator("#remlist li.done", has_text=title).wait_for()
         phone.reload()
         assert phone.locator("li.done", has_text=title).count() == 1
     finally:
@@ -96,6 +105,7 @@ def test_photo_from_phone_appears_on_display(browser, base_url, tmp_path):
         after = screen.evaluate("fetch('/display/photos.json').then(r => r.json())")["photos"]
         new = [p["url"] for p in after if p["url"] not in before]
         assert len(new) == 1
+        open_tile(screen, "photos", "photo")              # the camera tile opens Theater
         shown = "document.querySelector('.bg.on, #bg-a.on, #bg-b.on')?.style.backgroundImage || ''"
         seen = []
         for _ in range(2 * len(after) + 2):               # rotate one photo at a time until it is on screen
@@ -163,7 +173,7 @@ def test_restart_keeps_everything(browser):
         phone.reload()                                      # the phone's session survived too
         assert phone.url.endswith("/tasks") and phone.locator("li", has_text=title).count() == 1
         kctx, screen = kiosk(browser, url)
-        assert screen.locator("#tasks li", has_text=title).count() == 1
+        assert screen.locator(".card-reminders li", has_text=title).count() == 1
         pctx.close()
         kctx.close()
     finally:

@@ -14,23 +14,29 @@ def open_display(context, base_url, w=1024, h=600):
     return page
 
 
+def clock_text(page):
+    """Home draws a 24-hour clock with SVG digits (Anton's design rounds 5-6); the time is its aria-label."""
+    page.wait_for_function("document.getElementById('clock').getAttribute('aria-label') !== 'time'")
+    return page.locator("#clock").get_attribute("aria-label")
+
+
 def test_shows_local_time_and_date(context, base_url):
     page = open_display(context, base_url)
-    assert page.locator("#clock").inner_text() == "9:41 AM"
+    assert clock_text(page) == "09:41"
     assert page.locator("#date").inner_text() == "Tuesday, December 15"
 
 
 def test_clock_advances(context, base_url):
     page = open_display(context, base_url)
     page.clock.run_for(60_000)
-    assert page.locator("#clock").inner_text() == "9:42 AM"
+    assert clock_text(page) == "09:42"
 
 
 def test_clock_keeps_running_offline(context, base_url):
     page = open_display(context, base_url)
     context.set_offline(True)
     page.clock.run_for(5 * 60_000)
-    assert page.locator("#clock").inner_text() == "9:46 AM"
+    assert clock_text(page) == "09:46"
     context.set_offline(False)
 
 
@@ -42,10 +48,8 @@ def test_reloads_itself_hourly(context, base_url):
     assert page.evaluate("window.__marker") is None
 
 
-SIZES = [pytest.param(800, 480, marks=pytest.mark.xfail(
-             strict=True, reason="Production finding P-1 (docs/proposals/VISUAL-REVIEW.md): with a full day of "
-                                 "events the clock column overflows 480 px; fixed by /dev/proposals/display")),
-         (1024, 600), (1280, 720), (1920, 1080), (600, 1024)]
+# 800x480 used to overflow (finding P-1); Anton's tile Home (v0.12+) fits, so it is an ordinary case now.
+SIZES = [(800, 480), (1024, 600), (1280, 720), (1920, 1080), (600, 1024)]
 
 
 @pytest.mark.parametrize("w,h", SIZES)

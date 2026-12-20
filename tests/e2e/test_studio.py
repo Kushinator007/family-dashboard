@@ -23,9 +23,12 @@ def test_display_proposal_fits_every_size(context, base_url, w, h):
     assert page.locator("#clock").bounding_box()["height"] <= line * 1.05, "clock wrapped onto two lines"
 
 
+@pytest.mark.xfail(strict=True, reason="Dev-only and obsolete: /dev/proposals/display still renders the pre-v0.12 "
+                   "display.html, while production Home is the tile layout (modes/family.html). Finding P-1 it "
+                   "proposed to fix is resolved in production (800x480 test passes). Retire the proposal.")
 def test_display_proposal_identical_to_production_at_target_size(context, base_url):
     """At 1024 x 600 every element is where production puts it, at the same size."""
-    measure = """[...document.querySelectorAll('#clock, #date, .weather, .event, #tasks, #tasks li, .check')]
+    measure = """[...document.querySelectorAll('#clock, #date, .card, .card li, .card h2, .w-list')]
                  .map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height,
                  getComputedStyle(e).fontSize].map(v => typeof v === 'number' ? Math.round(v * 10) / 10 : v); })"""
     out = []
@@ -62,7 +65,7 @@ def test_studio_shows_production_with_labels(page, base_url):
 def test_studio_forces_production_states_and_phone_pages(page, base_url):
     _fresh_studio(page, base_url)
     screen = page.frame_locator("#sframe")
-    screen.locator("#tasks li").first.wait_for()
+    screen.locator(".card-reminders li").first.wait_for()
     page.click("[data-state=night-on]")
     screen.locator("#night:not([hidden])").wait_for(state="attached", timeout=10000)
     page.click("[data-state=night-off]")

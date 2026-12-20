@@ -282,7 +282,8 @@ body.dock-on .calmode.split { padding-bottom: 78px; }
 .hd-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .w-clock .clock.hd { display: flex; align-items: center; justify-content: center; gap: .06em; line-height: 1; }
 .hd-g { height: 1em; width: auto; overflow: visible; }
-.familymode .slot-0 .w-clock .clock.hd { font-size: 196px; }
+.familymode .card-clock { container-type: inline-size; }   /* lets the big clock shrink to its tile (portrait) */
+.familymode .slot-0 .w-clock .clock.hd { font-size: min(196px, 31cqw); }
 .familymode .w-clock .clock.hd { font-size: 60px; }
 .familymode .half .w-clock .clock.hd { font-size: 34px; }
 .familymode .slot-0 .w-clock .date { margin-top: 26px; }
@@ -299,7 +300,7 @@ body.dock-on .familymode.r6, .familymode.r6 { padding-bottom: 14px; }
 .familymode.r6 .slot-5 { grid-column: 10 / 13; grid-row: 2; }
 .familymode.r6 .slot-6 { grid-column: 13 / 16; grid-row: 2; }
 .familymode.r6 .card { padding: 12px 14px; }
-.familymode.r6 .slot-0 .w-clock .clock.hd { font-size: 150px; }
+.familymode.r6 .slot-0 .w-clock .clock.hd { font-size: min(150px, 31cqw); }
 .familymode.r6 .slot-0 .w-clock .date { font-size: 24px; margin-top: 18px; opacity: .8; }
 .familymode.r6 .card:not(.slot-0):not(.slot-1) .w-clock .clock.hd { font-size: 40px; }
 .familymode.r6 h3 { font-size: 18px; }

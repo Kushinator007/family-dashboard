@@ -41,7 +41,7 @@ html { background: var(--bg); }
 .due.today { color: #fff; font-weight: 700; opacity: 1; }
 .due.overdue { color: #ff5252; font-weight: 700; opacity: 1; }
 .empty { font-size: 22px; opacity: .7; }
-.version { position: fixed; right: 10px; bottom: 6px; font-size: 12px; opacity: .35; }
+.version { position: fixed; right: 10px; bottom: 6px; font-size: 12px; color: #8a8a8a; }   /* subtle; >= 4.5:1 on every theme background (charcoal 4.9:1) */
 .events { margin: 26px auto 0; max-width: 470px; text-align: left; text-shadow: none; }
 .event { display: flex; align-items: center; gap: 10px; font-size: 22px; padding: 5px 12px; margin-bottom: 4px;
          background: rgba(0, 0, 0, .22); border-radius: 12px; }

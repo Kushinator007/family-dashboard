@@ -3,7 +3,7 @@
   const current = document.body.dataset.mode;
   // Pages with data-reload (Home's cards) refresh their data every N seconds; inline scripts are blocked by CSP.
   const every = parseInt(document.body.dataset.reload || "0", 10);
-  if (every > 0) setTimeout(() => location.reload(), every * 1000);
+  if (every > 0) setTimeout(() => window.safeReload(), every * 1000);
   setInterval(async () => {
     try {
       const r = await fetch("/display/mode.json", { cache: "no-store" });
