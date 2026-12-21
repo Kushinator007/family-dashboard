@@ -253,6 +253,13 @@ def run(caddy: str, s1_demo: bool) -> Results:
         st, hd, _, _ = request(ports["http"], "GET", "/ca.crt")
         res.check("plain HTTP serves only the CA certificate", st == 200
                   and hd.get("content-type") == "application/x-x509-ca-cert", f"HTTP {st}")
+        want = root.read_bytes()
+        st, hd, _, body = request(ports["http"], "GET", "/ca.crt")
+        res.check("http /ca.crt is exactly the active CA file", st == 200 and body.encode() == want.decode().encode(), f"HTTP {st}")
+        st, hd, _, body = request(P, "GET", "/ca.crt", **lan)
+        res.check("https /ca.crt (Safari's upgrade) serves the same CA, not the app's 404", st == 200
+                  and hd.get("content-type") == "application/x-x509-ca-cert" and body.encode() == want.decode().encode(),
+                  f"HTTP {st} {hd.get('content-type')}")
         try:
             request(P, "GET", "/tasks", tls=ssl.create_default_context())
             res.check("HTTPS certificate is from the local CA (untrusted elsewhere)", False)
