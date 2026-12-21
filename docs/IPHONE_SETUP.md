@@ -12,6 +12,8 @@ security certificate, so the connection is encrypted and Safari shows no warning
 
 1. In **Safari**, open `http://famdash.local/ca.crt`
    Tap **Allow** when it says the website is trying to download a configuration profile, then **Close**.
+   If Safari opens it as `https://` and warns that the connection isn't private, that's expected before step 3:
+   tap **Show Details** → **visit this website**. The fingerprint check below proves it is the right certificate.
    **Check it is the Pi's certificate** (the download is plain HTTP, so someone on the Wi-Fi could swap it): before
    installing, Settings → Profile Downloaded → **More Details** → the certificate → **SHA-256** must equal what an
    admin reads on the Pi over SSH: `sudo openssl x509 -in /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt -noout -fingerprint -sha256`

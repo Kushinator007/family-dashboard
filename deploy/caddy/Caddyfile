@@ -4,15 +4,25 @@
 	skip_install_trust
 }
 
-# Plain HTTP only serves the CA certificate (so a phone can fetch it before trusting
-# it) and redirects everything else to HTTPS.
-http://famdash.local {
+# The local CA certificate the phones install: the Caddy service's own (user caddy, /var/lib/caddy), never a copy
+# made by running caddy as root. Served on http AND https: Safari may upgrade a typed http:// address to https://,
+# which used to reach the app and answer {"detail":"Not Found"}. Over https before the CA is trusted Safari warns
+# first; either way the phone checks the fingerprint (docs/IPHONE_SETUP.md).
+(ca_cert) {
 	handle /ca.crt {
 		root * /var/lib/caddy/.local/share/caddy/pki/authorities/local
 		rewrite * /root.crt
 		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=famdash-ca.crt"
+		header Cache-Control no-store
 		file_server
 	}
+}
+
+# Plain HTTP only serves the CA certificate (so a phone can fetch it before trusting
+# it) and redirects everything else to HTTPS.
+http://famdash.local {
+	import ca_cert
 	handle {
 		redir https://famdash.local{uri}
 	}
@@ -21,10 +31,13 @@ http://famdash.local {
 https://famdash.local {
 	tls internal
 	encode gzip
-	reverse_proxy 127.0.0.1:8000 {
-		# Marks the request as coming from the LAN; overwrites any client-sent value.
-		header_up X-Dashboard-Via lan
-		header_up -X-Dashboard-Site
+	import ca_cert
+	handle {
+		reverse_proxy 127.0.0.1:8000 {
+			# Marks the request as coming from the LAN; overwrites any client-sent value.
+			header_up X-Dashboard-Via lan
+			header_up -X-Dashboard-Site
+		}
 	}
 }
 
