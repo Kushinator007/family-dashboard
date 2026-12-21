@@ -209,3 +209,7 @@ main > form + form { margin-top: 18px; }
 .sw { display: block; width: 56px; height: 40px; border-radius: 10px; border: 1px solid rgba(127,127,127,.5); position: relative; }
 .sw span { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 12px; border-radius: 4px; }
 .row2 label, .row2 input { min-width: 0; } input[type="time"] { min-width: 0; max-width: 100%; }
+
+/* Offline bar (pwa.js) */
+.offline-bar { position: sticky; top: 0; z-index: 50; background: var(--red); color: #fff; padding: 8px 16px;
+  font-size: 15px; text-align: center; }

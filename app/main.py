@@ -189,6 +189,32 @@ def assignee_or_none(conn, value: str | None) -> int | None:
     return row["id"] if row else None
 
 
+# ---------- installable phone app (PWA) ----------
+
+MANIFEST = {
+    "name": "Family", "short_name": "Family", "id": "/screen", "start_url": "/screen", "scope": "/",
+    "display": "standalone", "background_color": "#111111", "theme_color": "#111111",
+    "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+              {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+              {"src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
+}
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest() -> JSONResponse:
+    return JSONResponse(MANIFEST, media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker() -> Response:
+    """At the site root so it covers every phone page. Its version follows the static files, so a deploy refreshes
+    the phone's cached CSS/JS."""
+    static = BASE_DIR / "static"
+    stamp = max(int(f.stat().st_mtime) for f in static.rglob("*") if f.is_file())
+    body = (static / "sw.js").read_text(encoding="utf-8").replace("__VERSION__", f"{VERSION}-{stamp}")
+    return Response(body, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
 # ---------- kiosk ----------
 
 @app.get("/", include_in_schema=False)

@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Family">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+  <link rel="icon" type="image/png" href="/static/icons/favicon-64.png">
   <title>{% block title %}Family Dashboard{% endblock %}</title>
   <link rel="stylesheet" href="{{ static_url('mobile.css') }}">
+  <script src="{{ static_url('pwa.js') }}" defer></script>
 </head>
 <body class="{{ theme_class() }}">
   {% block body %}{% endblock %}
