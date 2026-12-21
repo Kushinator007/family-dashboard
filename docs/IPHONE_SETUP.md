@@ -12,6 +12,10 @@ security certificate, so the connection is encrypted and Safari shows no warning
 
 1. In **Safari**, open `http://famdash.local/ca.crt`
    Tap **Allow** when it says the website is trying to download a configuration profile, then **Close**.
+   **Check it is the Pi's certificate** (the download is plain HTTP, so someone on the Wi-Fi could swap it): before
+   installing, Settings → Profile Downloaded → **More Details** → the certificate → **SHA-256** must equal what an
+   admin reads on the Pi over SSH: `sudo openssl x509 -in /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt -noout -fingerprint -sha256`
+   (the Caddy service's own CA; any other `root.crt` on the Pi is not the one in use).
 2. Open **Settings**. Tap **Profile Downloaded** near the top (or Settings → General → VPN & Device Management),
    then **Install**, enter the phone passcode, and **Install** again.
 3. Settings → General → About → **Certificate Trust Settings** (at the bottom).
