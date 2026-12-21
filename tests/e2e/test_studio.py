@@ -75,7 +75,7 @@ def test_studio_forces_production_states_and_phone_pages(page, base_url):
     phone = page.frame_locator("#pframe")
     phone.locator("text=Call the plumber").first.wait_for()        # signed in as Alex on /tasks
     page.select_option("#phonepage", "/calendar")
-    phone.locator("text=School concert").first.wait_for()
+    phone.locator("text=Dentist").first.wait_for()   # tomorrow 09:30: always upcoming (School concert ends at 20:00 today)
     page.click("#prodreset")
     page.wait_for_timeout(500)
 
